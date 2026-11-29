@@ -19,6 +19,9 @@ jobs:
     if: github.event_name != 'push' || !contains(github.event.head_commit.message || '', '[skip ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      issues: write
     steps:
       - name: Check out source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -27,7 +30,9 @@ jobs:
       - name: Set up build environment
         uses: ./.github/actions/setup-build
       - name: Run full checks
-        run: ./gradlew --no-daemon --no-configuration-cache --continue :app:lintDebug :app:testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --no-configuration-cache --continue :app:lintDebug :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/full-checks.log"
       - name: Text encoding guard
         run: python3 scripts/check_text_encoding.py
       - name: Require actual feature integration coverage
@@ -46,12 +51,49 @@ jobs:
             app/build/test-results/
           if-no-files-found: ignore
           retention-days: 14
+      - name: Publish failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY' > /tmp/diag.md
+          import glob, os
+          import xml.etree.ElementTree as ET
+          lines = ["# CI failure diagnostics", "", "- commit: `%s`" % os.environ.get("COMMIT_SHA", "?"), ""]
+          total = 0
+          for path in sorted(glob.glob("app/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  for tag in ("failure", "error"):
+                      node = case.find(tag)
+                      if node is None:
+                          continue
+                      total += 1
+                      lines += ["", "## %s.%s" % (case.get("classname", "?"), case.get("name", "?")), "", "```"]
+                      lines.append(((node.get("message") or "") + "\n" + (node.text or "")).strip()[:6000])
+                      lines += ["```"]
+          lines.insert(3, "- failing test cases: %d" % total)
+          for log in ("full-checks.log",):
+              path = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), log)
+              if os.path.exists(path):
+                  tail = os.popen("tail -n 200 %s" % path).read()
+                  lines += ["", "## %s (tail)" % log, "", "```", tail, "```"]
+          print("\n".join(lines)[:120000])
+          PY
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "CI diagnostics ${COMMIT_SHA:0:7}" --body-file /tmp/diag.md || echo "diagnostics issue skipped"
 
   build-release:
     name: Build and verify signed Release APK
     if: github.event_name != 'push' || !contains(github.event.head_commit.message || '', '[skip ci]')
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
     outputs:
       tag: ${{ steps.package.outputs.tag }}
       version: ${{ steps.package.outputs.version }}
@@ -184,6 +226,35 @@ jobs:
       - name: Remove restored keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/eta-ultra-release.p12"
+      - name: Publish failure diagnostics
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python3 - <<'PY' > /tmp/diag.md
+          import glob, os
+          import xml.etree.ElementTree as ET
+          lines = ["# CI failure diagnostics (build-release)", "", "- commit: `%s`" % os.environ.get("COMMIT_SHA", "?"), ""]
+          total = 0
+          for path in sorted(glob.glob("app/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  for tag in ("failure", "error"):
+                      node = case.find(tag)
+                      if node is None:
+                          continue
+                      total += 1
+                      lines += ["", "## %s.%s" % (case.get("classname", "?"), case.get("name", "?")), "", "```"]
+                      lines.append(((node.get("message") or "") + "\n" + (node.text or "")).strip()[:6000])
+                      lines += ["```"]
+          lines.insert(3, "- failing test cases: %d" % total)
+          print("\n".join(lines)[:120000])
+          PY
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "CI diagnostics ${COMMIT_SHA:0:7} (build-release)" --body-file /tmp/diag.md || echo "diagnostics issue skipped"
 
   publish:
     name: Publish APK and synchronize download descriptions
