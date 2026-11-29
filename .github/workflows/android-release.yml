@@ -208,6 +208,8 @@ jobs:
       - name: Package public assets and generated release notes
         id: package
         run: |
+          set -euo pipefail
+          {
           python3 scripts/release_metadata.py \
             --metadata app/build/outputs/apk/release/output-metadata.json \
             --output-dir dist --commit "$GITHUB_SHA" \
@@ -216,6 +218,7 @@ jobs:
           cp release-signature.txt dist/release-signature.txt
           cp build/reverse-validation/real-smoke.json dist/reverse-smoke.json
           python3 scripts/build_reverse_skill.py --output dist/Eta-Reverse-Analysis.skill.zip --checksums dist/SHA256SUMS.txt
+          } 2>&1 | tee "$RUNNER_TEMP/package.log"
       - name: Upload signed release assets
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
@@ -252,6 +255,16 @@ jobs:
                       lines.append(((node.get("message") or "") + "\n" + (node.text or "")).strip()[:6000])
                       lines += ["```"]
           lines.insert(3, "- failing test cases: %d" % total)
+          lines += ["", "## artifacts inventory", "", "```"]
+          for cmd in ("ls -l release-signature.txt apk-identity.txt 2>&1 | head -20",
+                      "find dist -maxdepth 2 -type f 2>&1 | sort | head -40",
+                      "find build/reverse-validation -maxdepth 2 -type f 2>&1 | head -20"):
+              lines.append("$ %s" % cmd)
+              lines.append(os.popen(cmd).read().strip())
+          lines.append("```")
+          pkg = os.path.join(os.environ.get("RUNNER_TEMP", "/tmp"), "package.log")
+          if os.path.exists(pkg):
+              lines += ["", "## package.log (tail)", "", "```", os.popen("tail -n 120 " + pkg).read(), "```"]
           print("\n".join(lines)[:120000])
           PY
           gh issue create --repo "$GITHUB_REPOSITORY" --title "CI diagnostics ${COMMIT_SHA:0:7} (build-release)" --body-file /tmp/diag.md || echo "diagnostics issue skipped"
