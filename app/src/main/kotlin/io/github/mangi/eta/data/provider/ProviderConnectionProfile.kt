@@ -28,10 +28,22 @@ internal enum class ProviderConnectionProfile(
         ProviderSourceTypes.XAI,
     );
 
+    /**
+     * 发布构建的 versionName 可能带第四段运行号（3.5.7.1）。上游只接受三段
+     * 语义化版本，因此固定取前三个纯数字段，带后缀时也回落成三段。
+     */
+    private val clientVersion: String
+        get() = BuildConfig.VERSION_NAME.substringBefore('-').substringBefore('+')
+            .split('.')
+            .filter { part -> part.isNotEmpty() && part.all(Char::isDigit) }
+            .take(3)
+            .joinToString(".")
+            .ifEmpty { "0.0.0" }
+
     val providerType: String get() = ProviderTypes.OPENAI_COMPATIBLE
     val modelsUrl: String get() = "$baseUrl/models".toHttpUrl().newBuilder().apply {
         if (this@ProviderConnectionProfile == OPENAI_CODEX) {
-            addQueryParameter("client_version", BuildConfig.VERSION_NAME.substringBefore('-').substringBefore('+'))
+            addQueryParameter("client_version", clientVersion)
         }
     }.build().toString()
     val inferenceUrl: String get() = when (endpointMode) {

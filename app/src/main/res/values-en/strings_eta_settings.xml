@@ -10,4 +10,23 @@
     <string name="eta_settings_repair_model_hint">This draft needs a model, but no usable model is configured. You can check models and connections first; your draft is kept.</string>
     <string name="eta_settings_repair_open_model">Check model settings</string>
     <string name="eta_settings_repair_later">Later</string>
+    <string name="eta_about_whats_new_title">What\'s new in this version</string>
+    <string name="eta_about_whats_new_summary">v3.5.7 turns the research findings into entry points you can reach. Open it and tap any line to jump straight there.</string>
+    <string name="eta_about_whats_new_summary_expanded">Expanded: tap a line to open its page, tap the title again to collapse.</string>
+    <string name="eta_about_identity_title">Installed build identity</string>
+    <string name="eta_about_identity_unknown">unknown</string>
+    <string name="eta_about_highlight_input_ack_title">Input takeover failures are reported</string>
+    <string name="eta_about_highlight_input_ack_summary">When the Lingscreen takeover fails or times out you get a clear reason instead of a tap that seems to do nothing.</string>
+    <string name="eta_about_highlight_float_anchor_title">The floating window keeps its place</string>
+    <string name="eta_about_highlight_float_anchor_summary">Position is remembered by screen edge and fraction, so the keyboard, rotation or a resolution change no longer moves it away.</string>
+    <string name="eta_about_highlight_mcp_health_title">MCP connection stages are visible</string>
+    <string name="eta_about_highlight_mcp_health_summary">Each server card shows the last connection stage, the failing stage and how long it took, so a wrong parameter no longer means blind retries.</string>
+    <string name="eta_about_highlight_network_route_title">Network probes show the real route</string>
+    <string name="eta_about_highlight_network_route_summary">Diagnostics report the proxy, PAC or VPN actually in use and the stage that failed, instead of a single “network error”.</string>
+    <string name="eta_about_highlight_search_jump_title">Settings search jumps to the control</string>
+    <string name="eta_about_highlight_search_jump_summary">Results such as “MCP token” or “context budget” scroll to the exact control and highlight it.</string>
+    <string name="eta_about_highlight_vision_route_title">Images only go to models that see</string>
+    <string name="eta_about_highlight_vision_route_summary">An image is attached only when the model declares vision support, so text-only tasks no longer resend it.</string>
+    <string name="eta_about_highlight_identity_title">Build identity and signature check</string>
+    <string name="eta_about_highlight_identity_summary">Shows the installed version, build type, source commit and signer fingerprint, and accepts the official SHA-256 for comparison.</string>
 </resources>

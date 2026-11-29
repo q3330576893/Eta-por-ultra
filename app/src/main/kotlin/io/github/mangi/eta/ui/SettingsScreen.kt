@@ -133,6 +133,8 @@ import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.settings.SettingsDestination
+import io.github.mangi.eta.ui.settings.AboutIdentityPreference
+import io.github.mangi.eta.ui.settings.AboutWhatsNewPreference
 import io.github.mangi.eta.ui.settings.SettingsInlineTarget
 import io.github.mangi.eta.ui.settings.SettingsSearchModel
 import io.github.mangi.eta.ui.settings.settingsSearchResults
@@ -989,6 +991,16 @@ private fun SettingsPageContent(
                 section(SettingsSection.ABOUT_DOWNLOADS) {
                     EtaPreferenceGroupTitle(stringResource(R.string.settings_priority_about_downloads))
                     EtaPreferenceGroup {
+                        SettingsInlineTarget("about.whats_new", browser.focusedSettingId) {
+                            AboutWhatsNewPreference(onNavigate = onNavigate)
+                        }
+
+                        EtaPreferenceDivider()
+                        SettingsInlineTarget("about.identity", browser.focusedSettingId) {
+                            AboutIdentityPreference(onNavigate = onNavigate)
+                        }
+
+                        EtaPreferenceDivider()
                         SettingsInlineTarget("about.latest", browser.focusedSettingId) {
                             EtaArrowPreference(
                                 title = stringResource(R.string.about_group_title),

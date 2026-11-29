@@ -10,4 +10,23 @@
     <string name="eta_settings_repair_model_hint">目前草稿需要模型，但尚未設定可用模型。可先檢查模型與連線，草稿會保留。</string>
     <string name="eta_settings_repair_open_model">檢查模型設定</string>
     <string name="eta_settings_repair_later">稍後</string>
+    <string name="eta_about_whats_new_title">本版更新</string>
+    <string name="eta_about_whats_new_summary">v3.5.7 把調研結論接成能點到的入口：點開逐條查看，每條可直達</string>
+    <string name="eta_about_whats_new_summary_expanded">已展開：點任一條直達對應頁面，再點標題收合</string>
+    <string name="eta_about_identity_title">本機版本身分</string>
+    <string name="eta_about_identity_unknown">未知</string>
+    <string name="eta_about_highlight_input_ack_title">輸入接管失敗有回執</string>
+    <string name="eta_about_highlight_input_ack_summary">靈屏接管輸入失敗或逾時會給出明確提示與原因，不再「點了沒反應」</string>
+    <string name="eta_about_highlight_float_anchor_title">懸浮視窗位置不再跑位</string>
+    <string name="eta_about_highlight_float_anchor_summary">依螢幕邊與比例記住位置，輸入法彈出、旋轉或換解析度後仍回到原位</string>
+    <string name="eta_about_highlight_mcp_health_title">MCP 連線階段可見</string>
+    <string name="eta_about_highlight_mcp_health_summary">伺服器卡片顯示最近一次連線階段、失敗階段與耗時，參數填錯不必再盲試</string>
+    <string name="eta_about_highlight_network_route_title">網路探測顯示真實走向</string>
+    <string name="eta_about_highlight_network_route_summary">診斷裡給出代理、PAC、VPN 的實際路由與失敗階段，而不是一句「網路錯誤」</string>
+    <string name="eta_about_highlight_search_jump_title">設定搜尋可直達項目</string>
+    <string name="eta_about_highlight_search_jump_summary">搜到「MCP 權杖」「上下文預算」等結果後直接跳到對應控制項並高亮</string>
+    <string name="eta_about_highlight_vision_route_title">圖片只發給會看圖的模型</string>
+    <string name="eta_about_highlight_vision_route_summary">僅當模型宣告視覺能力時才附圖，純文字任務不再多傳一次圖片</string>
+    <string name="eta_about_highlight_identity_title">版本身分與簽章核驗</string>
+    <string name="eta_about_highlight_identity_summary">顯示安裝包版本、建置類型、原始碼提交與簽章指紋，可貼上官方 SHA-256 比對</string>
 </resources>

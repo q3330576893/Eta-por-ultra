@@ -28,6 +28,8 @@ jobs:
         uses: ./.github/actions/setup-build
       - name: Run full checks
         run: ./gradlew --no-daemon --no-configuration-cache --continue :app:lintDebug :app:testDebugUnitTest
+      - name: Text encoding guard
+        run: python3 scripts/check_text_encoding.py
       - name: Require actual feature integration coverage
         run: python3 scripts/verify_feature_test_reports.py
       - name: Reverse helper contract tests
