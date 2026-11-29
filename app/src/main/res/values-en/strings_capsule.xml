@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capsule_ready">Ask Eta Ultra</string>
+    <string name="capsule_expand">Expand assistant options</string>
+    <string name="capsule_copy_reply">Copy reply</string>
+    <string name="capsule_retry">Retry the previous request</string>
+    <string name="capsule_on">On</string>
+    <string name="capsule_off">Off</string>
+    <string name="capsule_stop_reading">Reading aloud · Tap to stop</string>
+    <string name="capsule_close">Close assistant</string>
+    <string name="capsule_context_unavailable">The system did not provide desktop content. Reopen the assistant to capture it.</string>
+</resources>

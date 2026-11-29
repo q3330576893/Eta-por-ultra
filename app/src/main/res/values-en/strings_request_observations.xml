@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_observation_requests">Requests · %1$d observed</string>
+    <string name="agent_observation_retries">Retry scheduling observed %1$d times</string>
+    <string name="agent_observation_attempt">Round %1$d · Attempt %2$d</string>
+    <string name="agent_observation_task_headers">Task start to first HTTP response headers: %1$s</string>
+    <string name="agent_observation_task_delta">Task start to first non-empty delta: %1$s</string>
+    <string name="agent_observation_duration">Request duration: %1$s</string>
+    <string name="agent_observation_headers">Request start to HTTP response headers: %1$s</string>
+    <string name="agent_observation_delta">Request start to first non-empty delta: %1$s</string>
+    <string name="agent_observation_http">HTTP status code: %1$s</string>
+    <string name="agent_observation_retry_code">Retry reason code: %1$s</string>
+    <string name="agent_observation_observed">%1$s (observed)</string>
+    <string name="agent_observation_unknown">Unknown (no observations yet)</string>
+</resources>

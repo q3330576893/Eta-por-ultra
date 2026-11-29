@@ -49,10 +49,12 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.lifecycleScope
+import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.display.dashboard.AgentLiveCoordinator
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -93,6 +95,21 @@ internal class TakeoverActivity : ComponentActivity() {
     /** 接管页的键盘输入面板。 */
     private var showKeyboard by mutableStateOf(false)
     private var keyboardText by mutableStateOf("")
+
+    /**
+     * eta15：注入回执可见化——Pump 判定该次输入未送达（绑定失效/队列满/超时等）
+     * 时给出一条轻提示；不区分细分码，避免把协议细节暴露给用户。
+     */
+    private fun showInputFailedIfDenied(ok: Boolean) {
+        if (ok) return
+        runCatching {
+            android.widget.Toast.makeText(
+                this,
+                getString(R.string.virtual_screen_input_failed),
+                android.widget.Toast.LENGTH_SHORT,
+            ).show()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -137,7 +154,7 @@ internal class TakeoverActivity : ComponentActivity() {
                     this@TakeoverActivity,
                     session,
                     org.json.JSONObject().put("action", "back"),
-                )
+                ) { ok -> showInputFailedIfDenied(ok) }
             }
         })
 
@@ -187,7 +204,9 @@ internal class TakeoverActivity : ComponentActivity() {
                                     }
                                 }
                                 onInput = { session, args ->
-                                    VirtualScreenInputPump.submit(this@TakeoverActivity, session, args)
+                                    VirtualScreenInputPump.submit(this@TakeoverActivity, session, args) { ok ->
+                                        showInputFailedIfDenied(ok)
+                                    }
                                 }
                                 setDisplayInfo(VirtualScreenSession.state.value.display)
                                 surfaceView = this
@@ -283,7 +302,7 @@ internal class TakeoverActivity : ComponentActivity() {
                                 .padding(18.dp),
                         ) {
                             BasicText(
-                                "向灵屏里的应用输入文字",
+                                stringResource(R.string.virtual_screen_takeover_keyboard_title),
                                 style = TextStyle(color = ComposeColor(0xFFF2F4F7), fontSize = 14.sp),
                             )
                             Spacer(Modifier.height(10.dp))
@@ -301,12 +320,12 @@ internal class TakeoverActivity : ComponentActivity() {
                             Row(Modifier.fillMaxWidth()) {
                                 Spacer(Modifier.weight(1f))
                                 BasicText(
-                                    "取消",
+                                    stringResource(R.string.virtual_screen_takeover_keyboard_cancel),
                                     style = TextStyle(color = ComposeColor(0xFF9AA4B2), fontSize = 14.sp),
                                     modifier = Modifier.clickable { showKeyboard = false }.padding(10.dp),
                                 )
                                 BasicText(
-                                    "发送",
+                                    stringResource(R.string.virtual_screen_takeover_keyboard_send),
                                     style = TextStyle(
                                         color = ComposeColor(0xFF5FE08C),
                                         fontSize = 14.sp,
@@ -320,7 +339,7 @@ internal class TakeoverActivity : ComponentActivity() {
                                                     this@TakeoverActivity,
                                                     sessionId,
                                                     JSONObject().put("action", "text").put("text", text),
-                                                )
+                                                ) { ok -> showInputFailedIfDenied(ok) }
                                             }
                                             VscrDiag.line("接管页 键盘输入 " + text.length + " 字")
                                         }

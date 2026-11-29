@@ -45,6 +45,19 @@ val releaseVersionCode = releaseBaseVersionCode.toLong() + (releaseRunNumber ?: 
 require(releaseVersionCode <= 2100000000L) { "正式版 versionCode 超过 Android 分发上限" }
 val releaseVersionName = releaseRunNumber?.let { "$releaseBaseVersionName.$it" } ?: releaseBaseVersionName
 
+// Public source identity only; no signing or credential material is inspected here.
+fun deliveryGit(vararg arguments: String): String? = runCatching {
+    providers.exec {
+        workingDir(rootProject.projectDir)
+        commandLine("git", *arguments)
+        isIgnoreExitValue = true
+    }.standardOutput.asText.get().trim()
+}.getOrNull()
+val deliverySourceCommit = deliveryGit("rev-parse", "HEAD")
+    ?.takeIf { it.matches(Regex("[0-9a-f]{40}")) } ?: "unknown"
+val deliverySourceTreeState = deliveryGit("status", "--porcelain", "--untracked-files=normal")
+    ?.let { if (it.isEmpty()) "clean" else "dirty" } ?: "unknown"
+
 android {
     namespace = "io.github.mangi.eta"
     compileSdk = 37
@@ -62,6 +75,8 @@ android {
             if (isBetaBuild) "Eta Ultra β" else "@string/app_name"
         // 只对测试包生效的运行时标记：常驻测试版提示条、同意页强制展示等。
         buildConfigField("boolean", "BETA_BUILD", isBetaBuild.toString())
+        buildConfigField("String", "SOURCE_COMMIT", "\"$deliverySourceCommit\"")
+        buildConfigField("String", "SOURCE_TREE_STATE", "\"$deliverySourceTreeState\"")
         testInstrumentationRunner = "io.github.mangi.eta.validation.DeviceValidationRunner"
 
         ndk {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="linux_environment_configuration">Environment configuration</string>
+    <string name="linux_environment_files">Files and directories</string>
+    <string name="linux_environment_base_ready">The base environment is ready. Install the basic tools next.</string>
+    <string name="linux_environment_tools_ready">The basic tools are ready. Install additional tools as needed.</string>
+    <string name="linux_environment_shared_folders_summary">Mount Android directories in the Linux environment</string>
+    <!-- Recovery from an interrupted Debian installation (upstream 6b976a6) -->
+    <string name="linux_debian_repair_failed">The Debian package check or repair did not complete. Make sure no other package management tasks are running, then try again. If it still fails, run dpkg --configure -a and apt-get --fix-broken install in the Debian terminal to see the specific errors.</string>
+    <string name="linux_debian_install_timeout">The Debian basic tools installation timed out. Try again to check and repair any unfinished package operations.</string>
+    <string name="linux_debian_install_failed">Failed to install the Debian basic tools. In the Debian terminal, check the package sources, whether other package management tasks are running, and the available storage space.</string>
+</resources>

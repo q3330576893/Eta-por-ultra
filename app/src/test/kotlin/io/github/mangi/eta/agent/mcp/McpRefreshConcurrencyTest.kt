@@ -4,6 +4,8 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import com.sun.net.httpserver.HttpExchange
 import com.sun.net.httpserver.HttpServer
+import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
+import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.model.McpAuthorizationType
 import io.github.mangi.eta.data.model.McpProtocolMode
@@ -34,8 +36,14 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.crypto.KeyGenerator
 import javax.crypto.KeyGeneratorSpi
 import javax.crypto.SecretKey
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableJob
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -57,6 +65,7 @@ import org.robolectric.annotation.Config
 class McpRefreshConcurrencyTest {
     private lateinit var context: Context
     private val servers = mutableListOf<DelayedServer>()
+    private val healthScopes = mutableListOf<CompletableJob>()
     private var previousKeyStoreProvider: Provider? = null
     private var previousKeyStoreProviderIndex = -1
 
@@ -69,6 +78,7 @@ class McpRefreshConcurrencyTest {
         Security.addProvider(FixtureKeyStoreProvider())
         fixtureKeys.clear()
         context.getSharedPreferences("eta_mcp_secrets", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("eta_mcp_health_v1", Context.MODE_PRIVATE).edit().clear().commit()
         EtaDatabase.closeForTests()
         context.deleteDatabase("eta.db")
         McpServerRepository.init(context)
@@ -80,6 +90,12 @@ class McpRefreshConcurrencyTest {
 
     @After
     fun tearDown() {
+        servers.forEach { it.release.countDown() }
+        runBlocking {
+            healthScopes.forEach { it.cancel() }
+            withTimeout(5_000) { healthScopes.flatMap { it.children.toList() }.joinAll() }
+        }
+        healthScopes.clear()
         servers.forEach {
             it.release.countDown()
             it.server.stop(0)
@@ -93,6 +109,7 @@ class McpRefreshConcurrencyTest {
         EtaDatabase.closeForTests()
         context.deleteDatabase("eta.db")
         context.getSharedPreferences("eta_mcp_secrets", Context.MODE_PRIVATE).edit().clear().commit()
+        context.getSharedPreferences("eta_mcp_health_v1", Context.MODE_PRIVATE).edit().clear().commit()
         fixtureKeys.clear()
         Security.removeProvider(KEYSTORE_PROVIDER)
         previousKeyStoreProvider?.let {
@@ -343,6 +360,269 @@ class McpRefreshConcurrencyTest {
         assertEquals(null, current.lastProtocolVersion)
         assertEquals(1, oldRemote.requests.get())
         assertEquals(0, newRemote.requests.get())
+    }
+
+    @Test
+    fun runPreparationCancelClosesBlockedDiscoveryAndKeepsSavedCatalog() = runBlocking {
+        val remote = delayedServer("read", "write", "new_tool")
+        val saved = save(remote)
+        val preparation = RunPreparation()
+        val result = async(Dispatchers.IO) { runCatching { preparation.load() } }
+        try {
+            remote.awaitRequest()
+            preparation.controller.cancel()
+            val failure = withTimeout(5_000) { result.await() }.exceptionOrNull()
+
+            assertCancellation(failure)
+            assertEquals(1L, remote.release.count)
+            assertEquals(saved, McpServerRepository.serverById(saved.id))
+            assertEquals(1, remote.requests.get())
+            assertEquals(0, preparation.failures.get())
+            preparation.assertBindingsReleased(2)
+        } finally {
+            preparation.controller.cancel()
+            remote.release.countDown()
+        }
+    }
+
+    @Test
+    fun cancelledPreparationWaitingForSnapshotLockDoesNotWaitForAnotherRun() = runBlocking {
+        val remote = delayedServer("read", "write")
+        save(remote)
+        val first = async(Dispatchers.IO) { McpRunSnapshot.load() }
+        val preparation = RunPreparation()
+        try {
+            remote.awaitRequest()
+            val waiting = async(Dispatchers.IO) { runCatching { preparation.load() } }
+            check(preparation.registered.await(5, TimeUnit.SECONDS))
+            preparation.controller.cancel()
+
+            assertCancellation(withTimeout(5_000) { waiting.await() }.exceptionOrNull())
+            assertEquals(1L, remote.release.count)
+            assertEquals(1, remote.requests.get())
+            assertEquals(0, preparation.failures.get())
+            preparation.assertBindingsReleased(1)
+        } finally {
+            preparation.controller.cancel()
+            remote.release.countDown()
+            withTimeout(5_000) { first.await() }
+        }
+    }
+
+    @Test
+    fun cancellationAtDiscoveryClientCreationStartsNoRequestOrCatalogWrite() = runBlocking {
+        val remote = delayedServer("new_tool")
+        val saved = save(remote)
+        val preparation = RunPreparation(cancelAtClientCreation = true)
+        val failure = runCatching { preparation.load() }.exceptionOrNull()
+
+        assertCancellation(failure)
+        assertEquals(0, remote.requests.get())
+        assertEquals(saved, McpServerRepository.serverById(saved.id))
+        assertEquals(0, preparation.failures.get())
+        preparation.assertBindingsReleased(2)
+    }
+
+    @Test
+    fun failedRunPreparationRefreshKeepsCachedSnapshotAndReleasesBindings() = runBlocking {
+        val remote = delayedServer(malformedResponse = true)
+        val saved = save(remote)
+        val preparation = RunPreparation()
+        remote.release.countDown()
+        val snapshot = preparation.load()
+
+        assertEquals(saved.tools, snapshot.tools.map { it.definition })
+        assertEquals(saved, McpServerRepository.serverById(saved.id))
+        assertEquals(0, preparation.failures.get())
+        preparation.assertBindingsReleased(2)
+        preparation.controller.cancel()
+        assertEquals(0, preparation.cancelCallbacks.get())
+    }
+
+    @Test
+    fun successfulRunPreparationCommitsCatalogAndUnregistersClosedClients() = runBlocking {
+        val remote = delayedServer("read", "write", "new_tool")
+        val saved = save(remote)
+        val preparation = RunPreparation()
+        remote.release.countDown()
+        val snapshot = preparation.load()
+        val current = requireNotNull(McpServerRepository.serverById(saved.id))
+
+        assertEquals(listOf("read", "write", "new_tool"), current.tools.map { it.name })
+        assertEquals(saved.enabledToolNames, current.enabledToolNames)
+        assertNotNull(current.lastRefreshedAt)
+        assertEquals(listOf("read", "write"), snapshot.tools.map { it.definition.name })
+        assertTrue(snapshot.tools.all { it.server == current })
+        preparation.assertBindingsReleased(2)
+        preparation.controller.cancel()
+        assertEquals(0, preparation.cancelCallbacks.get())
+    }
+
+    @Test
+    fun emptyHealthResponseRejectsEndpointProtocolAuthorizationAndTokenChanges() = runBlocking {
+        repeat(4) { index ->
+            val remote = delayedServer()
+            val saved = save(remote, "fixture-before-change", id = "empty-health-change-$index")
+            val checks = createHealthChecks()
+            assertTrue(checks.start(saved.id, McpHealthOperation.REFRESH))
+            try {
+                remote.awaitRequest()
+                when (index) {
+                    0 -> McpServerRepository.update(saved.copy(url = "${saved.url}/moved"))
+                    1 -> McpServerRepository.update(saved.copy(protocolMode = McpProtocolMode.LEGACY))
+                    2 -> McpServerRepository.update(saved.copy(authorizationType = McpAuthorizationType.NONE))
+                    else -> McpServerRepository.update(saved, bearerToken = "fixture-after-change")
+                }
+            } finally {
+                remote.release.countDown()
+            }
+
+            val record = awaitHealthCheck(checks, saved.id)
+            assertEquals(McpHealthStatus.INTERRUPTED, record.latest.status)
+            assertTrue(record.stale)
+            assertEquals(null, record.lastSuccess)
+            assertEquals(null, record.latest.toolCount)
+            assertFalse(checks.emptyCatalogs.value.containsKey(saved.id))
+            assertEquals(saved.tools, requireNotNull(McpServerRepository.serverById(saved.id)).tools)
+            assertEquals(1, remote.requests.get())
+        }
+    }
+
+    @Test
+    fun emptyHealthResponseRejectsEndpointAbaEvenWhenConnectionKeyMatches() = runBlocking {
+        val remote = delayedServer()
+        val saved = save(remote, id = "empty-health-aba")
+        val checks = createHealthChecks()
+        assertTrue(checks.start(saved.id, McpHealthOperation.REFRESH))
+        try {
+            remote.awaitRequest()
+            McpServerRepository.update(saved.copy(url = "${saved.url}/other"))
+            McpServerRepository.update(saved)
+        } finally {
+            remote.release.countDown()
+        }
+
+        val record = awaitHealthCheck(checks, saved.id)
+        assertEquals(mcpHealthConnectionKey(saved, null), record.latest.connectionKey)
+        assertEquals(McpHealthStatus.INTERRUPTED, record.latest.status)
+        assertTrue(record.stale)
+        assertEquals(null, record.lastSuccess)
+        assertFalse(checks.emptyCatalogs.value.containsKey(saved.id))
+        assertEquals(saved, McpServerRepository.serverById(saved.id))
+    }
+
+    @Test
+    fun currentEmptyHealthResponseCanBeConfirmedWithoutAnotherRequestOrSettingsLoss() = runBlocking {
+        val remote = delayedServer()
+        val saved = save(remote, id = "empty-health-current")
+        val checks = createHealthChecks()
+        assertTrue(checks.start(saved.id, McpHealthOperation.REFRESH))
+        try {
+            remote.awaitRequest()
+            McpServerRepository.update(saved.copy(name = "Updated during check", enabled = false))
+            McpServerRepository.setToolEnabled(saved.id, "write", false)
+        } finally {
+            remote.release.countDown()
+        }
+
+        val record = awaitHealthCheck(checks, saved.id)
+        assertEquals(McpHealthStatus.PASSED, record.latest.status)
+        assertFalse(record.stale)
+        assertEquals(0, record.latest.toolCount)
+        assertEquals(record.latest.id, record.lastSuccess?.id)
+        assertEquals(saved.tools, requireNotNull(McpServerRepository.serverById(saved.id)).tools)
+        val pending = checks.emptyCatalogs.value.getValue(saved.id)
+        val accepted = McpServerManager.acceptEmptyCatalog(pending)
+        checks.clearEmptyCatalog(saved.id)
+
+        assertTrue(accepted.tools.isEmpty())
+        assertTrue(accepted.enabledToolNames.isEmpty())
+        assertEquals("Updated during check", accepted.name)
+        assertFalse(accepted.enabled)
+        assertEquals(1, remote.requests.get())
+        assertFalse(checks.emptyCatalogs.value.containsKey(saved.id))
+    }
+
+    @Test
+    fun cancelledEmptyHealthRequestCannotPublishOverTheNextAttempt() = runBlocking {
+        val remote = delayedServer()
+        val saved = save(remote, id = "empty-health-cancel")
+        val checks = createHealthChecks()
+        assertTrue(checks.start(saved.id, McpHealthOperation.REFRESH))
+        try {
+            remote.awaitRequest()
+            val oldAttempt = checks.records.value.getValue(saved.id).latest.id
+            checks.cancel(saved.id)
+            assertEquals(McpHealthStatus.CANCELLED, checks.records.value.getValue(saved.id).latest.status)
+            assertFalse(checks.emptyCatalogs.value.containsKey(saved.id))
+            assertTrue(checks.start(saved.id, McpHealthOperation.REFRESH))
+            val newAttempt = checks.records.value.getValue(saved.id).latest.id
+            assertFalse(oldAttempt == newAttempt)
+            remote.release.countDown()
+
+            val record = awaitHealthCheck(checks, saved.id)
+            assertEquals(newAttempt, record.latest.id)
+            assertEquals(newAttempt, record.lastSuccess?.id)
+            assertEquals(McpHealthStatus.PASSED, record.latest.status)
+            assertFalse(record.stale)
+            assertEquals(0, record.latest.toolCount)
+            assertTrue(checks.emptyCatalogs.value.containsKey(saved.id))
+            assertEquals(saved.tools, requireNotNull(McpServerRepository.serverById(saved.id)).tools)
+            assertEquals(2, remote.requests.get())
+        } finally {
+            remote.release.countDown()
+        }
+    }
+
+    private fun createHealthChecks(): McpConnectionChecks {
+        val job = SupervisorJob().also { healthScopes += it }
+        return McpConnectionChecks(context, scope = CoroutineScope(job + Dispatchers.IO))
+    }
+
+    private suspend fun awaitHealthCheck(checks: McpConnectionChecks, serverId: String): McpHealthRecord {
+        val record = withTimeout(5_000) {
+            checks.records.first { it[serverId]?.latest?.endedAt != null }.getValue(serverId)
+        }
+        withTimeout(5_000) { healthScopes.flatMap { it.children.toList() }.joinAll() }
+        return record
+    }
+
+    private fun assertCancellation(failure: Throwable?) {
+        assertTrue("preparation must propagate cancellation instead of returning EMPTY",
+            failure is AgentRunCancelledException || failure is CancellationException)
+    }
+
+    /** Uses the same real controller callbacks as AgentRuntimeRunExecutor's preparation block. */
+    private class RunPreparation(private val cancelAtClientCreation: Boolean = false) {
+        val controller = AgentRunController()
+        val registered = CountDownLatch(1)
+        val failures = AtomicInteger()
+        val cancelCallbacks = AtomicInteger()
+        private val bindings = AtomicInteger()
+        private val releasedBindings = AtomicInteger()
+
+        suspend fun load(): McpRunSnapshot = prepareMcpRunSnapshot(
+            checkCancelled = controller::throwIfCancelled,
+            registerCancellation = { cancel ->
+                val count = bindings.incrementAndGet()
+                val binding = controller.register {
+                    cancelCallbacks.incrementAndGet()
+                    cancel()
+                }
+                registered.countDown()
+                if (cancelAtClientCreation && count == 2) controller.cancel()
+                AutoCloseable {
+                    binding.close()
+                    releasedBindings.incrementAndGet()
+                }
+            },
+            onFailure = { failures.incrementAndGet() },
+        )
+
+        fun assertBindingsReleased(expected: Int) {
+            assertEquals(expected, bindings.get())
+            assertEquals(expected, releasedBindings.get())
+        }
     }
 
     private suspend fun save(

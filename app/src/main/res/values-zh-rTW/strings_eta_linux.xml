@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_linux_capability_group">環境能力 · 自動偵測</string>
+    <string name="eta_linux_capability_checking">正在偵測環境能力…</string>
+    <string name="eta_linux_capability_checking_summary">在目前 Linux 環境內檢查工具路徑與執行權限</string>
+    <string name="eta_linux_capability_available">可用</string>
+    <string name="eta_linux_capability_unverified">未驗證</string>
+    <string name="eta_linux_capability_missing">缺少工具</string>
+    <string name="eta_linux_capability_dependency">缺少相依項目</string>
+    <string name="eta_linux_capability_ready_detail">Linux 內已確認命令路徑與執行權限；尚未執行功能測試。</string>
+    <string name="eta_linux_capability_missing_detail">缺少可執行命令：%1$s</string>
+    <string name="eta_linux_capability_dependency_detail">缺少執行時相依項目：%1$s</string>
+    <string name="eta_linux_capability_environment_not_ready">Linux 環境尚未就緒，靜態檔案僅作安裝線索。</string>
+    <string name="eta_linux_capability_timeout">Linux 內偵測逾時，工具可用性尚未驗證。</string>
+    <string name="eta_linux_capability_start_failed">Linux 內偵測程序啟動失敗，請檢查環境狀態。</string>
+    <string name="eta_linux_capability_probe_failed">Linux 內偵測失敗，靜態檔案不代表工具可用。</string>
+    <string name="eta_linux_capability_invalid_response">偵測結果不完整或格式異常，請重新偵測。</string>
+    <string name="eta_linux_capability_unverified_detail">目前工具可用性尚未驗證，請重新偵測。</string>
+    <string name="eta_linux_capability_static_found">靜態檢查找到安裝檔案；尚未確認命令可執行。</string>
+    <string name="eta_linux_capability_static_not_found">靜態檢查未找到安裝檔案；仍需在 Linux 內驗證。</string>
+</resources>

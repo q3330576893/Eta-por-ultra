@@ -8,6 +8,7 @@ import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ReasoningEffort
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -99,6 +100,90 @@ class RemoteModelReconciliationTest {
 
         assertFalse(merged.result.applied)
         assertSame(existing, merged.models)
+    }
+
+    @Test
+    fun remoteVisionMetadataHasRemoteProvenanceWithoutChangingManualEntryIdentity() {
+        val stored = model("manual-id", "fixture", ModelSource.MANUAL).copy(createdAt = 123)
+        listOf(
+            model("fetched-id", "fixture", ModelSource.REMOTE).copy(attachment = true),
+            model("fetched-id", "fixture", ModelSource.REMOTE).copy(attachment = false),
+            model("fetched-id", "fixture", ModelSource.REMOTE).copy(inputModalities = listOf("TEXT", "IMAGE")),
+        ).forEach { remote ->
+            val merged = reconcileRemoteModels(listOf(stored), listOf(remote), emptySet(), ProviderAuthModes.API_KEY)
+                .models.single()
+            assertEquals(stored.id, merged.id)
+            assertEquals(stored.createdAt, merged.createdAt)
+            assertEquals(ModelSource.MANUAL, merged.source)
+            assertNull(merged.visionOverride)
+            assertEquals(remote.effectiveVision, merged.effectiveVision)
+            assertEquals(ModelSource.REMOTE, merged.visionMetadataSource)
+            assertEquals(ModelSource.REMOTE, merged.visionCapabilitySource)
+        }
+    }
+
+    @Test
+    fun refreshPreservesManualOverrideAndResetRevealsRemoteMetadataSource() {
+        listOf(true, false).forEach { override ->
+            val stored = model("manual-id", "fixture", ModelSource.MANUAL).copy(visionOverride = override)
+            val remote = model("fetched-id", "fixture", ModelSource.REMOTE).copy(attachment = !override)
+            val merged = reconcileRemoteModels(listOf(stored), listOf(remote), emptySet(), ProviderAuthModes.API_KEY)
+                .models.single()
+            assertEquals(override, merged.visionOverride)
+            assertEquals(override, merged.effectiveVision)
+            assertEquals(ModelSource.MANUAL, merged.source)
+            assertEquals(ModelSource.MANUAL, merged.visionCapabilitySource)
+            assertEquals(ModelSource.REMOTE, merged.visionMetadataSource)
+            val reset = merged.copy(visionOverride = null)
+            assertEquals(!override, reset.effectiveVision)
+            assertEquals(ModelSource.REMOTE, reset.visionCapabilitySource)
+        }
+    }
+
+    @Test
+    fun metadataFreeRefreshClearsStaleProvenanceAndResetReturnsToUnknown() {
+        val remote = model("fetched-id", "fixture", ModelSource.REMOTE)
+        listOf(null, false, true).forEach { override ->
+            val stored = model("manual-id", "fixture", ModelSource.MANUAL).copy(
+                attachment = true,
+                visionMetadataSource = ModelSource.REMOTE,
+                visionOverride = override,
+            )
+            val merged = reconcileRemoteModels(listOf(stored), listOf(remote), emptySet(), ProviderAuthModes.API_KEY)
+                .models.single()
+            assertEquals(stored.id, merged.id)
+            assertEquals(ModelSource.MANUAL, merged.source)
+            assertEquals(override, merged.visionOverride)
+            assertEquals(override, merged.effectiveVision)
+            assertNull(merged.visionMetadataSource)
+            assertEquals(override?.let { ModelSource.MANUAL }, merged.visionCapabilitySource)
+            assertNull(merged.copy(visionOverride = null).effectiveVision)
+            assertNull(merged.copy(visionOverride = null).visionCapabilitySource)
+        }
+    }
+
+    @Test
+    fun adoptedModelsRecordMetadataSourceOnlyForKnownVisionMetadata() {
+        val fetched = listOf(
+            model("known", "known", ModelSource.REMOTE).copy(attachment = false),
+            model("unknown", "unknown", ModelSource.REMOTE),
+            model("override-only", "override-only", ModelSource.REMOTE).copy(visionOverride = true),
+            model("catalog", "catalog", ModelSource.REMOTE).copy(
+                attachment = true,
+                visionMetadataSource = ModelSource.CATALOG,
+            ),
+        )
+        val merged = reconcileRemoteModels(
+            emptyList(), fetched, fetched.mapTo(mutableSetOf()) { it.modelId }, ProviderAuthModes.API_KEY,
+        ).models.associateBy { it.id }
+        assertEquals(ModelSource.REMOTE, merged.getValue("known").visionMetadataSource)
+        assertEquals(ModelSource.REMOTE, merged.getValue("known").visionCapabilitySource)
+        assertNull(merged.getValue("unknown").visionMetadataSource)
+        assertNull(merged.getValue("unknown").visionCapabilitySource)
+        assertNull(merged.getValue("override-only").visionMetadataSource)
+        assertEquals(ModelSource.MANUAL, merged.getValue("override-only").visionCapabilitySource)
+        assertEquals(ModelSource.CATALOG, merged.getValue("catalog").visionMetadataSource)
+        assertEquals(ModelSource.CATALOG, merged.getValue("catalog").visionCapabilitySource)
     }
 
     private fun model(id: String, modelId: String, source: ModelSource) =

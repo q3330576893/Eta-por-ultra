@@ -127,38 +127,7 @@ internal object LinuxPackageProfiles {
         "rm -f /usr/local/bin/node /usr/local/bin/npm /usr/local/bin/npx\n" +
             "rm -rf /opt/eta/node"
 
-    /** 卸载 Kimi Code：npm 全局前缀是 /usr/local，包落在 usr/local/lib/node_modules。 */
-    private const val KIMI_UNINSTALL_SCRIPT =
-        "rm -f /usr/local/bin/kimi\n" +
-            "rm -rf /usr/local/lib/node_modules/@moonshot-ai"
-
-    /**
-     * Kimi Code 使用 npm 分发，运行在 Node profile 之上；可选原生扩展由 npm 按平台安装。
-     * 始终安装最新正式版（升级重装即可）；--prefix /usr/local 让 kimi 进入 PATH 首位，
-     * 与 Node 归档自身的 prefix 无关。国内镜像优先，官方 registry 兜底。
-     */
-    private const val KIMI_INSTALL_SCRIPT =
-        "npm install -g --prefix /usr/local --registry=https://registry.npmmirror.com " +
-            "@moonshot-ai/kimi-code@latest || " +
-            "npm install -g --prefix /usr/local @moonshot-ai/kimi-code@latest"
-
-    val KIMI = LinuxPackageProfile(
-        id = "kimi",
-        markerName = AlpineEnvironmentPaths.KIMI_TOOLS_MARKER,
-        revision = AlpineEnvironmentPaths.KIMI_TOOLS_REVISION,
-        dependsOn = NODE,
-        specs = mapOf(
-            LinuxDistribution.ALPINE to LinuxPackageSpec(
-                setupScript = KIMI_INSTALL_SCRIPT,
-                uninstallScript = KIMI_UNINSTALL_SCRIPT,
-            ),
-            LinuxDistribution.DEBIAN to LinuxPackageSpec(
-                setupScript = KIMI_INSTALL_SCRIPT,
-                uninstallScript = KIMI_UNINSTALL_SCRIPT,
-            ),
-        ),
-    )
-    val ALL = listOf(PYTHON, NODE, SSH, KIMI)
+    val ALL = listOf(PYTHON, NODE, SSH)
 }
 
 internal fun linuxPackageProfileReady(rootfs: File, profile: LinuxPackageProfile): Boolean {
@@ -193,7 +162,7 @@ internal class LinuxPackageProfileInstaller(
 
     /**
      * 卸载：删掉 Eta 自己下载的资产并撤销安装记录。
-     * 被其它 profile 依赖时（如 Node 之于 Kimi）拒绝，由调用方提示先卸依赖方。
+     * 被其它 profile 依赖时，由调用方提示先卸载依赖方。
      */
     suspend fun uninstall(): PackageProfileUninstallResult {
         installMutex.lock()
@@ -298,7 +267,6 @@ internal class LinuxPackageProfileInstaller(
         val activateCommand = buildString {
             append("set -e\n")
             spec.setupScript?.let { script -> append(script).append('\n') }
-            if (profile == LinuxPackageProfiles.KIMI) append("kimi --version >/dev/null\nkimi web --help >/dev/null\n")
             append("cat > /").append(profile.markerName).append(" <<'ETA_PROFILE_EOF'\n")
             append("profile=").append(profile.revision).append('\n')
             append("ETA_PROFILE_EOF\n")

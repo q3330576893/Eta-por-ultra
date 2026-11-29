@@ -57,7 +57,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             )
             .build()
 
-        val call = AgentHttpClient.modelClient(request.purpose).newCall(httpRequest)
+        val call = AgentHttpClient.modelClient(request.purpose, request.callTimeoutMs).newCall(httpRequest)
         val binding = runController.register { call.cancel() }
         try {
             runController.throwIfCancelled()

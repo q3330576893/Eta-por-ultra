@@ -93,6 +93,8 @@ internal data class ProviderModelEntity(
     @ColumnInfo(name = "custom_body_json") val customBodyJson: String,
     val source: String,
     @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "vision_override") val visionOverride: Boolean? = null,
+    @ColumnInfo(name = "vision_metadata_source") val visionMetadataSource: String? = null,
 )
 
 internal data class ProviderWithModels(
@@ -258,6 +260,8 @@ private fun Model.toEntity(providerId: String): ProviderModelEntity =
         customBodyJson = ProviderJson.encodeBody(customBody),
         source = source.name.lowercase(),
         createdAt = createdAt,
+        visionOverride = visionOverride,
+        visionMetadataSource = visionMetadataSource?.name?.lowercase(),
     )
 
 private fun ProviderModelEntity.toDomain(): Model =
@@ -293,6 +297,10 @@ private fun ProviderModelEntity.toDomain(): Model =
             if (isBuiltIn) ModelSource.CATALOG else ModelSource.MANUAL
         ),
         createdAt = createdAt,
+        visionOverride = visionOverride,
+        visionMetadataSource = visionMetadataSource?.let { raw ->
+            runCatching { ModelSource.valueOf(raw.uppercase()) }.getOrNull()
+        },
     )
 
 private object ProviderJson {

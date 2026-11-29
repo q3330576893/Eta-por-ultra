@@ -50,6 +50,8 @@ internal fun reconcileRemoteModels(
                         contextWindowOverride = configuredWindow ?: remote.contextWindow,
                         reasoningOverride = stored.reasoningOverride,
                         reasoningCapabilitiesOverride = stored.reasoningCapabilitiesOverride,
+                        visionOverride = stored.visionOverride,
+                        visionMetadataSource = remote.visionMetadataSourceForRefresh(),
                         source = if (stored.source == ModelSource.MANUAL) ModelSource.MANUAL else ModelSource.REMOTE,
                         createdAt = stored.createdAt,
                     ))
@@ -65,6 +67,7 @@ internal fun reconcileRemoteModels(
                     displayName = remote.displayName.trim().ifBlank { remote.modelId.trim() },
                     isBuiltIn = false,
                     contextWindowOverride = remote.contextWindow,
+                    visionMetadataSource = remote.visionMetadataSourceForRefresh(),
                     source = ModelSource.REMOTE,
                 ))
             }
@@ -79,5 +82,13 @@ internal fun reconcileRemoteModels(
         removedCount = existing.count { it.id !in mergedIds },
     ))
 }
+
+/** 只给明确的视觉元数据记录来源，用户覆盖和默认 text 模态都不算远端声明。 */
+private fun Model.visionMetadataSourceForRefresh(): ModelSource? =
+    if (attachment != null || inputModalities.any { it.equals(Model.IMAGE_MODALITY, ignoreCase = true) }) {
+        visionMetadataSource ?: ModelSource.REMOTE
+    } else {
+        null
+    }
 
 internal fun String.normalizedModelId(): String = trim().lowercase()

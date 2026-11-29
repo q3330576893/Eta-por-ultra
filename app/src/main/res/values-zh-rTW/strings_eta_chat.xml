@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_chat_load_earlier">載入更早訊息</string>
+    <string name="eta_chat_cancel_loading">取消載入</string>
+    <string name="eta_chat_resume_index_repair">繼續修復對話索引</string>
+    <string name="eta_chat_plan_expand">展開計畫</string>
+    <string name="eta_chat_plan_collapse">收起計畫</string>
+    <string name="eta_chat_plan_progress">已驗證完成 %1$d/%2$d · %3$d%%</string>
+    <string name="eta_chat_plan_step">%1$s · %2$s</string>
+    <string name="eta_chat_plan_evidence">成功工具回執：%1$s</string>
+    <string name="eta_chat_plan_pending">待開始</string>
+    <string name="eta_chat_plan_in_progress">進行中</string>
+    <string name="eta_chat_plan_completed">已完成（有工具回執）</string>
+    <string name="eta_chat_plan_blocked">受阻</string>
+    <string name="eta_chat_plan_failed">失敗</string>
+    <string name="eta_chat_plan_cancelled">已取消</string>
+</resources>

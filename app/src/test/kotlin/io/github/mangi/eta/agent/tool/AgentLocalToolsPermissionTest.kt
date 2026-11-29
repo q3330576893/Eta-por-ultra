@@ -386,6 +386,10 @@ class AgentLocalToolsPermissionTest {
             context = RuntimeEnvironment.getApplication() as Context,
             logger = NoOpLogger,
             browserRunId = "test-run",
+            modelConfig = AgentModelClient.ModelConfig(
+                baseUrl = "https://example.invalid", apiKey = "", model = "vision-permission-fixture",
+                systemPrompt = "", visionSupport = true,
+            ),
             terminalToolsEnabled = terminalEnabled,
             browserToolsEnabled = browserEnabled,
             memoryToolsEnabled = memoryEnabled,

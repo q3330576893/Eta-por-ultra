@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 診斷與日誌：安裝套件身分 / 發佈核驗（ETA11） -->
+    <string name="eta_diag_identity_title">安裝套件身分</string>
+    <string name="eta_diag_identity_summary">本機安裝套件的版本與 SHA-256，只讀取自身 PackageInfo 與 base.apk，不讀取簽章私鑰，不連網</string>
+    <string name="eta_diag_identity_version">版本</string>
+    <string name="eta_diag_identity_version_code">versionCode</string>
+    <string name="eta_diag_identity_app_id">applicationId</string>
+    <string name="eta_diag_identity_sha">SHA-256（base.apk）</string>
+    <string name="eta_diag_identity_sha_unavailable">未讀取到</string>
+    <string name="eta_diag_identity_build_debug">Debug 建置</string>
+    <string name="eta_diag_identity_build_release">Release 建置</string>
+    <string name="eta_diag_identity_copy">複製</string>
+    <string name="eta_diag_identity_copy_sha">複製 SHA-256</string>
+    <string name="eta_diag_identity_copied">已複製 SHA-256</string>
+    <string name="eta_diag_identity_copy_identity">複製完整身分</string>
+    <string name="eta_diag_identity_copied_identity">已複製安裝套件身分</string>
+
+    <string name="eta_diag_verify_title">公開 Release 核驗</string>
+    <string name="eta_diag_verify_summary">把 GitHub Release 頁公布的 Eta-Ultra.apk SHA-256 貼到下方，與本機安裝套件比對。核驗在本機完成，不需要 Root，也不會上傳任何內容</string>
+    <string name="eta_diag_verify_input_label">公開 APK 的 SHA-256</string>
+    <string name="eta_diag_verify_input_hint">64 位十六進位</string>
+    <string name="eta_diag_verify_compare">比對</string>
+    <string name="eta_diag_verify_clear">清除</string>
+    <string name="eta_diag_verify_state_unverified">未核驗</string>
+    <string name="eta_diag_verify_state_match">一致：本機安裝套件與公開 Release 的 SHA-256 相同</string>
+    <string name="eta_diag_verify_state_mismatch">不一致：本機安裝套件與輸入的公開 SHA-256 不同</string>
+    <string name="eta_diag_verify_state_invalid">格式不正確：需要 64 位十六進位（0–9、a–f）</string>
+    <string name="eta_diag_verify_state_local_unavailable">本機 base.apk 暫時讀不到，稍後再試</string>
+    <string name="eta_diag_verify_open_release">開啟 GitHub Release 頁</string>
+    <string name="eta_diag_verify_open_release_summary">在瀏覽器檢視公開的 Eta-Ultra.apk 與 SHA256SUMS</string>
+    <string name="eta_diag_verify_open_release_failed">打不開瀏覽器：%1$s</string>
+
+    <string name="eta_diag_network_title">最近網路診斷</string>
+    <string name="eta_diag_network_pending">模型網路診斷（ETA10）介面尚未接入，此區域將在協定層提供 DTO 後顯示最近一次請求的階段、host token 與 HTTP 狀態碼</string>
+
+    <string name="eta_diag_identity_semantics_sha_row">%1$s：%2$s</string>
+</resources>

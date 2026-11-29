@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_linux_capability_group">Environment capabilities · Auto-detect</string>
+    <string name="eta_linux_capability_checking">Checking environment capabilities…</string>
+    <string name="eta_linux_capability_checking_summary">Check tool paths and execution permissions inside the selected Linux environment</string>
+    <string name="eta_linux_capability_available">Available</string>
+    <string name="eta_linux_capability_unverified">Unverified</string>
+    <string name="eta_linux_capability_missing">Missing tools</string>
+    <string name="eta_linux_capability_dependency">Missing dependencies</string>
+    <string name="eta_linux_capability_ready_detail">Command paths and execution permissions verified inside Linux; functional tests have not run.</string>
+    <string name="eta_linux_capability_missing_detail">Missing executable commands: %1$s</string>
+    <string name="eta_linux_capability_dependency_detail">Missing runtime dependencies: %1$s</string>
+    <string name="eta_linux_capability_environment_not_ready">Linux is not ready. Static files are installation hints only.</string>
+    <string name="eta_linux_capability_timeout">The Linux probe timed out. Tool availability is unverified.</string>
+    <string name="eta_linux_capability_start_failed">The Linux probe process failed to start. Check the environment status.</string>
+    <string name="eta_linux_capability_probe_failed">The Linux probe failed. Static files do not establish tool availability.</string>
+    <string name="eta_linux_capability_invalid_response">The probe response is incomplete or malformed. Check again.</string>
+    <string name="eta_linux_capability_unverified_detail">Tool availability is unverified. Check again.</string>
+    <string name="eta_linux_capability_static_found">Static checks found installation files; command execution is unverified.</string>
+    <string name="eta_linux_capability_static_not_found">Static checks found no installation files; verification inside Linux is still needed.</string>
+</resources>

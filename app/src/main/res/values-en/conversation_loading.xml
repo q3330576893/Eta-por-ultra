@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_loading">Loading conversation…</string>
+    <string name="conversation_load_failed">Failed to load conversation</string>
+    <string name="conversation_retry_load">Retry</string>
+    <string name="conversation_retry_earlier_messages">Failed to load. Tap to retry.</string>
+    <string name="conversation_load_turn_start">Scroll up to the user message that started this turn before continuing</string>
+</resources>

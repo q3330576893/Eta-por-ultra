@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capability_probe_title">Minimal capability probes</string>
+    <string name="capability_probe_target">Selected: %1$s · %2$s (%3$s)</string>
+    <string name="capability_probe_hint">Send only fixed short text, a bundled red pixel, or an echo function definition to this model. Each selected probe makes at most one call. Tools are validated structurally and never executed. Results describe this probe only; overrides and the active model stay unchanged.</string>
+    <string name="capability_probe_text">Text</string>
+    <string name="capability_probe_image">Image</string>
+    <string name="capability_probe_tool">Tool call</string>
+    <string name="capability_probe_count">Expected model calls: %1$d (fewer after failure or cancellation)</string>
+    <string name="capability_probe_saved_target_required">Save and enable this provider and model entry first. The edited Model ID must match the saved entry. Probes currently support API key connections only.</string>
+    <string name="capability_probe_start">Run selected probes</string>
+    <string name="capability_probe_cancel">Cancel remaining probes</string>
+    <string name="capability_probe_progress">Completed %1$d / %2$d</string>
+    <string name="capability_probe_verified">Verified by this probe</string>
+    <string name="capability_probe_mismatch">Unexpected test response; capability remains unconfirmed</string>
+    <string name="capability_probe_auth">Authentication or access failed</string>
+    <string name="capability_probe_rate">Rate limited; remaining probes stopped</string>
+    <string name="capability_probe_timeout">Timed out; remaining probes stopped</string>
+    <string name="capability_probe_network">Connection failed</string>
+    <string name="capability_probe_failed">Probe failed; configuration preserved</string>
+    <string name="capability_probe_cancelled">Cancelled</string>
+    <string name="capability_probe_unavailable">Selected entry unavailable or connection not supported for probes</string>
+    <string name="capability_probe_stale">Connection changed; previous result is stale</string>
+    <string name="capability_probe_result">%1$s: %2$s\nProtocol %3$s · %4$s · %5$d ms</string>
+</resources>

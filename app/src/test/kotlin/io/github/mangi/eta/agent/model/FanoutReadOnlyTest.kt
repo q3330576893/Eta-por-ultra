@@ -76,4 +76,143 @@ class FanoutReadOnlyTest {
         assertEquals("Cancelled", result.error)
         assertTrue(controller.isCancelled)
     }
+
+    @Test fun imageAttachmentsRespectEntryTriStateBeforeProviderRuns() {
+        for (support in listOf(false, null, true)) {
+            var calls = 0
+            val target = visionTarget(support)
+            val controller = AgentRunController()
+            val image = AgentModelClient.ModelImage("data:image/png;base64,AA==", "image/png", 1)
+            val request = FanoutRequest("question", listOf(target), images = listOf(image))
+            val provider = visionProvider { sent ->
+                calls++
+                assertEquals("selected-provider", sent.config.providerId)
+                assertEquals("selected-entry", sent.config.modelEntryId)
+                assertEquals("selected-model", sent.config.model)
+                assertEquals(0, sent.effectiveTools.length())
+            }
+            val result = AgentMultiModelFanout().runReadOnly(target, request, controller, provider)
+            assertEquals(if (support == true) 1 else 0, calls)
+            assertEquals(support == true, result.succeeded)
+            if (support != true) {
+                val code = if (support == false) "MODEL_VISION_UNSUPPORTED" else "MODEL_VISION_UNKNOWN"
+                assertTrue(result.error.orEmpty(), result.error.orEmpty().contains(code))
+            }
+            assertEquals(listOf(image), request.images)
+            assertEquals(support, target.config.visionSupport)
+            assertTrue(controller.isCancelled)
+        }
+    }
+
+    @Test fun sharedImageSnapshotCannotBypassEntryTriState() {
+        for (type in listOf("image_url", "input_image", "image")) {
+            for (support in listOf(false, null)) {
+                var calls = 0
+                val target = visionTarget(support)
+                val snapshot = imageSnapshot(type)
+                val request = FanoutRequest("question", listOf(target), messagesJson = snapshot)
+                val result = AgentMultiModelFanout().runReadOnly(target, request, AgentRunController(),
+                    visionProvider { calls++ })
+                assertEquals(0, calls)
+                assertEquals(FanoutBranchStatus.Failed, result.status)
+                assertTrue(result.error.orEmpty().contains("MODEL_VISION_"))
+                assertEquals(snapshot, request.messagesJson)
+                assertTrue(request.images.isEmpty())
+            }
+        }
+    }
+
+    @Test fun supportedSharedSnapshotKeepsItsImagesAndSelectedIdentity() {
+        var calls = 0
+        val target = visionTarget(true)
+        val snapshot = imageSnapshot("image_url")
+        val request = FanoutRequest("question", listOf(target), messagesJson = snapshot)
+        val result = AgentMultiModelFanout().runReadOnly(target, request, AgentRunController(),
+            visionProvider { sent ->
+                calls++
+                assertEquals(snapshot, sent.messages.toString())
+                assertEquals("selected-entry", sent.config.modelEntryId)
+                assertEquals("selected-provider", sent.config.providerId)
+                assertEquals(ProviderRequestPurpose.COMPARISON, sent.purpose)
+                assertEquals(0, sent.effectiveTools.length())
+            })
+        assertTrue(result.error, result.succeeded)
+        assertEquals(1, calls)
+        assertEquals(snapshot, request.messagesJson)
+    }
+
+    @Test fun protocolWithoutImagesStillBlocksAForceEnabledEntry() {
+        var calls = 0
+        val target = visionTarget(true)
+        val result = AgentMultiModelFanout().runReadOnly(target,
+            FanoutRequest("question", listOf(target), messagesJson = imageSnapshot("image_url")),
+            AgentRunController(), visionProvider(imageInput = false) { calls++ })
+        assertEquals(0, calls)
+        assertFalse(result.succeeded)
+        assertTrue(result.error.orEmpty().contains("unsupported"))
+    }
+
+    @Test fun imageWordsInTextDoNotRequireConfirmedVisionSupport() {
+        var calls = 0
+        val target = visionTarget(null)
+        val snapshot = JSONArray().put(JSONObject().put("role", "user")
+            .put("content", "Explain the image_url and input_image field names")).toString()
+        val result = AgentMultiModelFanout().runReadOnly(target,
+            FanoutRequest("question", listOf(target), messagesJson = snapshot),
+            AgentRunController(), visionProvider { calls++ })
+        assertTrue(result.error, result.succeeded)
+        assertEquals(1, calls)
+    }
+
+    @Test fun capabilityInitializationFailureStillReleasesTheController() {
+        var calls = 0
+        var releases = 0
+        val controller = AgentRunController()
+        controller.register { releases++ }
+        val target = visionTarget(true)
+        val provider = object : AgentProviderClient {
+            override val id = "broken-capabilities"
+            override val capabilities: ProviderCapabilities
+                get() = error("capability fixture failed")
+            override fun complete(request: ProviderRequest, runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit): ProviderResponse {
+                calls++
+                error("provider must not run")
+            }
+        }
+        val result = AgentMultiModelFanout().runReadOnly(target,
+            FanoutRequest("question", listOf(target)), controller, provider)
+        assertEquals(FanoutBranchStatus.Failed, result.status)
+        assertEquals("capability fixture failed", result.error)
+        assertEquals(0, calls)
+        assertTrue(controller.isCancelled)
+        assertEquals(1, releases)
+    }
+
+    private fun visionTarget(support: Boolean?) = FanoutModelTarget("selected-provider:selected-entry",
+        "selected-entry", "Selected model", AgentModelClient.ModelConfig(
+            providerId = "selected-provider", modelEntryId = "selected-entry",
+            baseUrl = "https://example.invalid", apiKey = "fixture", model = "selected-model",
+            systemPrompt = "", visionSupport = support))
+
+    private fun visionProvider(imageInput: Boolean = true, onCall: (ProviderRequest) -> Unit) =
+        object : AgentProviderClient {
+            override val id = "vision-fixture"
+            override val capabilities = ProviderCapabilities(EndpointKind.CHAT_COMPLETIONS,
+                true, false, imageInput, false, false, false)
+            override fun complete(request: ProviderRequest, runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit): ProviderResponse {
+                onCall(request)
+                return ProviderResponse(JSONObject().put("role", "assistant").put("content", "answer"))
+            }
+        }
+
+    private fun imageSnapshot(type: String): String {
+        val content = JSONArray()
+            .put(JSONObject().put("type", "text").put("text", "question"))
+            .put(JSONObject().put("type", type)
+                .put("image_url", JSONObject().put("url", "data:image/png;base64,AA==")))
+        val message = JSONObject().put("role", "user").put("content", content)
+        return JSONArray().put(message).toString()
+    }
 }

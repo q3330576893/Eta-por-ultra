@@ -295,7 +295,7 @@ internal fun EtaVoicePanel(
                     if (canOpenConversation) CapsuleAction(
                         Icons.Rounded.OpenInFull, stringResource(R.string.voice_open_conversation), colors, onOpenConversation,
                     )
-                    CapsuleAction(Icons.Rounded.Close, stringResource(R.string.voice_close_assistant), colors, onClose)
+                    CapsuleAction(Icons.Rounded.Close, stringResource(R.string.eta_runtime_hide_continue), colors, onClose)
                 }
                 Box(
                     modifier = Modifier.fillMaxWidth().height(24.dp)
@@ -362,7 +362,7 @@ internal fun EtaVoicePanel(
                         Box(Modifier.weight(1f)) {
                             EtaCapsuleStatusPill(voiceStatusLabel(state, speech, speechPlaybackActive), fontSize = 13.sp)
                         }
-                        CapsuleAction(Icons.Rounded.Close, stringResource(R.string.voice_close_assistant), colors, onClose)
+                        CapsuleAction(Icons.Rounded.Close, stringResource(R.string.eta_runtime_hide_continue), colors, onClose)
                     }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(EtaDesign.Radius.SM))

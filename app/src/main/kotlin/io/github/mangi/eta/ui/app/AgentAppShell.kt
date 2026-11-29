@@ -26,10 +26,8 @@ import androidx.compose.material.icons.automirrored.outlined.ShortText
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AddComment
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
@@ -107,11 +105,6 @@ internal fun AgentAppShell(
     onNewConversation: () -> Unit,
     onNewConversationInCategory: (String?) -> Unit = { _ -> onNewConversation() },
     onOpenTerminal: () -> Unit,
-    onLaunchKimiWeb: () -> Unit,
-    kimiWebLabel: String?,
-    canStopKimiWeb: Boolean,
-    onStopKimiWeb: () -> Unit,
-    onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
     /** 打开分支图：会话页 ⋯ 菜单里的入口。 */
     onOpenBranchGraph: () -> Unit = {},
@@ -170,11 +163,6 @@ internal fun AgentAppShell(
                             onOpenConversationPane = onOpenConversationPane,
                             onNewConversation = onNewConversation,
                             onOpenTerminal = onOpenTerminal,
-                            onLaunchKimiWeb = onLaunchKimiWeb,
-                            kimiWebLabel = kimiWebLabel,
-                            canStopKimiWeb = canStopKimiWeb,
-                            onStopKimiWeb = onStopKimiWeb,
-                            onRefreshKimiWeb = onRefreshKimiWeb,
                             onOpenBrowser = onOpenBrowser,
                             onOpenBranchGraph = onOpenBranchGraph,
                             homeCharacter = homeCharacter,
@@ -267,11 +255,6 @@ private fun AgentTopBar(
     onOpenConversationPane: () -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
-    onLaunchKimiWeb: () -> Unit,
-    kimiWebLabel: String?,
-    canStopKimiWeb: Boolean,
-    onStopKimiWeb: () -> Unit,
-    onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenBranchGraph: () -> Unit,
     homeCharacter: RoleplayChatUi?,
@@ -317,11 +300,6 @@ private fun AgentTopBar(
             TopBarOverflowMenu(
                 onNewConversation = onNewConversation,
                 onOpenTerminal = onOpenTerminal,
-                onLaunchKimiWeb = onLaunchKimiWeb,
-                kimiWebLabel = kimiWebLabel,
-                canStopKimiWeb = canStopKimiWeb,
-                onStopKimiWeb = onStopKimiWeb,
-                onRefreshKimiWeb = onRefreshKimiWeb,
                 onOpenBrowser = onOpenBrowser,
                 onOpenBranchGraph = onOpenBranchGraph,
                 conversationTrimmed = conversationTrimmed,
@@ -359,11 +337,6 @@ private fun AgentTopBar(
             TopBarOverflowMenu(
                 onNewConversation = onNewConversation,
                 onOpenTerminal = onOpenTerminal,
-                onLaunchKimiWeb = onLaunchKimiWeb,
-                kimiWebLabel = kimiWebLabel,
-                canStopKimiWeb = canStopKimiWeb,
-                onStopKimiWeb = onStopKimiWeb,
-                onRefreshKimiWeb = onRefreshKimiWeb,
                 onOpenBrowser = onOpenBrowser,
                 onOpenBranchGraph = onOpenBranchGraph,
                 conversationTrimmed = conversationTrimmed,
@@ -429,18 +402,13 @@ private val TopBarRowHeight = 56.dp
 private fun TopBarOverflowMenu(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
-    onLaunchKimiWeb: () -> Unit,
-    kimiWebLabel: String?,
-    canStopKimiWeb: Boolean,
-    onStopKimiWeb: () -> Unit,
-    onRefreshKimiWeb: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenBranchGraph: () -> Unit,
     conversationTrimmed: Pair<Int, Int>?,
 ) {
     var showMenu by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { onRefreshKimiWeb(); showMenu = true }) {
+        IconButton(onClick = { showMenu = true }) {
             Icon(
                 imageVector = Icons.Outlined.MoreHoriz,
                 modifier = Modifier.size(24.dp),
@@ -456,11 +424,9 @@ private fun TopBarOverflowMenu(
             val scope = rememberCoroutineScope()
             val virtualEntries = rememberVirtualScreenMenuEntries()
             val openTerminalText = stringResource(R.string.action_open_terminal)
-            val stopKimiWebText = stringResource(R.string.capability_kimi_stop)
             val openBrowserText = stringResource(R.string.action_open_browser)
             // 灵屏入口与收藏应用平铺在菜单最上方：点开菜单就能直达，不再有二级页面。
             // 菜单项与动作成对：原来按下标硬分发，插一项就会串位（点「打开浏览器」打到别处）。
-            val kimiMenuIcon = if (canStopKimiWeb) Icons.Rounded.Stop else Icons.Rounded.Code
             val rows = buildList<Pair<DropdownItem, () -> Unit>> {
                 virtualEntries.forEach { entry ->
                     add(
@@ -523,41 +489,6 @@ private fun TopBarOverflowMenu(
                         },
                     ) to onOpenBranchGraph,
                 )
-                // Kimi Code 只有本机已安装时才占一个位置：没跑给「启动 Kimi Web」，跑着给「停止」。
-                // 未安装或还在检测（label 为 null）时菜单里不出现，安装入口留在「Linux 环境」页。
-                if (canStopKimiWeb) {
-                    add(
-                        DropdownItem(
-                            text = stopKimiWebText,
-                            icon = { modifier ->
-                                EtaMenuIconChrome(modifier) {
-                                    Icon(
-                                        imageVector = kimiMenuIcon,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(TopBarMenuIconSize),
-                                    )
-                                }
-                            },
-                        ) to onStopKimiWeb,
-                    )
-                } else {
-                    kimiWebLabel?.let { label ->
-                        add(
-                            DropdownItem(
-                                text = label,
-                                icon = { modifier ->
-                                    EtaMenuIconChrome(modifier) {
-                                        Icon(
-                                            imageVector = kimiMenuIcon,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(TopBarMenuIconSize),
-                                        )
-                                    }
-                                },
-                            ) to onLaunchKimiWeb,
-                        )
-                    }
-                }
                 // 以下两类只展示状态，点了只关菜单。
                 conversationTrimmed?.let { (_, count) ->
                     add(DropdownItem(text = stringResource(R.string.conversation_trimmed_capsule, count)) to {})

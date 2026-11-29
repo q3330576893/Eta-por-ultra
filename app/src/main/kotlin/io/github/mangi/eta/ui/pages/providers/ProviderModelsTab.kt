@@ -2,6 +2,14 @@
 
 package io.github.mangi.eta.ui.pages.providers
 
+import io.github.mangi.eta.ui.settings.SettingsAnchor
+import io.github.mangi.eta.ui.settings.SettingsDestination
+import io.github.mangi.eta.ui.navigation.AppRoute
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -132,8 +140,13 @@ internal data class ModelEditorDraft(
     val reasoningOverrideActive: Boolean,
     val reasoningEnabled: Boolean,
     val selectedReasoningEffortNames: Set<String>,
+    /** Tri-state: null = follow metadata, true/false = manual override written to [Model.visionOverride]. */
+    val visionOverride: Boolean? = null,
 ) {
     val isNew: Boolean get() = sourceModelId.isEmpty()
+
+    /** Derive both value and provenance after replacing the stored override, including AUTO. */
+    fun visionPreview(model: Model): Model = model.copy(visionOverride = visionOverride)
 
     fun toModel(model: Model, nativeGemini: Boolean, borrowedVendor: Boolean): Model {
         require(model.id == sourceModelId) { "Model editor identity changed" }
@@ -155,6 +168,7 @@ internal data class ModelEditorDraft(
             } else {
                 null
             },
+            visionOverride = visionOverride,
         )
     }
 
@@ -174,6 +188,7 @@ internal data class ModelEditorDraft(
                 reasoningOverrideActive = model.reasoningOverride != null || model.reasoningCapabilitiesOverride != null || inferred != null,
                 reasoningEnabled = model.supportsReasoning || inferred != null,
                 selectedReasoningEffortNames = capabilities?.selectableEfforts?.map { it.name }?.toSet().orEmpty() + ReasoningEffort.DEFAULT.name,
+                visionOverride = model.visionOverride,
             )
         }
     }
@@ -199,12 +214,18 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                 draft.reasoningOverrideActive.toString(),
                 draft.reasoningEnabled.toString(),
                 draft.selectedReasoningEffortNames.joinToString(","),
+                // "auto" / "on" / "off" so a missing 9th entry (pre-upgrade saved state) restores as AUTO, not crash.
+                when (draft.visionOverride) {
+                    null -> "auto"
+                    true -> "on"
+                    false -> "off"
+                },
             )
         }
     },
     restore = { values ->
         ModelEditorState(
-            if (values.size == 8 && values[0] == providerId) {
+            if (values.size == 9 && values[0] == providerId) {
                 runCatching {
                     ModelEditorDraft(
                         sourceModelId = values[1],
@@ -214,6 +235,11 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                         reasoningOverrideActive = values[5].toBooleanStrict(),
                         reasoningEnabled = values[6].toBooleanStrict(),
                         selectedReasoningEffortNames = values[7].split(',').filter(String::isNotEmpty).toSet(),
+                        visionOverride = when (values[8]) {
+                            "on" -> true
+                            "off" -> false
+                            else -> null
+                        },
                     )
                 }.getOrNull()
             } else {
@@ -295,12 +321,15 @@ internal fun ProviderModelsTab(
     scope: CoroutineScope,
     scrollBehavior: ScrollBehavior,
     contentSidePadding: Dp,
+    settingsDestination: SettingsDestination? = null,
+    onSettingsDestinationConsumed: (SettingsDestination) -> Unit = {},
 ) {
     val context = LocalContext.current
     val fetchScope = rememberCoroutineScope()
     val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow().collectAsState(initial = null)
     var isFetching by remember { mutableStateOf(false) }
     val editorState = rememberModelEditorState(provider.id)
+    var editorAnchor by rememberSaveable(provider.id) { mutableStateOf<SettingsAnchor?>(null) }
     val editorDraft = editorState.draft
     val editingModel = remember(provider.models, editorDraft?.sourceModelId) {
         editorDraft?.let { draft ->
@@ -323,6 +352,32 @@ internal fun ProviderModelsTab(
     val normalizedModelSearchQuery = modelSearchQuery.trim()
     val filteredModels = remember(provider.models, modelSearchQuery) {
         filterProviderModels(provider.models, modelSearchQuery)
+    }
+    LaunchedEffect(settingsDestination, provider.models, selectedModelId, editorState.draft?.sourceModelId) {
+        val destination = settingsDestination?.takeIf {
+            it.route == AppRoute.ModelProviderDetail(provider.id)
+        } ?: return@LaunchedEffect
+        val targetId = destination.modelId ?: selectedModelId
+        val model = provider.models.firstOrNull { it.id == targetId }
+        val currentDraft = editorState.draft
+        // Keep another model's unsaved draft; retry the handoff only after that editor closes.
+        if (currentDraft != null && currentDraft.sourceModelId != model?.id) return@LaunchedEffect
+        editorAnchor = destination.anchor
+        if (model != null) {
+            if (currentDraft == null) {
+                editorState.draft = ModelEditorDraft.from(
+                    model,
+                    borrowedVendor = ProviderAuthModes.isBorrowedVendor(provider.authMode),
+                )
+            }
+        } else {
+            message = context.getString(if (destination.modelId != null) {
+                R.string.eta_settings_model_target_missing
+            } else {
+                R.string.eta_settings_choose_context_model
+            })
+        }
+        onSettingsDestinationConsumed(destination)
     }
 
     val selectionBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -460,6 +515,7 @@ internal fun ProviderModelsTab(
                             },
                             onClick = {
                                 editorError = null
+                                editorAnchor = null
                                 editorState.draft = ModelEditorDraft.from(
                                     model = Model(
                                         id = "",
@@ -562,6 +618,7 @@ internal fun ProviderModelsTab(
                             },
                             onEdit = {
                                 editorError = null
+                                editorAnchor = null
                                 editorState.draft = ModelEditorDraft.from(
                                     model,
                                     borrowedVendor = ProviderAuthModes.isBorrowedVendor(provider.authMode),
@@ -623,13 +680,19 @@ internal fun ProviderModelsTab(
         ModelEditDialog(
             nativeGemini = provider is GeminiProviderSetting,
             borrowedVendor = ProviderAuthModes.isBorrowedVendor(provider.authMode),
+            providerId = provider.id,
+            probeProvider = provider,
             model = model,
             draft = requireNotNull(editorDraft),
             onDraftChange = { editorState.draft = it },
+            initialAnchor = editorAnchor,
             isSaving = isMutatingModel,
             error = editorError,
             onDismiss = {
-                if (!isMutatingModel) editorState.draft = null
+                if (!isMutatingModel) {
+                    editorState.draft = null
+                    editorAnchor = null
+                }
             },
             onSubmit = { updated ->
                 if (isMutatingModel) return@ModelEditDialog
@@ -1003,9 +1066,12 @@ private fun ModelListItem(
 private fun ModelEditDialog(
     nativeGemini: Boolean,
     borrowedVendor: Boolean,
+    providerId: String,
+    probeProvider: ProviderSetting,
     model: Model,
     draft: ModelEditorDraft,
     onDraftChange: (ModelEditorDraft) -> Unit,
+    initialAnchor: SettingsAnchor? = null,
     isSaving: Boolean,
     error: String?,
     onDismiss: () -> Unit,
@@ -1021,6 +1087,17 @@ private fun ModelEditDialog(
     val reasoningEnabled = draft.reasoningEnabled
     val selectedReasoningEffortNames = draft.selectedReasoningEffortNames
     val contextError = contextWindowInputError(contextWindowOverrideText)
+    val contextBudgetRequester = remember { BringIntoViewRequester() }
+    var contextBudgetPlaced by remember { mutableStateOf(false) }
+    var contextBudgetPositioned by rememberSaveable(providerId, draft.sourceModelId, initialAnchor) {
+        mutableStateOf(false)
+    }
+    LaunchedEffect(initialAnchor, contextBudgetPlaced) {
+        if (initialAnchor == SettingsAnchor.MODEL_CONTEXT_BUDGET && contextBudgetPlaced && !contextBudgetPositioned) {
+            contextBudgetRequester.bringIntoView()
+            contextBudgetPositioned = true
+        }
+    }
     val inferredCapabilities = remember(model.id) {
         if (model.effectiveReasoningCapabilities == null) {
             io.github.mangi.eta.data.model.ModelReasoningInference.infer(model.modelId)
@@ -1094,7 +1171,11 @@ private fun ModelEditDialog(
                         keyboardType = KeyboardType.Number,
                         imeAction = ImeAction.Done,
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .bringIntoViewRequester(contextBudgetRequester)
+                        .onGloballyPositioned { contextBudgetPlaced = true }
+                        .testTag("settings_model_context_budget"),
                 )
                 val contextValue = contextWindowOverrideText.toIntOrNull()
                 FlowRow(
@@ -1212,6 +1293,42 @@ private fun ModelEditDialog(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                // 图片能力覆盖与来源；真实网络探针在相邻独立面板中显式执行，不改变覆盖值。
+                val visionPreview = draft.visionPreview(model)
+                ModelVisionCapabilityPanel(
+                    visionOverride = draft.visionOverride,
+                    effectiveVision = visionPreview.effectiveVision,
+                    source = visionPreview.visionCapabilitySource,
+                    providerId = providerId,
+                    modelId = draft.modelId.trim(),
+                    onOverrideChange = { override ->
+                        if (!isSaving) onDraftChange(draft.copy(visionOverride = override))
+                    },
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                ModelCapabilityProbePanel(
+                    provider = probeProvider,
+                    entryId = model.id,
+                    draftApiModelId = draft.modelId.trim(),
+                    enabled = !isSaving && !draft.isNew,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+                EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                VisionRoutingPanel(providerId, model.id, !isSaving && !draft.isNew && draft.modelId.trim() == model.modelId.trim())
+                Spacer(modifier = Modifier.height(16.dp))
+                EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                // 重试策略（ETA09）：全局策略，保存即同步到 Hook 远端；独立于模型的「保存」按钮。
+                ModelRetryPolicyPanel(
+                    state = rememberRetryInputState(),
+                    enabled = !isSaving,
+                )
                 error?.let { message ->
                     Text(
                         text = message,
@@ -1284,4 +1401,62 @@ private fun capabilityTags(model: Model): List<String> {
     )
     if (model.supportsReasoning) add(context.getString(R.string.page_support_thinking_5b9e4c))
     }
+}
+
+
+/** Explicit saved-entry selection; opening this panel never invokes a model. */
+@Composable
+internal fun VisionRoutingPanel(
+    providerId: String,
+    entryId: String,
+    enabled: Boolean,
+    repositoryOverride: io.github.mangi.eta.data.repository.VisionRoutingRepository? = null,
+) {
+    val repository = remember(repositoryOverride) {
+        repositoryOverride ?: io.github.mangi.eta.data.repository.VisionRoutingRepository.default()
+    }
+    val scope = rememberCoroutineScope()
+    var version by remember { mutableStateOf(0) }
+    var selected by remember { mutableStateOf<io.github.mangi.eta.data.repository.VisionRoutingSelection?>(null) }
+    var target by remember { mutableStateOf<io.github.mangi.eta.agent.model.AgentModelClient.ModelConfig?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(repository) {
+        val binding = repository.observeSelection { scope.launch { version += 1 } }
+        onDispose { binding.close() }
+    }
+    LaunchedEffect(repository, providerId, entryId, version) {
+        selected = repository.selection()
+        target = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.currentTarget() }
+    }
+    Text(stringResource(R.string.vision_router_title), style = MiuixTheme.textStyles.subtitle)
+    Text(stringResource(R.string.vision_router_details), style = MiuixTheme.textStyles.footnote2)
+    Text(
+        when {
+            selected == null -> stringResource(R.string.vision_router_off)
+            target?.visionSupport != true -> stringResource(R.string.vision_router_unavailable)
+            else -> stringResource(R.string.vision_router_target, target!!.providerName, target!!.model,
+                selected!!.providerId, selected!!.entryId)
+        },
+        style = MiuixTheme.textStyles.footnote2,
+    )
+    io.github.mangi.eta.ui.components.EtaTextButton(
+        text = stringResource(R.string.vision_router_use_current),
+        enabled = enabled && !busy,
+        onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    failed = !kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.select(providerId, entryId) }
+                    version += 1
+                } finally { busy = false }
+            }
+        },
+    )
+    io.github.mangi.eta.ui.components.EtaTextButton(
+        text = stringResource(R.string.vision_router_clear),
+        enabled = !busy && selected != null,
+        onClick = { failed = !repository.clear(); version += 1 },
+    )
+    if (failed) Text(stringResource(R.string.vision_router_save_failed), style = MiuixTheme.textStyles.footnote2)
 }

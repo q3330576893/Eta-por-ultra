@@ -26,6 +26,7 @@ internal class McpHttpClient(
     private val bearerToken: String?,
     /** 单次 MCP 请求的整体预算，覆盖连接、发送、SSE 流读取，避免 keep-alive 流无限等待。 */
     private val callTimeoutMs: Long = DEFAULT_CALL_TIMEOUT_MS,
+    private val observer: McpDiscoveryObserver? = null,
 ) : AutoCloseable {
     data class Discovery(
         val protocolVersion: String,
@@ -83,7 +84,12 @@ internal class McpHttpClient(
     private var legacySessionId: String? = null
 
     fun discoverTools(): Discovery {
+        observer?.stage(McpHealthStage.ENDPOINT, McpHealthStatus.RUNNING)
         val requestedMode = server.protocolMode
+        if (requestedMode != McpProtocolMode.LEGACY) {
+            // Modern stateless discovery does not send initialize; do not invent a handshake.
+            observer?.stage(McpHealthStage.INITIALIZE, McpHealthStatus.SKIPPED)
+        }
         if (requestedMode == McpProtocolMode.LEGACY) return discoverLegacy()
         if (requestedMode == McpProtocolMode.LATEST) return discoverLatest()
         return try {
@@ -201,7 +207,9 @@ internal class McpHttpClient(
         }
     }
 
-    private fun initializeLegacy(): String {
+    private fun initializeLegacy(): String = observed(McpHealthStage.INITIALIZE) { initializeLegacyResult() }
+
+    private fun initializeLegacyResult(): String {
         val currentVersion = negotiatedVersion
         if (negotiatedLegacy && currentVersion != null && legacySessionId != null) {
             return currentVersion
@@ -246,7 +254,20 @@ internal class McpHttpClient(
         return protocolVersion
     }
 
-    private fun listTools(protocolVersion: String, sessionId: String?): ToolList {
+    private fun <T> observed(stage: McpHealthStage, block: () -> T): T {
+        observer?.stage(stage, McpHealthStatus.RUNNING)
+        return try {
+            block().also { observer?.stage(stage, McpHealthStatus.PASSED) }
+        } catch (failure: Throwable) {
+            observer?.stage(stage, McpHealthStatus.FAILED)
+            throw failure
+        }
+    }
+
+    private fun listTools(protocolVersion: String, sessionId: String?): ToolList =
+        observed(McpHealthStage.TOOLS_LIST) { listToolsResult(protocolVersion, sessionId) }
+
+    private fun listToolsResult(protocolVersion: String, sessionId: String?): ToolList {
         val tools = mutableListOf<McpToolDefinition>()
         val toolNames = mutableSetOf<String>()
         val seenCursors = mutableSetOf<String>()
@@ -428,14 +449,27 @@ internal class McpHttpClient(
         }
     }
 
+    private var observedFirstResponse = false
+
     private fun executeAttempt(
         request: Request,
         expectsBody: Boolean,
         expectedId: Long?,
     ): Attempt {
+        val observing = !observedFirstResponse && observer != null
+        if (observing) observer?.stage(McpHealthStage.AUTHENTICATION, McpHealthStatus.RUNNING)
         val call = newCall(request)
         try {
             call.execute().use { received ->
+                if (observing) {
+                    observedFirstResponse = true
+                    observer?.stage(McpHealthStage.ENDPOINT, McpHealthStatus.PASSED)
+                    observer?.stage(McpHealthStage.AUTHENTICATION, when {
+                        received.code in setOf(401, 403, 407) -> McpHealthStatus.FAILED
+                        received.isSuccessful -> McpHealthStatus.PASSED
+                        else -> McpHealthStatus.SKIPPED
+                    })
+                }
                 redirectRequest(request, received)?.let { return Attempt.Redirect(it) }
                 val sessionId = received.header(HEADER_SESSION_ID)
                 if (received.isSuccessful && !expectsBody) {
@@ -478,6 +512,10 @@ internal class McpHttpClient(
                 return Attempt.Result(WireResponse(wire, sessionId))
             }
         } catch (failure: IOException) {
+            if (observing && !observedFirstResponse) {
+                observer?.stage(McpHealthStage.ENDPOINT, McpHealthStatus.FAILED)
+                observer?.stage(McpHealthStage.AUTHENTICATION, McpHealthStatus.SKIPPED)
+            }
             // 读取正文阶段（含 SSE 流）的超时与断流同样需要分类，否则上层只能看到裸 IOException。
             throw (transportFailure(failure) ?: failure)
         } finally {

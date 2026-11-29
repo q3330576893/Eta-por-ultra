@@ -16,6 +16,7 @@ import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
+import io.github.mangi.eta.data.model.ModelSource
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderTypes
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -36,12 +37,18 @@ internal object AgentModelClient {
     }
     private val traceFormatter = AgentTraceFormatter()
 
-    fun loadConfig(): ModelConfig {
-        val runtimeJson = Prefs.getString(Prefs.Keys.AGENT_RUNTIME_CONFIG_JSON)
+    fun loadConfig(): ModelConfig = loadConfig(
+        runtimeJson = Prefs.getString(Prefs.Keys.AGENT_RUNTIME_CONFIG_JSON),
+        // Hook processes have no local store; keep the policy already frozen into remote JSON.
+        localRetryPolicy = Prefs.localAgentPreferences()?.let { ModelRetryPolicyStore.load() },
+    )
+
+    internal fun loadConfig(runtimeJson: String, localRetryPolicy: ModelRetryPolicy?): ModelConfig {
         if (runtimeJson.isNotBlank()) {
             runCatching {
                 json.decodeFromString<ModelConfig>(runtimeJson)
             }.getOrNull()?.let { runtime ->
+                val retryPolicy = (localRetryPolicy ?: ModelRetryPolicy.from(runtime)).normalized()
                 val thinkingAllowed = Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED)
                 val effort = if (thinkingAllowed) {
                     runtime.effectiveReasoningEffort
@@ -49,6 +56,10 @@ internal object AgentModelClient {
                     ReasoningEffort.OFF
                 }
                 return runtime.copy(
+                    retryMaxAttempts = retryPolicy.maxAttempts,
+                    retryBaseDelayMs = retryPolicy.baseDelayMs,
+                    retryMaxDelayMs = retryPolicy.maxDelayMs,
+                    retryTotalBudgetMs = retryPolicy.totalBudgetMs,
                     terminalTools = Prefs.isEnabled(Prefs.Keys.AGENT_TERMINAL_TOOLS),
                     browserTools = Prefs.isEnabled(Prefs.Keys.AGENT_BROWSER_TOOLS),
                     deviceDirectTools = Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
@@ -63,7 +74,12 @@ internal object AgentModelClient {
                 )
             }
         }
+        val retryPolicy = (localRetryPolicy ?: ModelRetryPolicy()).normalized()
         return ModelConfig(
+            retryMaxAttempts = retryPolicy.maxAttempts,
+            retryBaseDelayMs = retryPolicy.baseDelayMs,
+            retryMaxDelayMs = retryPolicy.maxDelayMs,
+            retryTotalBudgetMs = retryPolicy.totalBudgetMs,
             providerId = "builtin-openai",
             providerName = "OpenAI",
             providerType = ProviderTypes.OPENAI_COMPATIBLE,
@@ -406,6 +422,18 @@ internal object AgentModelClient {
         /** 按模型保存的请求侧补充指令，不写入持久会话。 */
         /** 本地模型条目身份；旧运行配置缺省为空。 */
         val modelEntryId: String = "",
+        /** 本次运行冻结的条目级图像能力；旧配置或缺少元数据时为未知。 */
+        val visionSupport: Boolean? = null,
+        val visionCapabilitySource: ModelSource? = null,
+        /** 总尝试次数含首次请求；0/1 均不做自动重试。运行期间不重新读取设置。 */
+        val retryMaxAttempts: Int = 4,
+        val retryBaseDelayMs: Long = 2_000L,
+        val retryMaxDelayMs: Long = 8_000L,
+        /** 旧策略的名义上限：4 × 300 秒请求 + 2/4/8 秒退避。 */
+        val retryTotalBudgetMs: Long = 1_214_000L,
+        /** Explicit user opt-in, frozen once. Invalid selected targets must not silently fall back. */
+        val visionRouteSelected: Boolean = false,
+        val visionRouteSnapshot: io.github.mangi.eta.data.repository.VisionRouteSnapshot? = null,
     ) {
         val usesHostedWebSearch: Boolean
             get() = hostedWebSearchEnabled && when (providerType) {

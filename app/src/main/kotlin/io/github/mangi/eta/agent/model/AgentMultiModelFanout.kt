@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.agent.tool.AgentVisionPreflight
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.prompt.SamplingInjection
 import kotlinx.coroutines.Dispatchers
@@ -60,23 +61,30 @@ internal class AgentMultiModelFanout(private val maxModels: Int = DEFAULT_MAX_MO
         providerClient: AgentProviderClient? = null,
         onText: (String) -> Unit = {},
     ): FanoutBranchResult {
-        val config = target.config.copy(terminalTools = false, browserTools = false,
-            deviceDirectTools = false, deviceSensitiveReadTools = false, deviceSensitiveActionTools = false,
-            subagentTools = false, hostedWebSearchEnabled = false, supportsSearchSuggestions = false,
-            extraBodyJson = "", customBody = emptyList())
-        val provider = providerClient ?: ProviderClientFactory.getClient(config)
         val streamed = StringBuilder()
-        val warnings = SamplingInjection.project(config.sessionSamplingOverride,
-            provider.capabilities.endpoint, config.providerType, config.authMode).skipped
+        var warnings: List<String> = emptyList()
         return try {
             controller.throwIfCancelled()
-            require(request.images.isEmpty() || provider.capabilities.imageInput) { "Image input is unsupported by this provider" }
+            val config = target.config.copy(terminalTools = false, browserTools = false,
+                deviceDirectTools = false, deviceSensitiveReadTools = false, deviceSensitiveActionTools = false,
+                subagentTools = false, hostedWebSearchEnabled = false, supportsSearchSuggestions = false,
+                extraBodyJson = "", customBody = emptyList())
+            val provider = providerClient ?: ProviderClientFactory.getClient(config)
+            warnings = SamplingInjection.project(config.sessionSamplingOverride,
+                provider.capabilities.endpoint, config.providerType, config.authMode).skipped
             val messages = request.messagesJson?.let(::JSONArray) ?: JSONArray().apply {
                 put(JSONObject().put("role", "system").put("content", config.systemPrompt))
                 request.history.filter { it.role == "user" || it.role == "assistant" }.forEach {
                     put(JSONObject().put("role", it.role).put("content", it.content))
                 }
                 put(AgentConversationCodec.userMessage(request.prompt, request.images))
+            }
+            // A shared message snapshot can carry images even when the separate attachment list is empty.
+            if (request.images.isNotEmpty() || messages.hasImageContent()) {
+                AgentVisionPreflight.failure(config)?.let { failure ->
+                    throw IllegalArgumentException("${failure.code}: ${failure.message}")
+                }
+                require(provider.capabilities.imageInput) { "Image input is unsupported by this provider" }
             }
             val response = provider.complete(ProviderRequest(config, messages, JSONArray(),
                 purpose = ProviderRequestPurpose.COMPARISON), controller) { event ->
@@ -102,6 +110,16 @@ internal class AgentMultiModelFanout(private val maxModels: Int = DEFAULT_MAX_MO
                 error = if (controller.isCancelled) "Cancelled" else failure.message ?: failure.javaClass.simpleName,
                 warnings = warnings)
         } finally { controller.cancel() }
+    }
+
+    private fun JSONArray.hasImageContent(): Boolean = (0 until length()).any { index ->
+        val parts = optJSONObject(index)?.optJSONArray("content")
+        parts != null && (0 until parts.length()).any { partIndex ->
+            when (parts.optJSONObject(partIndex)?.optString("type")) {
+                "image_url", "input_image", "image" -> true
+                else -> false
+            }
+        }
     }
 
     /** Compatibility for existing callers; supplied executor is never invoked. */

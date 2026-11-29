@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_task_plan_title">Task plan</string>
+    <string name="tool_get_plan_title">Read task plan</string>
+    <string name="tool_get_plan_summary">Read the active plan, its version, and actual tool receipts</string>
+    <string name="tool_update_plan_title">Update task plan</string>
+    <string name="tool_update_plan_summary">Save actual steps, with at most one in progress; completion must link to a successful tool receipt</string>
+</resources>

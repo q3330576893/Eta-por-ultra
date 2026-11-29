@@ -137,7 +137,10 @@ class AgentChatQuickActionsTest {
         withState(initialChat = imageState, executor = { _, request, _ -> count.incrementAndGet(); answer(request) }) { state ->
             state.sendCurrentMessage("现在几点")
             assertNull(state.homeState.quickAction)
-            assertTrue(state.homeState.isStreaming)
+            // Image admission must complete before the ordinary runtime path clears the draft.
+            assertFalse(state.homeState.isStreaming)
+            assertEquals(imageState.pendingImages, state.homeState.pendingImages)
+            assertEquals(imageState.messages, state.homeState.messages)
         }
         val role = RoleplayBinding("character", CharacterCardCodec.encodeJson(CharacterCardCodec.create("旅人")), "旅人")
         withState(initialChat = emptyChat().copy(roleplay = role), executor = { _, request, _ -> count.incrementAndGet(); answer(request) }) { state ->

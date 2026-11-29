@@ -2764,17 +2764,6 @@
 
     <issue
         id="UnusedResources"
-        message="The resource `R.drawable.ic_kimi_code` appears to be unused"
-        errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
-        errorLine2="^">
-        <location
-            file="src/main/res/drawable/ic_kimi_code.xml"
-            line="1"
-            column="1"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
         message="The resource `R.drawable.ic_stat_stop` appears to be unused"
         errorLine1="&lt;vector xmlns:android=&quot;http://schemas.android.com/apk/res/android&quot;"
         errorLine2="^">
@@ -3683,17 +3672,6 @@
         <location
             file="src/main/res/values/strings.xml"
             line="933"
-            column="11"/>
-    </issue>
-
-    <issue
-        id="UnusedResources"
-        message="The resource `R.string.linux_kimi_web_launch` appears to be unused"
-        errorLine1="  &lt;string name=&quot;linux_kimi_web_launch&quot;>启动 Web UI&lt;/string>"
-        errorLine2="          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
-        <location
-            file="src/main/res/values/strings.xml"
-            line="951"
             column="11"/>
     </issue>
 

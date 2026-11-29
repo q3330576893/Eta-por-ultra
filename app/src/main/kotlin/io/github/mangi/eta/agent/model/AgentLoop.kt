@@ -34,7 +34,7 @@ internal class AgentLoop(
     private val toolsForRound: (() -> JSONArray)? = null,
     /** 远端（MCP）工具名：它们的参数 schema 属于第三方服务器，循环只转发不预检。 */
     private val remoteToolNames: Set<String> = emptySet(),
-    private val modelRetry: AgentModelRetry = AgentModelRetry(),
+    private val modelRetry: AgentModelRetry = AgentModelRetry(ModelRetryPolicy.from(config)),
     private val sessionId: String = java.util.UUID.randomUUID().toString(),
     private val transcript: JSONArray = JSONArray(),
     private val systemCount: Int = 0,
@@ -44,6 +44,7 @@ internal class AgentLoop(
     private val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
+    private val visionRouter: AgentVisionRouter = AgentVisionRouter(operationId, config),
 ) {
     data class Result(
         val content: String,
@@ -107,6 +108,7 @@ internal class AgentLoop(
     }
 
     fun compactOnly(): Result {
+        visionRouter.projectImagesInPlace(messages, operationId, runController)
         context.compact(force = true)
         return Result("", "", emptySet())
     }
@@ -122,6 +124,14 @@ internal class AgentLoop(
         while (true) {
             runController.throwIfCancelled()
             if (purpose.allowsTools) appendPendingSteeringMessage()
+            // Project before compaction and the parent provider: no image is sent to the primary route.
+            visionRouter.projectImagesInPlace(messages, operationId, runController) { identity ->
+                val label = "视觉模型：${identity.providerName} / ${identity.model}（provider=${identity.providerId}, entry=${identity.entryId}, run=${identity.parentRunId}）\n"
+                val index = 1_000_000 + round
+                onEvent(AgentEvent.AssistantBlockStart(round, AgentEvent.AssistantBlockKind.TEXT, index, "vision-$operationId-$round"))
+                onEvent(AgentEvent.AssistantBlockDelta(round, AgentEvent.AssistantBlockKind.TEXT, index, label.length, label))
+                onEvent(AgentEvent.AssistantBlockEnd(round, AgentEvent.AssistantBlockKind.TEXT, index, "vision-$operationId-$round", contentChars = label.length))
+            }
 
             // 带签名的工具链沿用发出调用时的请求前缀，工具链完成后再刷新目录。
             val roundTools = if (SignedToolContext.hasPendingResponse(messages)) {

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_asr_provider_auto">自動本機辨識（系統／離線中文 Vosk）</string>
+    <string name="offline_asr_provider_vosk">離線中文 Vosk</string>
+    <string name="offline_asr_provider_system">系統辨識（自動切換離線備援）</string>
+    <string name="offline_asr_note_auto">優先使用裝置現有的系統辨識服務；裝置缺少服務或啟動失敗時，改用離線中文 Vosk，首次使用需連網下載約 44 MB 的模型。本機辨識無需 API Key。</string>
+    <string name="offline_asr_note_system">使用裝置現有的系統辨識服務，無需下載 Vosk 模型；缺少服務或啟動失敗時，切換至離線中文 Vosk，首次需連網準備約 44 MB 的模型。系統引擎是否連網，取決於裝置提供的服務。</string>
+    <string name="offline_asr_note_vosk">在本機將國語語音轉為文字；首次使用需連網下載約 44 MB 的模型至應用程式私有目錄，完成一次設定後即可離線使用，無需帳號。</string>
+    <string name="offline_asr_model_title">中文離線模型</string>
+    <string name="offline_asr_model_summary">Vosk small-cn-0.22 · 簡體中文普通話 · 16 kHz · Apache 2.0</string>
+    <string name="offline_asr_model_ready">模型已就緒 · 可離線辨識</string>
+    <string name="offline_asr_model_bundled">離線模型尚未下載 · 首次使用時按需準備</string>
+    <string name="offline_asr_model_sizes">下載套件 %1$s MiB，解壓縮後約 %2$s MiB</string>
+    <string name="offline_asr_model_failed">中文語音模型準備失敗，請檢查網路與可用儲存空間後重試</string>
+    <string name="offline_asr_engine_failed">離線語音引擎載入失敗，請重新安裝正式版後重試</string>
+    <string name="offline_asr_preparing_model">正在按需下載並準備離線中文模型…</string>
+    <string name="offline_asr_download_progress">正在下載中文語音模型 %1$d%%</string>
+    <string name="offline_asr_download_failed">離線語音模型下載失敗，請檢查網路後重試</string>
+    <string name="offline_asr_connecting">正在連接本機語音辨識</string>
+    <string name="offline_asr_using_fallback">系統辨識無法使用，正在啟用離線中文 Vosk</string>
+    <string name="offline_asr_fallback_listening">系統辨識無法使用，已切換至離線中文 Vosk · 正在聆聽</string>
+    <string name="offline_asr_listening">離線中文 Vosk · 正在聆聽</string>
+    <string name="offline_asr_transcribing">正在整理離線辨識結果</string>
+    <string name="offline_asr_no_speech">未辨識到語音，請點選麥克風重試</string>
+    <string name="offline_asr_engine_vosk">離線中文 Vosk</string>
+    <string name="offline_asr_engine_system">系統語音辨識</string>
+    <string name="offline_asr_test_note">辨識測試使用目前設定。本機辨識無需 API Key；關閉智慧校正時，離線語音轉文字的全程皆在裝置上完成。</string>
+    <string name="offline_asr_prepare_action">下載中文模型</string>
+</resources>

@@ -45,7 +45,14 @@ internal class AgentRuntimeClient(
 
     fun run(
         request: AgentRuntimeWire.RunRequest,
-        onEvent: (AgentEvent) -> Unit
+        onEvent: (AgentEvent) -> Unit,
+    ): AgentRuntimeWire.RunResult = run(request, cancelOnInterrupt = true, onEvent = onEvent)
+
+    /** A transient observer may detach on interruption without stopping its already-submitted run. */
+    fun run(
+        request: AgentRuntimeWire.RunRequest,
+        cancelOnInterrupt: Boolean,
+        onEvent: (AgentEvent) -> Unit,
     ): AgentRuntimeWire.RunResult {
         val resultLatch = CountDownLatch(1)
         val resultRef = AgentResultMailbox()
@@ -88,13 +95,11 @@ internal class AgentRuntimeClient(
             resultLatch.await()
             return resultRef.get()?.let(AgentRuntimeWire::runResultFromBundle) ?: AgentRuntimeWire.RunResult("", false, "", "Agent Runtime 未返回结果")
         } catch (interrupted: InterruptedException) {
-            Thread.currentThread().interrupt()
-            runCatching {
+            return interruptedRuntimeWait(request.runId, cancelOnInterrupt) {
                 val cancelMessage = Message.obtain(null, AgentRuntimeWire.MSG_CANCEL)
                 cancelMessage.data = AgentRuntimeWire.ackBundle(request.runId)
                 serviceMessenger.send(cancelMessage)
             }
-            return AgentRuntimeWire.RunResult(request.runId, false, "", "Agent Runtime 等待被中断", contextSnapshotRef = request.runId)
         } catch (throwable: Throwable) {
             logger.warn("Agent runtime start request failed: type=${throwable.safeLogType()}")
             return AgentRuntimeWire.RunResult(
@@ -195,7 +200,7 @@ internal class AgentRuntimeClient(
             if (resultLatch.await(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 val resolved = resultRef.get().map { completed ->
                     if (completed.result.contextSnapshotRef.isBlank()) completed else {
-                        val full = readCompletedResult(serviceMessenger, completed)
+                        val full = readCompletedResult(serviceMessenger, completed.result.runId, completed.handoff.payload)
                             ?: return@withRuntimeMessenger CompletedRunsQuery.Unavailable
                         completed.copy(result = full)
                     }
@@ -207,9 +212,18 @@ internal class AgentRuntimeClient(
         }
     }
 
+    /** Resolve one durable result using the exact opaque owner sent with its original handoff. */
+    fun resolveCompletedResult(runId: String, contextOwner: String): AgentRuntimeWire.RunResult? {
+        if (runId.isBlank() || contextOwner.isBlank()) return null
+        return withRuntimeMessenger(null) { service ->
+            readCompletedResult(service, runId, contextOwner)
+        }
+    }
+
     private fun readCompletedResult(
         service: Messenger,
-        completed: AgentRuntimeWire.CompletedRun,
+        runId: String,
+        contextOwner: String,
     ): AgentRuntimeWire.RunResult? = AgentResultMailbox().use { mailbox ->
         val received = CountDownLatch(1)
         val receiver = Messenger(ClientHandler(onEvent = {}, onResult = {
@@ -218,14 +232,14 @@ internal class AgentRuntimeClient(
         }, onRequestIngested = {}))
         service.send(Message.obtain(null, AgentRuntimeWire.MSG_READ_CONTEXT_RESULT).apply {
             replyTo = receiver
-            data = AgentRuntimeWire.ackBundle(completed.result.runId).apply {
-                putString("context_owner", completed.handoff.payload)
+            data = AgentRuntimeWire.ackBundle(runId).apply {
+                putString("context_owner", contextOwner)
             }
         })
         if (!received.await(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) return@use null
         val bundle = mailbox.get() ?: return@use null
         AgentRuntimeWire.runResultFromBundle(bundle).takeIf {
-            it.runId == completed.result.runId && it.contextSnapshotRef.isBlank()
+            it.runId == runId && it.contextSnapshotRef.isBlank()
         }
     }
 
@@ -410,4 +424,21 @@ internal class AgentRuntimeClient(
     private companion object {
         const val RESPONSE_TIMEOUT_SECONDS = 8L
     }
+}
+
+/** Keep transient entry-surface cancellation separate from an explicit runtime cancellation. */
+internal fun interruptedRuntimeWait(
+    runId: String,
+    cancelOnInterrupt: Boolean,
+    sendCancel: () -> Unit,
+): AgentRuntimeWire.RunResult {
+    Thread.currentThread().interrupt()
+    if (cancelOnInterrupt) runCatching(sendCancel)
+    return AgentRuntimeWire.RunResult(
+        runId = runId,
+        ok = false,
+        content = "",
+        error = "Agent Runtime 等待被中断",
+        contextSnapshotRef = runId,
+    )
 }

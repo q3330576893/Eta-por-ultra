@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_chat_load_earlier">Load earlier messages</string>
+    <string name="eta_chat_cancel_loading">Cancel loading</string>
+    <string name="eta_chat_resume_index_repair">Resume conversation index repair</string>
+    <string name="eta_chat_plan_expand">Expand plan</string>
+    <string name="eta_chat_plan_collapse">Collapse plan</string>
+    <string name="eta_chat_plan_progress">Verified complete: %1$d/%2$d · %3$d%%</string>
+    <string name="eta_chat_plan_step">%1$s · %2$s</string>
+    <string name="eta_chat_plan_evidence">Successful tool receipt: %1$s</string>
+    <string name="eta_chat_plan_pending">Pending</string>
+    <string name="eta_chat_plan_in_progress">In progress</string>
+    <string name="eta_chat_plan_completed">Completed (with tool receipt)</string>
+    <string name="eta_chat_plan_blocked">Blocked</string>
+    <string name="eta_chat_plan_failed">Failed</string>
+    <string name="eta_chat_plan_cancelled">Cancelled</string>
+</resources>

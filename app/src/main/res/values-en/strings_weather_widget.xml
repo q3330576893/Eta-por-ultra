@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_widget_name">Cached weather</string>
+    <string name="weather_widget_choose_place">Tap to choose a weather location</string>
+    <string name="weather_widget_empty">Today\'s forecast is unavailable</string>
+    <string name="weather_widget_cached_only">Showing cached data only · Tap refresh to update</string>
+    <string name="weather_widget_refresh">Refresh</string>
+    <string name="weather_widget_refreshing">Refreshing…</string>
+    <string name="weather_widget_updated">Updated %1$s</string>
+    <string name="weather_widget_stale">Out of date · Updated %1$s</string>
+    <string name="weather_widget_timeout">Refresh timed out; keeping the cached forecast</string>
+    <string name="weather_widget_failed">Refresh failed; keeping the cached forecast</string>
+</resources>

@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -93,7 +94,16 @@ internal fun AgentMemoryScreen(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
     onOpenDocument: () -> Unit = {},
+    modelContextWindow: Int? = null,
 ) {
+    val providers by io.github.mangi.eta.data.repository.ProviderRepository.providersFlow()
+        .collectAsState(initial = emptyList())
+    val providerId by io.github.mangi.eta.data.repository.RuntimeConfigRepository.selectedProviderIdFlow()
+        .collectAsState(initial = null)
+    val modelId by io.github.mangi.eta.data.repository.RuntimeConfigRepository.selectedModelIdFlow()
+        .collectAsState(initial = null)
+    val selectedWindow = modelContextWindow ?: providers.firstOrNull { it.id == providerId && it.isEnabled }
+        ?.models?.firstOrNull { it.id == modelId && it.isEnabled }?.effectiveContextWindow
     var showClearDialog by remember { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf<MemoryViewMode?>(null) }
     // 首次读到内容前不决定模式：空记忆直接进入编辑，已有内容先给出可读的预览。
@@ -138,7 +148,7 @@ internal fun AgentMemoryScreen(
             // 设置与文档拆成两页：同一页里“设置区 + 文档”会把文档压成一条缝，
             // 正文被裁一截，看起来像被遮挡（2026-10-26 反馈）。
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                MemorySettingsGroup(state = state, onAction = onAction)
+                MemorySettingsGroup(state = state, onAction = onAction, contextWindow = selectedWindow)
                 Spacer(Modifier.height(8.dp))
                 EtaPreferenceGroup(
                     modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding),
@@ -206,31 +216,31 @@ internal fun AgentMemoryScreen(
 private fun MemorySettingsGroup(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
+    contextWindow: Int?,
 ) {
+    val injected = remember(state.savedContent, state.enabled, contextWindow) {
+        MemoryInjectionPreview.build(state.savedContent, state.enabled, contextWindow)
+    }
+    val coreBudgetChars = io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder.coreBudgetChars(contextWindow)
     EtaPreferenceGroup(
         modifier = Modifier
             .padding(horizontal = EtaPreferenceDefaults.SidePadding)
             .padding(top = 8.dp, bottom = EtaPreferenceDefaults.GroupSpacing),
     ) {
         // 让人能一眼对照"这次发给模型的是什么"：核心正文与标题索引各多少。
-        run {
-            val injected = remember(state.savedContent, state.enabled) {
-                if (!state.enabled) null else runCatching {
-                    val context = io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder.build(
-                        io.github.mangi.eta.data.repository.AgentMemoryRepository.snapshot(),
-                        null,
-                    )
-                    context.coreContent.length to context.headingIndex.lines().count { it.isNotBlank() }
-                }.getOrNull()
-            }
-            EtaActionPreference(
-                title = stringResource(R.string.memory_injected_title),
-                summary = injected?.let {
-                    stringResource(R.string.memory_injected_summary, it.first, it.second)
-                } ?: stringResource(R.string.memory_injected_disabled),
-            )
-            EtaPreferenceDivider(hasLeading = true)
-        }
+        EtaActionPreference(
+            title = stringResource(R.string.memory_injected_title),
+            summary = if (injected.enabled) {
+                stringResource(
+                    R.string.memory_injected_summary,
+                    injected.coreContent.length,
+                    injected.headingIndex.lines().count { it.isNotBlank() },
+                )
+            } else {
+                stringResource(R.string.memory_injected_disabled)
+            },
+        )
+        EtaPreferenceDivider(hasLeading = true)
         EtaSwitchPreference(
             title = stringResource(R.string.ui_enable_memory_4b69b7),
             summary = stringResource(R.string.ui_after_closing_no_memory_will_be_injected_and_the_mod_db3d23),
@@ -265,7 +275,7 @@ private fun MemorySettingsGroup(
         EtaPreferenceDivider(hasLeading = false)
         EtaPreference(
             title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
-            summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),
+            summary = stringResource(R.string.memory_budget_summary, formatNumber(coreBudgetChars)),
         )
         EtaPreferenceDivider(hasLeading = false)
         // 2.4：记忆召回自检入口。可直接在这里展开复用组件，无需新增 strings.xml key。

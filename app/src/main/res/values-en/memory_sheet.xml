@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Memory panel: usage overview, quick cleanup, and grouped build/compiler processes. Kept separate from bulk strings.xml changes. -->
+<resources>
+  <string name="memory_sheet_percent">%1$d%%</string>
+  <string name="memory_sheet_quick_clean">Clean now</string>
+  <string name="memory_sheet_quick_cleaning">Cleaning…</string>
+  <string name="memory_sheet_quick_clean_done">Reclaimed %1$s and stopped %2$d compiler daemons</string>
+  <string name="memory_sheet_quick_clean_failed">Cleanup failed: root access required</string>
+  <string name="memory_sheet_pressure_high">Memory is running low</string>
+  <string name="memory_sheet_pressure_note">Cleanup only stops compiler daemons and reclaims the page cache. Foreground apps are left running.</string>
+  <string name="memory_sheet_build_title">Build and compiler processes</string>
+  <string name="memory_sheet_build_count">%1$d processes · %2$s total</string>
+  <string name="memory_sheet_build_kill_all">Stop all compiler processes (%1$d)</string>
+  <string name="memory_sheet_clean_no_root">Cleanup failed: Eta has no root access. Grant access to Eta in KernelSU / Magisk.</string>
+  <string name="memory_sheet_clean_denied">Cleanup failed: the su request was denied (access may have been revoked). Grant access again and retry.</string>
+  <string name="memory_sheet_clean_timeout">Cleanup timed out and was stopped after 90 seconds. Try again later.</string>
+  <string name="memory_sheet_clean_script">The cleanup script did not finish. The system may be restricting access to /proc.</string>
+  <string name="memory_sheet_clean_ok_no_cache">Stopped %1$d compiler daemons; the system denied page cache cleanup (drop_caches is read-only).</string>
+  <string name="memory_sheet_clean_ok">Stopped %1$d compiler daemons and dropped %2$d MB of page cache</string>
+  <string name="memory_sheet_clean_none">No compiler daemons to stop (no Gradle / Kotlin daemons are running)</string>
+  <string name="memory_sheet_clean_partial">Stopped %1$d processes; %2$d others could not be stopped due to permissions or SELinux restrictions</string>
+  <string name="memory_sheet_clean_metric_hint">The “Used” figure accounts for reclaimable memory, so dropping the page cache does not lower it. To reduce it, use “Free” next to a specific app to stop that app.</string>
+</resources>

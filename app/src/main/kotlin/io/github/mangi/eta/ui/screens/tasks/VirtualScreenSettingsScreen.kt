@@ -8,6 +8,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.components.EtaPreferenceDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.platform.testTag
+import io.github.mangi.eta.ui.navigation.AppRoute
+import io.github.mangi.eta.ui.settings.SettingsAnchor
+import io.github.mangi.eta.ui.settings.SettingsDestination
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,8 +51,13 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * - 空闲回收 5 分钟；出帧 3fps（人接管走直通，不受帧率限制）。
  */
 @Composable
-internal fun VirtualScreenSettingsScreen(onBack: () -> Unit) {
+internal fun VirtualScreenSettingsScreen(
+    onBack: () -> Unit,
+    destination: SettingsDestination? = null,
+    onDestinationConsumed: (SettingsDestination) -> Unit = {},
+) {
     val context = LocalContext.current
+    val listState = rememberLazyListState()
     val settings by SettingsDataStore.settingsFlow().collectAsState(initial = Settings())
     val scope = rememberCoroutineScope()
     // 开关的即时反馈：DataStore 回流有延迟，先本地记住点击结果，避免看着像「点不动」。
@@ -55,8 +66,19 @@ internal fun VirtualScreenSettingsScreen(onBack: () -> Unit) {
     }
     // 最近一次导出结果：路径直接展示出来，并允许一键打开。
     var lastExport by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(destination) {
+        val request = destination?.takeIf {
+            it.route == AppRoute.VirtualScreen && it.anchor == SettingsAnchor.VIRTUAL_SCREEN_USAGE
+        } ?: return@LaunchedEffect
+        listState.scrollToItem(virtualScreenUsageItemIndex(lastExport != null))
+        onDestinationConsumed(request)
+    }
 
-    MiuixScaffoldPage(title = stringResource(R.string.virtual_screen_title), onBack = onBack) {
+    MiuixScaffoldPage(
+        title = stringResource(R.string.virtual_screen_title),
+        onBack = onBack,
+        listState = listState,
+    ) {
         item {
             EtaPreferenceGroup {
                 EtaSwitchPreference(
@@ -202,10 +224,10 @@ internal fun VirtualScreenSettingsScreen(onBack: () -> Unit) {
                 },
             )
         }
-        item {
+        item(key = "virtual_screen_usage") {
             Text(
                 text = stringResource(R.string.lingscreen_usage_title),
-                modifier = Modifier.padding(
+                modifier = Modifier.testTag("settings_virtual_screen_usage").padding(
                     start = EtaPreferenceDefaults.SidePadding,
                     end = EtaPreferenceDefaults.SidePadding,
                     top = 14.dp,
@@ -228,3 +250,6 @@ internal fun VirtualScreenSettingsScreen(onBack: () -> Unit) {
         }
     }
 }
+
+/** Switch group, export directory, optional last-export rows, then export action. */
+internal fun virtualScreenUsageItemIndex(hasLastExport: Boolean): Int = if (hasLastExport) 5 else 3

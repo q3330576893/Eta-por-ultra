@@ -1,0 +1,29 @@
+<resources>
+    <string name="eta_delivery_identity_title">安装包身份（本机）</string>
+    <string name="eta_delivery_identity_loading">读取 PackageManager 安装信息…</string>
+    <string name="eta_delivery_identity_unavailable">安装身份读取失败</string>
+    <string name="eta_delivery_identity_state">应用 ID：%1$s\n版本名：%2$s\nversionCode：%3$d\n构建类型：%4$s · debuggable：%5$s\n来源提交：%6$s · 工作树：%7$s\n签名证书 SHA-256：%8$s</string>
+    <string name="eta_delivery_local_signer_unknown">系统未返回签名证书摘要</string>
+    <string name="eta_delivery_public_not_verified">本机安装信息不等于公版 APK；公版签名尚未核验。</string>
+    <string name="eta_delivery_public_verify_title">公开发布身份核验（手动）</string>
+    <string name="eta_delivery_public_verify_summary">联网读取 release-info.json 与 SHA256SUMS.txt；单独的 APK 字节核验会下载 APK 并计算 SHA-256。不会发送模型密钥或业务请求。</string>
+    <string name="eta_delivery_metadata_button">检查发布元数据</string>
+    <string name="eta_delivery_bytes_button">核验 APK 字节</string>
+    <string name="eta_delivery_checking">检查中…</string>
+    <string name="eta_delivery_metadata_never">发布元数据：尚未检查</string>
+    <string name="eta_delivery_bytes_never">APK 字节：尚未核验</string>
+    <string name="eta_delivery_check_result">%1$s · %2$s</string>
+    <string name="eta_delivery_bytes_result">APK 字节：%1$s · %2$s</string>
+    <string name="eta_delivery_source_fields_match">来源字段相符（不代表 APK 字节或签名相同）</string>
+    <string name="eta_delivery_source_fields_differ">本机来源/版本/构建与发布元数据不同</string>
+    <string name="eta_delivery_release_identity">公版：%1$s / %2$d · 提交 %3$s… · SHA-256 %4$s… · %5$d bytes</string>
+    <string name="eta_delivery_apk_bytes_verified">摘要和长度与元数据相符</string>
+    <string name="eta_delivery_apk_bytes_failed">摘要或长度不符</string>
+    <string name="eta_delivery_network_idle">网络核验尚未运行</string>
+    <string name="eta_delivery_install_check">设备能力验收矩阵</string>
+    <string name="eta_delivery_matrix_summary">API 33–37 分项记录；本设备与外部环境数据缺失时保留“未实测”，不推算通过。</string>
+    <string name="eta_delivery_matrix_unverified">API 33、34、35、36、37：本轮无实机验收记录（未实测）。设备/ROM/时间/项目证据待补；不纳入已通过项。</string>
+    <string name="eta_delivery_network_title">网络诊断数据</string>
+    <string name="eta_delivery_network_pending">协议网络诊断接口尚未接入本显示项；无网络请求或凭据读取已执行。</string>
+    <string name="eta_delivery_network_unavailable">当前没有可展示的传输阶段观测。</string>
+</resources>

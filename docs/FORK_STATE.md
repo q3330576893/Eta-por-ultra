@@ -78,6 +78,8 @@
 
 ### 4.4 Linux 工具环境：能力检测误报与可选工具卸载（2026-10-28）
 
+2026-11-28 更新：下述为当时的回归记录；专用 CLI 的安装、探测与应用内启动集成现已移除，模型提供方和用户已有 Linux 数据保持独立。
+
 **修掉的存量问题**：Linux 工具环境页「环境能力 · 自动检测」把「基础命令」「Node.js / npm」「Kimi Code」报成「未安装」，而同页「可选工具」显示已安装，两套口径互相打脸。
 
 三个独立成因，全部实测确认：
@@ -91,7 +93,7 @@
 **修法**（`agent/terminal/LinuxCapabilityProbe.kt` 整文件重写）：
 
 - `probe()` 改成 `suspend`，首选在目标 Linux 环境里跑一次 `command -v`：`InstallerShellRunner.run(environment = distribution.terminalEnvironment, linuxRootfsPath = rootfs)`，chroot 走 root、proot 走 proot，11 项能力合并成一条脚本，超时 20s，输出 `eta-cap:<key>=0/1`，只认全部 11 项都拿到
-- 环境未就绪或探测失败回退静态判定，**只判真实文件与目录**：`usr/bin/{dash,bash}`、`opt/eta/node`、`opt/eta/uv`、`usr/local/lib/node_modules/@moonshot-ai/kimi-code/dist/main.mjs`、`opt/eta/apk-analysis/current/{jadx/bin/jadx,bin/apktool}`，Python 用 `opt/eta/python` 兜底
+- 环境未就绪或探测失败回退静态判定，**只判真实文件与目录**：`usr/bin/{dash,bash}`、`opt/eta/node`、`opt/eta/uv`、`opt/eta/apk-analysis/current/{jadx/bin/jadx,bin/apktool}`，Python 用 `opt/eta/python` 兜底
 - 刷新：`LaunchedEffect` key 增加 `profileReady` 与 `probeToken`，安装/卸载成功后 `probeToken++`
 
 设备侧验证：App 身份下静态判定的每个落点都命中（dash／grep／tar／opt/eta/* / main.mjs 全部可见，`opt/eta/apk-analysis` 确实 missing，与「未装」一致）；真实 chroot 内 `command -v` 解析出 `sh=/usr/bin/sh`、`node=/usr/local/bin/node`、`kimi=/usr/local/bin/kimi`、`python3=/usr/local/bin/python3`、`java=/usr/bin/java`、`jadx=MISSING`。
@@ -143,7 +145,7 @@
 
 #### 顶栏「⋯」菜单加 Kimi Code
 
-`kimiWebLabel` / `onLaunchKimiWeb` 从 `AgentAppRoot` 一路透传到 `TopBarOverflowMenu`，但**函数体从未使用**（死参数，所以菜单里一直看不到 Kimi）。已接上：未运行显示「启动 Web UI / 安装 Kimi Code / 重试」，运行中显示「停止 Kimi Web」，只占一个位置。
+当时修正了从 `AgentAppRoot` 透传到 `TopBarOverflowMenu` 的专用 CLI 动作；2026-11-28 已移除该菜单入口、状态参数与启动链路。
 同时把「按下标硬分发」换成「项 + 动作成对」（`rows: List<Pair<DropdownItem, () -> Unit>>`），避免以后插项串位。
 
 #### strings.xml 清理

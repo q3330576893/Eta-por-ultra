@@ -5,6 +5,7 @@ import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.Settings
 import io.github.mangi.eta.testsupport.EtaRobolectricTestRunner
 import io.github.mangi.eta.ui.settings.SETTINGS_SEARCH_INDEX
+import io.github.mangi.eta.ui.settings.settingsSearchPath
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,11 +49,9 @@ class OnboardingRetirementTest {
     @Test
     fun tutorialSearchIsEmptyWhileAppearanceAndBackupRemainDiscoverable() {
         val resources = RuntimeEnvironment.getApplication().resources
-        val index = SETTINGS_SEARCH_INDEX.associate { entry ->
-            entry.section to buildString {
-                append(entry.keywords)
-                entry.labels.forEach { append(' ').append(resources.getString(it)) }
-                entry.labelsRaw.forEach { append(' ').append(it) }
+        val index = SETTINGS_SEARCH_INDEX.groupBy { it.section }.mapValues { (_, entries) ->
+            entries.joinToString("\u0000") { entry ->
+                "${entry.aliases}\u0000${settingsSearchPath(entry, resources::getString)}"
             }.lowercase()
         }
 

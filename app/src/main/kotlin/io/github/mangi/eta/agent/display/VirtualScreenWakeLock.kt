@@ -14,14 +14,38 @@ import android.os.PowerManager
  */
 internal object VirtualScreenWakeLock {
     private var wakeLock: PowerManager.WakeLock? = null
+    private var appContext: Context? = null
+    private val owners = VirtualScreenWakeLockOwners(
+        acquire = { appContext?.let(::acquire) == true },
+        release = ::releaseLock,
+    )
 
+    @Synchronized
     fun sync(context: Context, enabled: Boolean) {
-        if (enabled) acquire(context) else release()
+        appContext = context.applicationContext
+        owners.sync(enabled)
     }
 
-    private fun acquire(context: Context) {
+    @Synchronized
+    fun opened(context: Context, sessionId: String, enabled: Boolean) {
+        appContext = context.applicationContext
+        owners.opened(sessionId, enabled)
+    }
+
+    @Synchronized
+    fun closed(sessionId: String) {
+        owners.closed(sessionId)
+    }
+
+    @Synchronized
+    fun release() {
+        owners.sync(false)
+        releaseLock()
+    }
+
+    private fun acquire(context: Context): Boolean {
         val current = wakeLock
-        if (current?.isHeld == true) return
+        if (current?.isHeld == true) return true
         val outcome = runCatching {
             val pm = context.applicationContext.getSystemService(PowerManager::class.java)
                 ?: error("POWER_SERVICE 不可用")
@@ -30,15 +54,19 @@ internal object VirtualScreenWakeLock {
                 "eta:lingscreen:keepon",
             ).apply {
                 setReferenceCounted(false)
-                // 兜底上限：即使 release 漏掉，也不会整夜占着屏幕。
+                // 兜底上限：正常生命周期在最后一个 session 关闭时提前 release。
                 acquire(4 * 60 * 60 * 1000L)
             }
-            "held"
+            true
+        }.getOrElse {
+            VscrDiag.line("不息屏 acquire 失败 " + it)
+            false
         }
-        VscrDiag.line("不息屏 acquire " + outcome.getOrElse { "失败 " + it })
+        if (outcome) VscrDiag.line("不息屏 acquire held")
+        return outcome
     }
 
-    fun release() {
+    private fun releaseLock() {
         val current = wakeLock ?: return
         VscrDiag.line("不息屏 release")
         wakeLock = null

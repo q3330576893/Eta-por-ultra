@@ -137,6 +137,7 @@ class EtaDatabaseMigrationTest {
             assertEquals(null, provider.models.first().contextWindowOverride)
             assertEquals(null, provider.models.first().reasoningOverride)
             assertEquals(null, provider.models.first().reasoningCapabilitiesOverride)
+            assertTrue(provider.models.all { it.visionOverride == null })
             assertEquals(
                 listOf(ModelSource.CATALOG, ModelSource.MANUAL),
                 provider.models.map { it.source },
@@ -364,7 +365,12 @@ class EtaDatabaseMigrationTest {
                 db.execSQL("UPDATE conversations SET model_id = 'manual-id' WHERE id = 'conv-1'")
             }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_34_35, EtaDatabase.MIGRATION_35_36)
+                .addMigrations(
+                    EtaDatabase.MIGRATION_34_35,
+                    EtaDatabase.MIGRATION_35_36,
+                    EtaDatabase.MIGRATION_36_37,
+                    EtaDatabase.MIGRATION_37_38,
+                )
                 .build()
             try {
                 // 模型级提示词已下线：35 加了列，36 又删掉，最终结构里不该再有这一列。
@@ -383,6 +389,164 @@ class EtaDatabaseMigrationTest {
                     assertEquals("旧消息", database.conversationDao().messages().single().content)
                 }
                 assertEquals(ETA_DB_SCHEMA_VERSION, database.openHelper.readableDatabase.version)
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration36To37PreservesModelsAndAddsNullableVisionOverride() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "migration-36-37-${UUID.randomUUID()}.db"
+        createVersion6Database(context, databaseName)
+        val version36 = SupportSQLiteOpenHelper.Configuration.builder(context).name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(36) {
+                override fun onCreate(db: SupportSQLiteDatabase) = error("Expected version 6 fixture")
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    val migrationsTo25 = listOf(
+                        EtaDatabase.MIGRATION_6_7, EtaDatabase.MIGRATION_7_8, EtaDatabase.MIGRATION_8_9,
+                        EtaDatabase.MIGRATION_9_10, EtaDatabase.MIGRATION_10_11, EtaDatabase.MIGRATION_11_12,
+                        EtaDatabase.MIGRATION_12_13, EtaDatabase.MIGRATION_13_14, EtaDatabase.MIGRATION_14_15,
+                        EtaDatabase.MIGRATION_15_16, EtaDatabase.MIGRATION_16_17, EtaDatabase.MIGRATION_17_18,
+                        EtaDatabase.MIGRATION_18_19, EtaDatabase.MIGRATION_19_20, EtaDatabase.MIGRATION_20_21,
+                        EtaDatabase.MIGRATION_21_22, EtaDatabase.MIGRATION_22_23, EtaDatabase.MIGRATION_23_24,
+                        EtaDatabase.MIGRATION_24_25,
+                    )
+                    (migrationsTo25 + MIGRATIONS_25_TO_CURRENT.filter { it.endVersion <= 36 })
+                        .forEach { it.migrate(db) }
+                    db.execSQL("UPDATE provider_models SET attachment = 1 WHERE id = 'built-in-id'")
+                    db.execSQL("UPDATE provider_models SET attachment = 0 WHERE id = 'manual-id'")
+                }
+            }).build()
+        try {
+            FrameworkSQLiteOpenHelperFactory().create(version36).use { it.writableDatabase }
+            val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+                .addMigrations(EtaDatabase.MIGRATION_36_37, EtaDatabase.MIGRATION_37_38)
+                .build()
+            try {
+                runBlocking(Dispatchers.IO) {
+                    val provider = requireNotNull(database.providerDao().providerById("provider-1")).toDomain()
+                    assertEquals(listOf("built-in", "manual"), provider.models.map { it.modelId })
+                    assertTrue(provider.models.all { it.visionOverride == null })
+                    assertEquals(listOf(true, false), provider.models.map { it.attachment })
+                    assertEquals(listOf(true, false), provider.models.map { it.effectiveVision })
+                    assertEquals(listOf(ModelSource.CATALOG, ModelSource.MANUAL), provider.models.map { it.visionCapabilitySource })
+                    assertEquals("旧消息", database.conversationDao().messages().single().content)
+                }
+                val nullable = database.openHelper.readableDatabase
+                    .query("PRAGMA table_info(provider_models)").use { cursor ->
+                        val name = cursor.getColumnIndexOrThrow("name")
+                        val notNull = cursor.getColumnIndexOrThrow("notnull")
+                        var found = false
+                        while (cursor.moveToNext()) {
+                            if (cursor.getString(name) == "vision_override") {
+                                assertEquals(0, cursor.getInt(notNull))
+                                found = true
+                            }
+                        }
+                        found
+                    }
+                assertTrue(nullable)
+                assertEquals(ETA_DB_SCHEMA_VERSION, database.openHelper.readableDatabase.version)
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration37To38AddsNullableVisionMetadataSourceAndPreservesLegacyState() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "m37.db"
+        createVersion6Database(context, databaseName)
+        val version37 = SupportSQLiteOpenHelper.Configuration.builder(context).name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(37) {
+                override fun onCreate(db: SupportSQLiteDatabase) = error("Expected version 6 fixture")
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    assertEquals(6, oldVersion)
+                    val migrationsTo25 = listOf(
+                        EtaDatabase.MIGRATION_6_7, EtaDatabase.MIGRATION_7_8, EtaDatabase.MIGRATION_8_9,
+                        EtaDatabase.MIGRATION_9_10, EtaDatabase.MIGRATION_10_11, EtaDatabase.MIGRATION_11_12,
+                        EtaDatabase.MIGRATION_12_13, EtaDatabase.MIGRATION_13_14, EtaDatabase.MIGRATION_14_15,
+                        EtaDatabase.MIGRATION_15_16, EtaDatabase.MIGRATION_16_17, EtaDatabase.MIGRATION_17_18,
+                        EtaDatabase.MIGRATION_18_19, EtaDatabase.MIGRATION_19_20, EtaDatabase.MIGRATION_20_21,
+                        EtaDatabase.MIGRATION_21_22, EtaDatabase.MIGRATION_22_23, EtaDatabase.MIGRATION_23_24,
+                        EtaDatabase.MIGRATION_24_25,
+                    )
+                    (migrationsTo25 + MIGRATIONS_25_TO_CURRENT.filter { it.endVersion <= 37 })
+                        .forEach { it.migrate(db) }
+                    db.execSQL("UPDATE provider_models SET attachment = 1 WHERE id = 'built-in-id'")
+                    db.execSQL("UPDATE provider_models SET attachment = 0, vision_override = 1 WHERE id = 'manual-id'")
+                    db.execSQL(providerModelInsert("unknown-id", "unknown", 0, 2))
+                    db.execSQL("UPDATE conversations SET model_id = 'manual-id' WHERE id = 'conv-1'")
+                }
+            }).build()
+        try {
+            FrameworkSQLiteOpenHelperFactory().create(version37).use { helper ->
+                val db = helper.writableDatabase
+                assertEquals(37, db.version)
+                db.query("PRAGMA table_info(provider_models)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    while (cursor.moveToNext()) assertFalse(cursor.getString(name) == "vision_metadata_source")
+                }
+            }
+            val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+                .addMigrations(EtaDatabase.MIGRATION_37_38)
+                .build()
+            try {
+                runBlocking(Dispatchers.IO) {
+                    val entities = requireNotNull(database.providerDao().providerById("provider-1"))
+                    assertTrue(entities.models.all { it.visionMetadataSource == null })
+                    val models = entities.toDomain().models
+                    assertEquals(listOf("built-in", "manual", "unknown"), models.map { it.modelId })
+                    assertEquals(listOf(ModelSource.CATALOG, ModelSource.MANUAL, ModelSource.MANUAL), models.map { it.source })
+                    assertEquals(listOf(null, true, null), models.map { it.visionOverride })
+                    assertEquals(listOf(true, false, null), models.map { it.attachment })
+                    assertEquals(listOf(true, true, null), models.map { it.effectiveVision })
+                    assertEquals(listOf(ModelSource.CATALOG, ModelSource.MANUAL, null), models.map { it.visionCapabilitySource })
+                    val reset = models.first { it.id == "manual-id" }.copy(visionOverride = null)
+                    assertEquals(false, reset.effectiveVision)
+                    assertEquals(ModelSource.MANUAL, reset.visionCapabilitySource)
+                    val conversation = database.conversationDao().conversationEntities().first { it.id == "conv-1" }
+                    assertEquals("manual-id", conversation.modelId)
+                    assertEquals("保留的对话", conversation.title)
+                    assertEquals("旧消息", database.conversationDao().messages().single().content)
+                    assertEquals("保留的结果", database.runtimeRunDao().runtimeResults().single().content)
+                }
+                val db = database.openHelper.writableDatabase
+                val found = db.query("PRAGMA table_info(provider_models)").use { cursor ->
+                    val name = cursor.getColumnIndexOrThrow("name")
+                    val type = cursor.getColumnIndexOrThrow("type")
+                    val notNull = cursor.getColumnIndexOrThrow("notnull")
+                    val defaultValue = cursor.getColumnIndexOrThrow("dflt_value")
+                    var found = false
+                    while (cursor.moveToNext()) {
+                        if (cursor.getString(name) == "vision_metadata_source") {
+                            assertEquals("TEXT", cursor.getString(type))
+                            assertEquals(0, cursor.getInt(notNull))
+                            assertTrue(cursor.isNull(defaultValue))
+                            found = true
+                        }
+                    }
+                    found
+                }
+                assertTrue(found)
+                assertEquals(ETA_DB_SCHEMA_VERSION, db.version)
+                db.execSQL("UPDATE provider_models SET vision_metadata_source = 'remote' WHERE id = 'manual-id'")
+                runBlocking(Dispatchers.IO) {
+                    val refreshed = requireNotNull(database.providerDao().providerById("provider-1"))
+                        .toDomain().models.first { it.id == "manual-id" }
+                    assertEquals(ModelSource.MANUAL, refreshed.source)
+                    assertEquals(true, refreshed.visionOverride)
+                    assertEquals(ModelSource.REMOTE, refreshed.visionMetadataSource)
+                    assertEquals(ModelSource.MANUAL, refreshed.visionCapabilitySource)
+                    assertEquals(ModelSource.REMOTE, refreshed.copy(visionOverride = null).visionCapabilitySource)
+                }
             } finally {
                 database.close()
             }
@@ -500,6 +664,8 @@ class EtaDatabaseMigrationTest {
             EtaDatabase.MIGRATION_33_34,
             EtaDatabase.MIGRATION_34_35,
             EtaDatabase.MIGRATION_35_36,
+            EtaDatabase.MIGRATION_36_37,
+            EtaDatabase.MIGRATION_37_38,
         )
 
         /** 32 → 33 之后统计表必须消失，会话与消息数据不受影响。 */

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 記憶體面板：使用率總覽、一鍵清理、建置／編譯行程分組。獨立成檔，避免與 strings.xml 的批次變更混在一起。 -->
+<resources>
+  <string name="memory_sheet_percent">%1$d%%</string>
+  <string name="memory_sheet_quick_clean">立即清理</string>
+  <string name="memory_sheet_quick_cleaning">清理中…</string>
+  <string name="memory_sheet_quick_clean_done">已回收 %1$s，結束 %2$d 個編譯常駐行程</string>
+  <string name="memory_sheet_quick_clean_failed">清理失敗：需要 Root 授權</string>
+  <string name="memory_sheet_pressure_high">記憶體不足</string>
+  <string name="memory_sheet_pressure_note">清理只會結束編譯常駐行程並回收頁面快取，不影響前景應用程式</string>
+  <string name="memory_sheet_build_title">建置與編譯行程</string>
+  <string name="memory_sheet_build_count">%1$d 個 · 共 %2$s</string>
+  <string name="memory_sheet_build_kill_all">結束全部編譯行程（%1$d 個）</string>
+  <string name="memory_sheet_clean_no_root">清理失敗：Eta 沒有 Root 授權，請在 KernelSU / Magisk 中授予 Eta 存取權</string>
+  <string name="memory_sheet_clean_denied">清理失敗：su 呼叫遭拒（授權可能已撤銷），請重新授權後再試</string>
+  <string name="memory_sheet_clean_timeout">清理逾時（超過 90 秒已中止），請稍後再試</string>
+  <string name="memory_sheet_clean_script">清理指令碼未執行完成，系統可能限制了 /proc 存取</string>
+  <string name="memory_sheet_clean_ok_no_cache">已結束 %1$d 個編譯常駐行程；系統未允許回收頁面快取（drop_caches 為唯讀）</string>
+  <string name="memory_sheet_clean_ok">已結束 %1$d 個編譯常駐行程，清除 %2$d MB 的頁面快取</string>
+  <string name="memory_sheet_clean_none">找不到可結束的編譯常駐行程（目前沒有 Gradle / Kotlin 常駐行程執行中）</string>
+  <string name="memory_sheet_clean_partial">已結束 %1$d 個行程，另有 %2$d 個因權限或 SELinux 限制而未能結束</string>
+  <string name="memory_sheet_clean_metric_hint">「已用」數值的計算已考慮可回收記憶體，清除頁面快取不會降低數值；若要降低，請使用各應用程式旁的「釋放」結束該程式</string>
+</resources>

@@ -69,6 +69,7 @@ internal object AgentConversationStore {
         val partiallyLoadedConversationIds: Set<String> = emptySet(),
         /** 会话列表预览（库里最新一条消息的首块，≤256 字符）；占位会话靠它显示摘要。 */
         val previews: Map<String, String> = emptyMap(),
+        val messageWindows: Map<String, MessageWindow> = emptyMap(),
     )
 
     private val saveMutex = Mutex()
@@ -234,7 +235,7 @@ internal object AgentConversationStore {
     }
 
     /**
-     * 启动快照：只把**选中会话**的消息与上下文读进内存，其余会话留占位状态。
+     * 启动快照：仅加载选中会话最近 200 条显示消息；所有会话上下文仍按需补齐。
      *
      * #006：旧实现把 46 个会话的 19963 条消息与全部 checkpoint 一次性还原（实测 96M 字符，
      * 常驻堆 192MB 并持续爬升），进程跑 40 分钟后任意一次大分配就 OOM。
@@ -255,9 +256,9 @@ internal object AgentConversationStore {
         val selected = dao.state()?.selectedConversationId
             ?.takeIf { id -> conversations.any { it.id == id } }
             ?: conversations.first().id
-        // 空洞会话（流式占位留下的 sort_index 不连续）必须整段读：保存时才会整段重写修好。
+        // 启动只记录索引空洞；完整补载后首次成功保存才整段重排，避免占位覆盖历史。
         val misalignedIds = runCatching { dao.misalignedConversationIds() }.getOrDefault(emptyList()).toSet()
-        val fullyLoadedIds = misalignedIds + selected
+        val windows = mutableMapOf<String, MessageWindow>()
 
         val states = linkedMapOf<String, AgentChatHomeUiState>()
         val titles = mutableMapOf<String, String>()
@@ -274,9 +275,12 @@ internal object AgentConversationStore {
             .toMap()
 
         conversations.forEach { conversation ->
-            if (conversation.id in fullyLoadedIds) {
+            if (conversation.id == selected) {
                 try {
-                    states[conversation.id] = buildLoadedState(dao, conversation, unaligned)
+                    val page = loadMessageWindow(dao, conversation.id)
+                    states[conversation.id] = buildPlaceholderState(conversation).copy(messages = page.messages)
+                    windows[conversation.id] = page
+                    partiallyLoaded += conversation.id
                 } catch (cancelled: kotlinx.coroutines.CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -303,18 +307,47 @@ internal object AgentConversationStore {
             pinned = pinned,
             categories = dao.categories(),
             categoryIds = categoryIds,
-            unalignedConversationIds = unaligned,
+            unalignedConversationIds = misalignedIds + unaligned,
             partiallyLoadedConversationIds = partiallyLoaded,
             previews = previews,
+            messageWindows = windows,
         )
     }
 
-    /** 把一个会话的消息与上下文完整读进内存；口径与原启动加载完全一致。 */
+    data class MessageWindow(val messages: List<AgentChatMessageUi>, val before: Int, val hasMore: Boolean)
+
+    /** Latest rows first at SQL level, then chronological display. No checkpoint read. */
+    suspend fun loadMessageWindow(context: Context, conversationId: String, before: Int = Int.MAX_VALUE): MessageWindow =
+        withContext(Dispatchers.IO) { loadMessageWindow(EtaDatabase.get(context.applicationContext).conversationDao(), conversationId, before) }
+
+    private suspend fun loadMessageWindow(dao: ConversationDao, conversationId: String, before: Int = Int.MAX_VALUE): MessageWindow {
+        val rows = dao.messagesBefore(conversationId, before, 200)
+        val next = rows.firstOrNull()?.sortIndex ?: 0
+        return MessageWindow(rows.mapNotNull { it.toMessageOrNull() }, next,
+            rows.isNotEmpty() && dao.hasMessagesBefore(conversationId, next))
+    }
+
+    /** Existing schema and body data remain intact. Re-discovery on resume provides the durable cursor. */
+    suspend fun repairMisalignedIndexes(context: Context) = withContext(Dispatchers.IO) {
+        val dao = EtaDatabase.get(context.applicationContext).conversationDao()
+        AgentConversationRepair.run(dao.misalignedConversationIds()) { id ->
+            saveMutex.withLock { dao.repairMessageIndexes(id) }
+        }
+    }
+    data class LoadedConversation(val state: AgentChatHomeUiState, val requiresRewrite: Boolean)
+
+    /** Full-content readers retain the compatibility state-only API. */
     suspend fun loadConversation(context: Context, conversationId: String): AgentChatHomeUiState? =
+        loadConversationWithStatus(context, conversationId)?.state
+
+    /** Hydration also reports repairs that must not become an already-saved baseline. */
+    suspend fun loadConversationWithStatus(context: Context, conversationId: String): LoadedConversation? =
         withContext(Dispatchers.IO) {
             val dao = EtaDatabase.get(context.applicationContext).conversationDao()
             val conversation = dao.conversation(conversationId) ?: return@withContext null
-            buildLoadedState(dao, conversation, mutableSetOf())
+            val unaligned = mutableSetOf<String>()
+            val state = buildLoadedState(dao, conversation, unaligned)
+            LoadedConversation(state, conversationId in unaligned)
         }
 
     private suspend fun buildLoadedState(

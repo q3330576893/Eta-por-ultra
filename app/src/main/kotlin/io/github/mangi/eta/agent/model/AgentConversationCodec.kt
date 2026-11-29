@@ -18,7 +18,9 @@ internal object AgentConversationCodec {
     }
 
     fun encodeTranscriptForStorage(messages: List<AgentModelClient.ConversationMessage>): String =
-        json.encodeToString(messages.map(::sanitizeMessage))
+        json.encodeToString(transcript(JSONArray().also { target ->
+            messages.forEach { target.put(toJsonObject(it)) }
+        }, 0))
 
     fun encodeConversationCheckpoint(messages: List<AgentModelClient.ConversationMessage>): String =
         encodeTranscriptForStorage(messages)
@@ -64,17 +66,14 @@ internal object AgentConversationCodec {
             compactedUserTurns = message.optInt("_eta_compacted_users"),
             summaryThroughUserTurn = message.optInt("_eta_summary_through_user"),
             content = (contentValue as? String).orEmpty(),
-            contentJson = if (
-                contentValue == null ||
-                contentValue == JSONObject.NULL ||
-                contentValue is String
-            ) {
-                ""
-            } else {
-                contentValue.toString()
+            contentJson = when {
+                contentValue == JSONObject.NULL -> "null"
+                contentValue == null || contentValue is String -> ""
+                else -> contentValue.toString()
             },
             toolCallId = message.optString("tool_call_id"),
-            reasoningContent = message.optString("reasoning_content"),
+            reasoningContent = (message.opt("reasoning_content") as? String)
+                ?.takeIf(String::isNotBlank).orEmpty(),
             toolCallsJson = message.optJSONArray("tool_calls")?.toString().orEmpty(),
         )
     }
@@ -131,9 +130,8 @@ internal object AgentConversationCodec {
                         },
                     )
                 }
-                if (source.has("reasoning_content") && !source.isNull("reasoning_content")) {
-                    message.put("reasoning_content", source.optString("reasoning_content"))
-                }
+                (source.opt("reasoning_content") as? String)?.takeIf(String::isNotBlank)
+                    ?.let { message.put("reasoning_content", it) }
                 ResponsesEphemeralState.copyOutputItems(source, message)
                 AnthropicEphemeralState.copyContentBlocks(source, message)
                 GeminiEphemeralState.copyAssistantState(source, message)
@@ -198,12 +196,14 @@ internal object AgentConversationCodec {
         val redactedIds = sensitiveToolCallIds.toMutableSet()
         for (index in startIndex until messages.length()) {
             val message = messages.optJSONObject(index) ?: continue
-            parseToolCalls(message).filter { AgentSensitiveToolPolicy.isSensitive(it.name) }
-                .forEach { redactedIds += it.id }
+            parseToolCalls(message).filter {
+                AgentSensitiveToolPolicy.isSensitive(it.name) || SensitiveHistoryProjection.isArgumentsMarker(it.argumentsJson)
+            }.forEach { redactedIds += it.id }
         }
         return buildList {
             for (index in startIndex until messages.length()) {
                 messages.optJSONObject(index)
+                    ?.let { source -> JSONObject(source.toString()).also(SensitiveHistoryProjection::normalizeReasoning) }
                     ?.let { redactSensitiveToolData(it, redactedIds) }
                     ?.let(::fromJsonObject)
                     ?.let(::sanitizeMessage)
@@ -222,14 +222,14 @@ internal object AgentConversationCodec {
             copy.optString("role") == "tool" &&
             copy.optString("tool_call_id") in sensitiveToolCallIds
         ) {
-            copy.put("content", SENSITIVE_TOOL_OMITTED_TEXT)
+            copy.put("content", SensitiveHistoryProjection.resultMarker(copy.opt("content")))
         }
         val calls = copy.optJSONArray("tool_calls") ?: return copy
         for (index in 0 until calls.length()) {
             val call = calls.optJSONObject(index) ?: continue
             if (call.optString("id") !in sensitiveToolCallIds) continue
             call.optJSONObject("function")
-                ?.put("arguments", JSONObject().put("redacted", true).toString())
+                ?.put("arguments", SensitiveHistoryProjection.argumentsMarker())
         }
         return copy
     }

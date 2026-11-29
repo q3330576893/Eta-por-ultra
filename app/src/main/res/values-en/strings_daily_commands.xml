@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_commands_city_hint">Enter a city, such as Beijing or Hangzhou</string>
+    <string name="daily_commands_query_city">Look up and remember this city</string>
+    <string name="daily_commands_clock_confirmation">The settings have been handed off to the system clock. Check the system screen to confirm they were saved.</string>
+    <string name="daily_commands_stale_weather">Connection failed. Showing the cached forecast with its timestamp.</string>
+    <string name="daily_commands_source_time">%1$s · %2$s</string>
+    <string name="daily_commands_action_failed">The system app did not accept this action. Please try again later.</string>
+    <string name="daily_commands_handoff_pending">Handed off · Awaiting system confirmation</string>
+    <string name="daily_commands_data_received">Data received</string>
+    <string name="daily_commands_share">Share</string>
+    <string name="daily_commands_refresh">Refresh forecast</string>
+    <string name="daily_commands_open_clock">Open system clock</string>
+    <string name="daily_commands_source">Data source</string>
+
+    <!-- Everyday conveniences · Local, no model (P0) -->
+    <string name="daily_life_flashlight_on">Flashlight turned on.</string>
+    <string name="daily_life_flashlight_off">Flashlight turned off.</string>
+    <string name="daily_life_flashlight_unavailable">No flashlight is available on this device.</string>
+    <string name="daily_life_volume_set">Volume set to %1$d%%.</string>
+    <string name="daily_life_volume_adjust">Volume %1$s; now at %2$d%%.</string>
+    <string name="daily_life_ringer">Switched to %1$s mode.</string>
+    <string name="daily_life_app_opened">Tried to open %1$s.</string>
+    <string name="daily_life_app_not_found">“%1$s” was not found. It is not installed or could not be identified on this device.</string>
+    <string name="daily_life_navigate">Navigation to %1$s has been handed off to the maps app. Confirm the route there.</string>
+    <string name="daily_life_battery">Battery level: %1$d%%.</string>
+    <string name="daily_life_storage">Internal storage: %1$s total, %2$s available.</string>
+    <string name="daily_life_unconfirmed">The command was sent, but its result was not confirmed. Check the device status.</string>
+    <string name="daily_life_source_local">Local device</string>
+    <string name="daily_life_source_handoff">System handoff</string>
+
+    <!-- XiaoAI-style everyday conveniences · Second batch (P0) -->
+    <string name="daily_life_media_access_required">Playback control requires notification access (media control). Enable it for this app in Settings → Notifications → Notification access, then try again.</string>
+    <string name="daily_life_media_no_session">No active media session. Start playing music first.</string>
+    <string name="daily_life_media_pause">Playback paused.</string>
+    <string name="daily_life_media_resume">Playback resumed.</string>
+    <string name="daily_life_media_next">Skipped to the next track.</string>
+    <string name="daily_life_media_previous">Switched to the previous track.</string>
+    <string name="daily_life_dnd_permission_required">Changing Do Not Disturb requires Do Not Disturb access. Enable it for this app in Settings → Sound and vibration → Do Not Disturb → Allow access, then try again.</string>
+    <string name="daily_life_dnd_on">Do Not Disturb turned on.</string>
+    <string name="daily_life_dnd_off">Do Not Disturb turned off.</string>
+    <string name="daily_life_dnd_cancel">Do Not Disturb cancelled.</string>
+    <string name="daily_life_panel_opened">Opened %1$s. Continue in system settings.</string>
+    <string name="daily_life_alarm_query">Opened the system alarm list. View your alarms in the clock app.</string>
+    <string name="daily_life_note_saved">Noted: %1$s</string>
+    <string name="daily_life_notes_empty">No notes yet. Say “Make a note…” to add one.</string>
+    <string name="daily_life_notes_summary">%1$d notes in total.</string>
+    <string name="daily_life_calc_no_history">No previous result to continue from. Say a calculation first.</string>
+    <string name="daily_life_unconfirmed_generic">The command was sent, but its result was not confirmed. Please check manually.</string>
+</resources>

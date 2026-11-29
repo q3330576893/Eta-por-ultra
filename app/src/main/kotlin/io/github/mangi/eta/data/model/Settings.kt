@@ -24,6 +24,11 @@ data class Settings(
     val virtualScreenFloatWindowAlpha: Float = 0.85f,
     val virtualScreenFloatWindowPosX: Int = 16,
     val virtualScreenFloatWindowPosY: Int = 120,
+    /**
+     * eta14：v2 锚点，格式 "SIDE:permille"（如 "LEFT:3500" 表示左侧 35% 行程）。
+     * 空串表示尚未迁移，位置仍以 PosX/PosY 像素值为准；迁移一次后锚点即唯一权威。
+     */
+    val virtualScreenFloatWindowAnchor: String = "",
     val autoBackupEnabled: Boolean = false,
     /** 自动备份周期（分钟）：支持 10 分钟这种短周期；0 表示沿用老的小时字段。 */
     val autoBackupIntervalMinutes: Int = 0,

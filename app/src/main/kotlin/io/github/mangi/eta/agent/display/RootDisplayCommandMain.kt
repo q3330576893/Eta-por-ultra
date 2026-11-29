@@ -497,14 +497,15 @@ internal object RootDisplayCommandMain {
                     runCatching { lock.acquire(DISPLAY_WAKE_HOLD_MS) }
                 }
             }.apply { name = "eta-display-wakelock"; isDaemon = true; start() }
+            val inputDispatcher = VirtualScreenInputProtocol.Dispatcher(setup.optString("sessionId"))
             reply(
-                JSONObject().put("ok", true).put("displayId", id).put("width", dispW)
-                    .put("height", dispH).put("density", dispDpi).put("refreshRate", display.display.refreshRate)
-                    // 采集尺寸单独给：画面比例按它算，坐标一律按上面的 width/height。
-                    .put("captureWidth", capW).put("captureHeight", capH)
-                    .put("independentFocus", true)
-                    .put("direct", hostSurface != null)
-                    .put("localIme", localIme)
+                VirtualScreenInputProtocol.createCapabilities(
+                    JSONObject().put("ok", true).put("displayId", id).put("width", dispW)
+                        .put("height", dispH).put("density", dispDpi).put("refreshRate", display.display.refreshRate)
+                        // Capture geometry remains separate from the input coordinate system.
+                        .put("captureWidth", capW).put("captureHeight", capH)
+                        .put("independentFocus", true).put("direct", hostSurface != null).put("localIme", localIme)
+                ).put("inputSessionId", setup.optString("sessionId"))
             )
             while (true) {
                 val line = input.readLine() ?: break
@@ -519,10 +520,12 @@ internal object RootDisplayCommandMain {
                     reply(JSONObject().put("ok", true)); break
                 }
                 try {
-                    require(displayManager.getDisplay(id) != null) { "DISPLAY_GONE" }
-                    require(allowOff || (power.isInteractive && !mainScreenLocked(keyguard))) { "SCREEN_OFF_PERMISSION_REQUIRED" }
-                    runCatching { syncShape() }
-                    val result = when (request.getString("action")) {
+                    val result = inputDispatcher.dispatch(request) { operation ->
+                        val request = operation
+                        require(displayManager.getDisplay(id) != null) { "DISPLAY_GONE" }
+                        require(allowOff || (power.isInteractive && !mainScreenLocked(keyguard))) { "SCREEN_OFF_PERMISSION_REQUIRED" }
+                        runCatching { syncShape() }
+                        when (request.getString("action")) {
                         "host_surface" -> {
                             // 查看页/小窗换了宿主面：重新取一次并直接换面，失败保持原面不动。
                             val next = pullHostSurface(context, surfaceToken, surfaceOwner)
@@ -726,12 +729,9 @@ internal object RootDisplayCommandMain {
                                 "up" -> touchInjector.up(id, tx, ty)
                                 else -> false
                             }
-                            // 注入不可用时按老办法补一次点击，至少保证点得动。
-                            if (!taken && (phase == "up" || phase == "cancel")) {
-                                input(id, "tap", tx.toInt().toString(), ty.toInt().toString())
-                            }
-                            JSONObject().put("ok", true).put("displayId", id)
-                                .put("phase", phase).put("injected", taken)
+                            // Never turn a cancellation or an uncertain injection into another tap.
+                            JSONObject().put("ok", taken).put("displayId", id)
+                                .put("phase", phase).put("injected", taken).put("verified", false)
                         }
 
                         "tap" -> {
@@ -802,8 +802,9 @@ internal object RootDisplayCommandMain {
                         }
 
                         else -> failure("UNKNOWN_DISPLAY_ACTION")
+                        }
                     }
-                    if (request.optString("action") !in setOf("observe", "probe", "tasks", "lifecycle")) idleTimer.touch()
+                    if (result.optBoolean("ok") && request.optString("action") !in setOf("observe", "probe", "tasks", "lifecycle", "bind-input")) idleTimer.touch()
                     reply(result)
                 } catch (error: Exception) {
                     reply(

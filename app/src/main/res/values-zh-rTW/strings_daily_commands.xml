@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="daily_commands_city_hint">輸入城市名稱，例如北京或杭州</string>
+    <string name="daily_commands_query_city">查詢並記住這個城市</string>
+    <string name="daily_commands_clock_confirmation">設定已交給系統時鐘，是否完成儲存請以系統畫面為準。</string>
+    <string name="daily_commands_stale_weather">網路連線失敗，目前顯示附有時間的快取預報。</string>
+    <string name="daily_commands_source_time">%1$s · %2$s</string>
+    <string name="daily_commands_action_failed">系統應用程式未接受此操作，請稍後重試</string>
+    <string name="daily_commands_handoff_pending">已交接 · 等待系統確認</string>
+    <string name="daily_commands_data_received">已收到資料</string>
+    <string name="daily_commands_share">分享</string>
+    <string name="daily_commands_refresh">重新整理預報</string>
+    <string name="daily_commands_open_clock">查看系統時鐘</string>
+    <string name="daily_commands_source">資料來源</string>
+
+    <!-- 生活便利 · 本機無需模型（P0） -->
+    <string name="daily_life_flashlight_on">已開啟手電筒。</string>
+    <string name="daily_life_flashlight_off">已關閉手電筒。</string>
+    <string name="daily_life_flashlight_unavailable">裝置沒有可用的閃光燈。</string>
+    <string name="daily_life_volume_set">音量已設為 %1$d%%。</string>
+    <string name="daily_life_volume_adjust">音量已%1$s，目前為 %2$d%%。</string>
+    <string name="daily_life_ringer">已切換為%1$s模式。</string>
+    <string name="daily_life_app_opened">已嘗試開啟%1$s。</string>
+    <string name="daily_life_app_not_found">找不到「%1$s」，裝置尚未安裝或無法辨識此應用程式。</string>
+    <string name="daily_life_navigate">已將前往%1$s的導航交給地圖應用程式，請在地圖中確認路線。</string>
+    <string name="daily_life_battery">目前電量 %1$d%%。</string>
+    <string name="daily_life_storage">內部儲存空間共 %1$s，可用 %2$s。</string>
+    <string name="daily_life_unconfirmed">已送出指令，但尚未取得結果確認，請檢查裝置狀態。</string>
+    <string name="daily_life_source_local">本機裝置</string>
+    <string name="daily_life_source_handoff">系統交接</string>
+
+    <!-- 小愛同學式生活便利 · 第二批（P0） -->
+    <string name="daily_life_media_access_required">控制播放需要「通知存取權（媒體控制）」，請在「設定 → 通知 → 通知存取權」中為此應用程式開啟後重試。</string>
+    <string name="daily_life_media_no_session">目前沒有正在播放的媒體工作階段，請先開始播放音樂。</string>
+    <string name="daily_life_media_pause">已暫停播放。</string>
+    <string name="daily_life_media_resume">已繼續播放。</string>
+    <string name="daily_life_media_next">已切換至下一首。</string>
+    <string name="daily_life_media_previous">已切換至上一首。</string>
+    <string name="daily_life_dnd_permission_required">變更勿擾模式需要「勿擾模式存取權」，請在「設定 → 音效與震動 → 勿擾模式 → 允許存取」中為此應用程式開啟後重試。</string>
+    <string name="daily_life_dnd_on">已開啟勿擾模式。</string>
+    <string name="daily_life_dnd_off">已關閉勿擾模式。</string>
+    <string name="daily_life_dnd_cancel">已取消勿擾模式。</string>
+    <string name="daily_life_panel_opened">已開啟%1$s，請在系統設定中繼續操作。</string>
+    <string name="daily_life_alarm_query">已開啟系統鬧鐘清單，請在時鐘應用程式中查看已設定的鬧鐘。</string>
+    <string name="daily_life_note_saved">已記下：%1$s</string>
+    <string name="daily_life_notes_empty">尚無備忘。說「記一下……」即可新增。</string>
+    <string name="daily_life_notes_summary">共有 %1$d 則備忘。</string>
+    <string name="daily_life_calc_no_history">沒有可繼續計算的上次結果，請先說出一個算式。</string>
+    <string name="daily_life_unconfirmed_generic">已送出指令，但尚未取得結果確認，請手動核對。</string>
+</resources>

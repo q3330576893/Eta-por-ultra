@@ -1,0 +1,29 @@
+<resources>
+    <string name="eta_delivery_identity_title">Installed package identity (this device)</string>
+    <string name="eta_delivery_identity_loading">Reading PackageManager installation info…</string>
+    <string name="eta_delivery_identity_unavailable">Could not read installed identity</string>
+    <string name="eta_delivery_identity_state">Application ID: %1$s\nVersion name: %2$s\nVersion code: %3$d\nBuild type: %4$s · debuggable: %5$s\nSource commit: %6$s · worktree: %7$s\nSigner certificate SHA-256: %8$s</string>
+    <string name="eta_delivery_local_signer_unknown">System returned no signer certificate digest</string>
+    <string name="eta_delivery_public_not_verified">Installed package identity is not the public APK; public signer has not been verified.</string>
+    <string name="eta_delivery_public_verify_title">Public release identity verification (manual)</string>
+    <string name="eta_delivery_public_verify_summary">Fetches release-info.json and SHA256SUMS.txt; the separate APK byte check downloads the APK and computes SHA-256. No model key or business request is sent.</string>
+    <string name="eta_delivery_metadata_button">Check release metadata</string>
+    <string name="eta_delivery_bytes_button">Verify APK bytes</string>
+    <string name="eta_delivery_checking">Checking…</string>
+    <string name="eta_delivery_metadata_never">Release metadata: not checked</string>
+    <string name="eta_delivery_bytes_never">APK bytes: not verified</string>
+    <string name="eta_delivery_check_result">%1$s · %2$s</string>
+    <string name="eta_delivery_bytes_result">APK bytes: %1$s · %2$s</string>
+    <string name="eta_delivery_source_fields_match">Source fields match (does not establish APK byte or signature identity)</string>
+    <string name="eta_delivery_source_fields_differ">Installed source/version/build differs from release metadata</string>
+    <string name="eta_delivery_release_identity">Public release: %1$s / %2$d · commit %3$s… · SHA-256 %4$s… · %5$d bytes</string>
+    <string name="eta_delivery_apk_bytes_verified">Digest and size match metadata</string>
+    <string name="eta_delivery_apk_bytes_failed">Digest or size mismatch</string>
+    <string name="eta_delivery_network_idle">Network verification has not run</string>
+    <string name="eta_delivery_install_check">Device capability acceptance matrix</string>
+    <string name="eta_delivery_matrix_summary">Per-API 33–37 records; missing device or external evidence stays untested and is never inferred as passed.</string>
+    <string name="eta_delivery_matrix_unverified">API 33, 34, 35, 36, 37: no physical-device acceptance record in this round (untested). Device/ROM/time/item evidence pending; not counted as passed.</string>
+    <string name="eta_delivery_network_title">Network diagnostics</string>
+    <string name="eta_delivery_network_pending">Protocol network diagnostics API is not wired into this display yet; no request or credential read was performed.</string>
+    <string name="eta_delivery_network_unavailable">No transport-stage observation is available.</string>
+</resources>

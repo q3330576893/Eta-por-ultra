@@ -1,0 +1,29 @@
+<resources>
+    <string name="eta_delivery_identity_title">安裝套件身分（本機）</string>
+    <string name="eta_delivery_identity_loading">正在讀取 PackageManager 安裝資訊…</string>
+    <string name="eta_delivery_identity_unavailable">讀取安裝身分失敗</string>
+    <string name="eta_delivery_identity_state">應用程式 ID：%1$s\n版本名稱：%2$s\nversionCode：%3$d\n建置類型：%4$s · debuggable：%5$s\n來源提交：%6$s · 工作樹：%7$s\n簽署憑證 SHA-256：%8$s</string>
+    <string name="eta_delivery_local_signer_unknown">系統未回傳簽署憑證摘要</string>
+    <string name="eta_delivery_public_not_verified">本機安裝資訊不等於公版 APK；公版簽署尚未核驗。</string>
+    <string name="eta_delivery_public_verify_title">公開發行身分核驗（手動）</string>
+    <string name="eta_delivery_public_verify_summary">連線讀取 release-info.json 與 SHA256SUMS.txt；獨立 APK 位元組核驗會下載 APK 並計算 SHA-256。不會傳送模型金鑰或業務請求。</string>
+    <string name="eta_delivery_metadata_button">檢查發行中繼資料</string>
+    <string name="eta_delivery_bytes_button">核驗 APK 位元組</string>
+    <string name="eta_delivery_checking">檢查中…</string>
+    <string name="eta_delivery_metadata_never">發行中繼資料：尚未檢查</string>
+    <string name="eta_delivery_bytes_never">APK 位元組：尚未核驗</string>
+    <string name="eta_delivery_check_result">%1$s · %2$s</string>
+    <string name="eta_delivery_bytes_result">APK 位元組：%1$s · %2$s</string>
+    <string name="eta_delivery_source_fields_match">來源欄位相符（不代表 APK 位元組或簽署相同）</string>
+    <string name="eta_delivery_source_fields_differ">本機來源／版本／建置與發行中繼資料不同</string>
+    <string name="eta_delivery_release_identity">公版：%1$s / %2$d · 提交 %3$s… · SHA-256 %4$s… · %5$d bytes</string>
+    <string name="eta_delivery_apk_bytes_verified">摘要和長度與中繼資料相符</string>
+    <string name="eta_delivery_apk_bytes_failed">摘要或長度不相符</string>
+    <string name="eta_delivery_network_idle">網路核驗尚未執行</string>
+    <string name="eta_delivery_install_check">裝置能力驗收矩陣</string>
+    <string name="eta_delivery_matrix_summary">API 33–37 分項記錄；缺少本機裝置或外部環境資料時維持「未實測」，不推算為通過。</string>
+    <string name="eta_delivery_matrix_unverified">API 33、34、35、36、37：本輪沒有實機驗收記錄（未實測）。裝置／ROM／時間／項目證據待補；不納入已通過項。</string>
+    <string name="eta_delivery_network_title">網路診斷資料</string>
+    <string name="eta_delivery_network_pending">協定網路診斷介面尚未接入此顯示項；本次未執行網路請求或憑證讀取。</string>
+    <string name="eta_delivery_network_unavailable">目前沒有可顯示的傳輸階段觀測。</string>
+</resources>

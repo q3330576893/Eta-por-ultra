@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 模型編輯彈窗：圖片能力面板（ETA16 / ETA20） -->
+    <string name="model_settings_vision_title">圖片能力</string>
+    <string name="model_settings_vision_effective_supported">目前生效：支援圖片</string>
+    <string name="model_settings_vision_effective_unsupported">目前生效：不支援圖片</string>
+    <string name="model_settings_vision_effective_unknown">目前生效：未知（元資料未宣告）</string>
+    <string name="model_settings_vision_source_manual">來源：手動覆蓋</string>
+    <string name="model_settings_vision_source_remote">來源：服務商遠端元資料</string>
+    <string name="model_settings_vision_source_catalog">來源：內建模型目錄</string>
+    <string name="model_settings_vision_source_unknown">來源：無</string>
+    <string name="model_settings_vision_source_detail_manual">你手動指定了圖片能力，儲存後優先生效；重新拉取遠端不會覆蓋此設定。</string>
+    <string name="model_settings_vision_source_detail_remote">依服務商回傳的 input_modalities / attachment 欄位判定；重新拉取遠端時可能更新。</string>
+    <string name="model_settings_vision_source_detail_catalog">依內建模型目錄的能力元資料判定。</string>
+    <string name="model_settings_vision_source_detail_unknown">模型元資料沒有宣告圖片能力。傳送圖片前會提示「尚未確認」，可先探測或手動指定。</string>
+    <string name="model_settings_vision_mode_label">圖片能力判定</string>
+    <string name="model_settings_vision_mode_auto">依元資料</string>
+    <string name="model_settings_vision_mode_force_on">強制支援</string>
+    <string name="model_settings_vision_mode_force_off">強制不支援</string>
+    <string name="model_settings_vision_mode_auto_a11y">依中繼資料判定圖片能力</string>
+    <string name="model_settings_vision_mode_force_on_a11y">強制支援圖片</string>
+    <string name="model_settings_vision_mode_force_off_a11y">強制不支援圖片</string>
+    <string name="model_settings_vision_probe">探測</string>
+    <string name="model_settings_vision_probe_hint">僅對目前模型做一次執行階段預檢，顯示結果文案；不會切換模型。</string>
+    <string name="model_settings_vision_probe_result_ok">探測通過：執行階段預檢允許傳送圖片。</string>
+    <string name="model_settings_vision_probe_result_unsupported">探測結果：目前模型不支援圖片（%1$s）。本次未自動切換模型。</string>
+    <string name="model_settings_vision_probe_result_unknown">探測結果：圖片能力尚未確認（%1$s）。本次未自動切換模型。</string>
+    <string name="model_settings_vision_probe_source">能力來源：%1$s</string>
+
+    <!-- 模型編輯彈窗：重試策略面板（ETA09） -->
+    <string name="model_settings_retry_title">自動重試</string>
+    <string name="model_settings_retry_summary">全域生效，儲存後同步到執行階段設定；對目前正在進行的工作不起作用。</string>
+    <string name="model_settings_retry_max_attempts">最大嘗試次數</string>
+    <string name="model_settings_retry_base_delay">基準延遲（毫秒）</string>
+    <string name="model_settings_retry_max_delay">最大延遲（毫秒）</string>
+    <string name="model_settings_retry_total_budget">總預算（毫秒）</string>
+    <string name="model_settings_retry_effective">生效值：嘗試 %1$d 次 · 基準 %2$s · 上限 %3$s · 預算 %4$s</string>
+    <string name="model_settings_retry_max_wait">預計最大等待：%1$s（依基準延遲指數退避、受最大延遲與總預算約束）</string>
+    <string name="model_settings_retry_max_wait_none">預計最大等待：0 秒（嘗試次數 ≤1，不做自動重試）</string>
+    <string name="model_settings_retry_save">儲存重試策略</string>
+    <string name="model_settings_retry_saved_synced">已儲存並同步到執行階段設定</string>
+    <string name="model_settings_retry_saved_unsynced">已儲存，未同步到執行階段設定；執行中的工作仍使用舊策略，重新同步前請勿關閉應用程式</string>
+    <string name="model_settings_retry_save_failed">儲存失敗，請重試</string>
+    <string name="model_settings_retry_invalid_empty">請填寫 %1$s</string>
+    <string name="model_settings_retry_invalid_attempts">最大嘗試次數須為 0–11 的整數（含首次；0 關閉自動重試）</string>
+    <string name="model_settings_retry_invalid_delay">延遲須為 0–60000 的整數（毫秒）</string>
+    <string name="model_settings_retry_invalid_budget">總預算須為 1000–3600000 的整數（毫秒）</string>
+    <string name="model_settings_retry_invalid_max_below_base">最大延遲不能小於基準延遲</string>
+    <string name="model_settings_retry_clamped">超出範圍的值已自動收斂到有效範圍</string>
+</resources>

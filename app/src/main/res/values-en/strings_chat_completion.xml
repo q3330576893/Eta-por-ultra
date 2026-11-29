@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_completion_run_details">Run details</string>
+    <string name="chat_completion_answer_pending">This conversation is ready to resume after a question was answered.</string>
+    <string name="chat_completion_continue_answered">Resume after answering</string>
+    <string name="chat_completion_recovery_missing">The recovery record has changed. Refresh and try again.</string>
+    <string name="chat_completion_start_failed">Failed to start the run. Please try again.</string>
+</resources>

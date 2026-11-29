@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_loading">正在載入對話…</string>
+    <string name="conversation_load_failed">對話載入失敗</string>
+    <string name="conversation_retry_load">重試</string>
+    <string name="conversation_retry_earlier_messages">載入失敗，點選以重試</string>
+    <string name="conversation_load_turn_start">請先向上捲動至這一輪的使用者提問，再進行操作</string>
+</resources>

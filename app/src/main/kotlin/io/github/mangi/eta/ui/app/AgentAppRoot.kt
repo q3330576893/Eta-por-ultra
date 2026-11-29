@@ -33,6 +33,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import io.github.mangi.eta.ui.settings.ContextualChatModelRepair
+import io.github.mangi.eta.ui.settings.contextualChatModelRepair
+import io.github.mangi.eta.ui.settings.SettingsAnchor
+import io.github.mangi.eta.ui.settings.SettingsDestination
+import io.github.mangi.eta.ui.settings.SettingsDestinationRequest
+import io.github.mangi.eta.ui.settings.SettingsModelDestinationScreen
+import io.github.mangi.eta.ui.settings.SettingsNavigationState
+import io.github.mangi.eta.ui.settings.LocalSettingsDestinationRequest
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -167,6 +176,16 @@ fun AgentAppRoot(
     val uiScope = rememberCoroutineScope()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     val navigator = remember(backStack) { AgentNavigator(backStack) }
+    val settingsNavigation = rememberSaveable(saver = SettingsNavigationState.Saver) {
+        SettingsNavigationState()
+    }
+    LaunchedEffect(backStack.lastOrNull(), settingsNavigation.pending) {
+        val destination = settingsNavigation.pending ?: return@LaunchedEffect
+        if (backStack.lastOrNull() == destination.route && destination.anchor == null &&
+            destination.modelId == null && destination.settingId == null) {
+            settingsNavigation.consume(destination)
+        }
+    }
     // 返回栈里出现两个同 key 的条目会让 NavDisplay 直接抛 IllegalArgumentException
     // （Duplicate contentKey on the back stack）并崩在主线程；这里对所有来源兜底去重。
     LaunchedEffect(backStack.size) {
@@ -225,7 +244,6 @@ fun AgentAppRoot(
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 RootAccess.refresh(context)
-                appViewModel.refreshKimiWeb()
                 permissionHealth.refreshPermissionHealth()
                 agentState.refreshRuntimeResults()
             }
@@ -365,10 +383,23 @@ fun AgentAppRoot(
         restoreConversationPaneOnBack: Boolean = conversationPaneOpen,
     ) {
         conversationPaneOpen = restoreConversationPaneOnBack
+        if (settingsNavigation.pending?.route != route) settingsNavigation.clear()
         navigator.push(route)
     }
 
+    fun openSettingsDestination(destination: SettingsDestination) {
+        focusManager.clearFocus()
+        settingsNavigation.request(destination)
+        val existingIndex = backStack.indexOf(destination.route)
+        if (existingIndex >= 0) {
+            while (backStack.lastIndex > existingIndex) backStack.removeLastOrNull()
+        } else {
+            pushRoute(destination.route)
+        }
+    }
+
     fun popRoute() {
+        settingsNavigation.clear()
         if (!navigator.pop()) {
             (context as? Activity)?.finish()
         }
@@ -457,26 +488,6 @@ fun AgentAppRoot(
             onNewConversation = { createConversation() },
             onNewConversationInCategory = { categoryId -> createConversationInCategory(categoryId) },
             onOpenTerminal = { pushRoute(AppRoute.Terminal) },
-            onLaunchKimiWeb = {
-                requestExecutionNotifications()
-                if (appViewModel.kimiWebState.phase != KimiWebPhase.NOT_INSTALLED) {
-                    appViewModel.launchKimiWeb { result ->
-                        if (result is KimiWebLaunchResult.Failed) {
-                            Toast.makeText(
-                                context,
-                                result.message(context),
-                                Toast.LENGTH_LONG,
-                            ).show()
-                        }
-                    }
-                } else {
-                    pushRoute(AppRoute.LinuxEnvironment)
-                }
-            },
-            kimiWebLabel = appViewModel.kimiWebState.menuLabel(context),
-            canStopKimiWeb = appViewModel.kimiWebState.canStop,
-            onStopKimiWeb = appViewModel::stopKimiWeb,
-            onRefreshKimiWeb = appViewModel::refreshKimiWeb,
             onOpenBrowser = { pushRoute(AppRoute.Browser) },
             onOpenBranchGraph = { conversationModelsOpen = true },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
@@ -561,104 +572,118 @@ fun AgentAppRoot(
         ) {
             entry<AppRoute.Home>(swipeDismiss = swipeDismiss) {
                 RoutedShell(route = AppRoute.Home) {
-                    AgentHomeScreen(
-                        isPaused = agentState.runPaused,
-                        state = agentState.homeState,
-                        modelPickerState = agentState.modelPickerState,
-                        onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
-                        conversationKey = agentState.conversationPaneState.selectedConversationId,
-                        commands = agentState.agentCommands,
-                        commandResult = agentState.homeState.commandResult,
-                        commandPalette = agentState.commandPalette,
-                        onAction = { action ->
-                            when (action) {
-                                is AgentHomeAction.ReasoningEffortChanged ->
-                                    agentState.updateReasoningEffort(action.effort)
-                                AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
-                                is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
-                                is AgentHomeAction.OpenConversation -> agentState.selectConversation(action.conversationKey)
-                                is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
-                                is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
-                                is AgentHomeAction.QueueMessage -> { requestExecutionNotifications(); agentState.queueCurrentMessage(action.text) }
-                                is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
-                                is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
-                                is AgentHomeAction.RemoveQueuedMessage -> agentState.removeQueuedMessage(action.id)
-                                AgentHomeAction.StopRun -> agentState.stopCurrentRun()
-                                AgentHomeAction.PauseRun -> agentState.pauseCurrentRun()
-                                AgentHomeAction.ResumeRun -> agentState.resumeCurrentRun()
-                                is AgentHomeAction.ImageAttached -> agentState.attachImage(action.uri)
-                                is AgentHomeAction.RemoveImage -> agentState.removePendingImage(action.id)
-                                is AgentHomeAction.FilesAttached -> agentState.attachFiles(action.uris)
-                                is AgentHomeAction.FolderAttached -> agentState.attachFolder(action.uri)
-                                is AgentHomeAction.FilePathAttached -> agentState.attachFilePath(action.path)
-                                is AgentHomeAction.RemoveFileReference ->
-                                    agentState.removePendingFileReference(action.id)
-                                is AgentHomeAction.EditMessage -> agentState.beginMessageEdit(action.id)
-                                AgentHomeAction.CancelMessageEdit -> agentState.cancelMessageEdit()
-                                AgentHomeAction.SearchJumpConsumed -> agentState.consumeSearchJump()
-                                AgentHomeAction.OpenConversationNavigator -> conversationNavigatorOpen = true
-                                is AgentHomeAction.AttachMessageReference ->
-                                    agentState.attachMessageReference(action.reference)
-                                is AgentHomeAction.RemoveMessageReference ->
-                                    agentState.removeMessageReference(action.messageId)
-                                is AgentHomeAction.ToggleMcpServer -> uiScope.launch {
-                                    runCatching {
-                                        val server = io.github.mangi.eta.data.repository.McpServerRepository
-                                            .serverById(action.serverId) ?: return@runCatching
-                                        io.github.mangi.eta.data.repository.McpServerRepository.update(
-                                            server.copy(enabled = action.enabled),
-                                        )
-                                        toolAccessRefresh += 1
+                    Column(Modifier.fillMaxSize()) {
+                        ContextualChatModelRepair(
+                            conversationId = agentState.homeConversationId,
+                            request = contextualChatModelRepair(agentState.homeState, agentState.modelPickerState),
+                            onNavigate = ::openSettingsDestination,
+                        )
+                        AgentHomeScreen(
+                            modifier = Modifier.weight(1f),
+                            taskPlanSnapshot = agentState.taskPlanSnapshot,
+                            taskPlanRunId = agentState.taskPlanRunId,
+                            canLoadEarlierMessages = agentState.canLoadEarlierMessages,
+                            onLoadEarlierMessages = agentState::loadEarlierMessages,
+                            onCancelConversationLoading = agentState::cancelConversationLoading,
+                            onResumeConversationIndexRepair = agentState::resumeConversationIndexRepair,
+                            isPaused = agentState.runPaused,
+                            state = agentState.homeState,
+                            modelPickerState = agentState.modelPickerState,
+                            onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
+                            conversationKey = agentState.conversationPaneState.selectedConversationId,
+                            commands = agentState.agentCommands,
+                            commandResult = agentState.homeState.commandResult,
+                            commandPalette = agentState.commandPalette,
+                            onAction = { action ->
+                                when (action) {
+                                    is AgentHomeAction.ReasoningEffortChanged ->
+                                        agentState.updateReasoningEffort(action.effort)
+                                    AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
+                                    is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
+                                    is AgentHomeAction.OpenConversation -> agentState.selectConversation(action.conversationKey)
+                                    is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
+                                    is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
+                                    is AgentHomeAction.QueueMessage -> { requestExecutionNotifications(); agentState.queueCurrentMessage(action.text) }
+                                    is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
+                                    is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
+                                    is AgentHomeAction.RemoveQueuedMessage -> agentState.removeQueuedMessage(action.id)
+                                    AgentHomeAction.StopRun -> agentState.stopCurrentRun()
+                                    AgentHomeAction.PauseRun -> agentState.pauseCurrentRun()
+                                    AgentHomeAction.ResumeRun -> agentState.resumeCurrentRun()
+                                    is AgentHomeAction.ImageAttached -> agentState.attachImage(action.uri)
+                                    is AgentHomeAction.RemoveImage -> agentState.removePendingImage(action.id)
+                                    is AgentHomeAction.FilesAttached -> agentState.attachFiles(action.uris)
+                                    is AgentHomeAction.FolderAttached -> agentState.attachFolder(action.uri)
+                                    is AgentHomeAction.FilePathAttached -> agentState.attachFilePath(action.path)
+                                    is AgentHomeAction.RemoveFileReference ->
+                                        agentState.removePendingFileReference(action.id)
+                                    is AgentHomeAction.EditMessage -> agentState.beginMessageEdit(action.id)
+                                    AgentHomeAction.CancelMessageEdit -> agentState.cancelMessageEdit()
+                                    AgentHomeAction.SearchJumpConsumed -> agentState.consumeSearchJump()
+                                    AgentHomeAction.OpenConversationNavigator -> conversationNavigatorOpen = true
+                                    is AgentHomeAction.AttachMessageReference ->
+                                        agentState.attachMessageReference(action.reference)
+                                    is AgentHomeAction.RemoveMessageReference ->
+                                        agentState.removeMessageReference(action.messageId)
+                                    is AgentHomeAction.ToggleMcpServer -> uiScope.launch {
+                                        runCatching {
+                                            val server = io.github.mangi.eta.data.repository.McpServerRepository
+                                                .serverById(action.serverId) ?: return@runCatching
+                                            io.github.mangi.eta.data.repository.McpServerRepository.update(
+                                                server.copy(enabled = action.enabled),
+                                            )
+                                            toolAccessRefresh += 1
+                                        }
                                     }
-                                }
-                                is AgentHomeAction.ToggleSkill ->
-                                    appViewModel.skills.toggleSkill(action.skillId, action.enabled)
-                                AgentHomeAction.ConfirmAgentCommand -> agentState.resolveCommandConfirm(true)
-                                AgentHomeAction.DismissAgentCommandConfirm -> agentState.resolveCommandConfirm(false)
-                                is AgentHomeAction.PickPaletteEntry -> agentState.runPaletteEntry(action.entryKey)
-                                AgentHomeAction.CloseCommandPalette -> agentState.closeCommandPalette()
-                                is AgentHomeAction.ShowPaletteEntryDetail -> agentState.showPaletteEntryDetail(action.entryKey)
-                                AgentHomeAction.DismissCommandResult -> agentState.dismissCommandResult()
-                                is AgentHomeAction.DismissQuickAction -> agentState.dismissQuickAction(action.generation)
-                                is AgentHomeAction.QuickActionRetry -> agentState.retryQuickAction(action.generation)
-                                is AgentHomeAction.QuickActionRefresh -> agentState.refreshQuickAction(action.generation)
-                                is AgentHomeAction.ContinueAnsweredQuestions -> {
-                                    requestExecutionNotifications()
-                                    agentState.continueAnsweredQuestions(action.conversationKey)
-                                }
-                                is AgentHomeAction.QuickActionCityInput ->
-                                    agentState.submitQuickActionCity(action.generation, action.query)
-                                is AgentHomeAction.QuickActionCitySelected ->
-                                    agentState.selectQuickActionCity(action.generation, action.cityId)
-                                AgentHomeAction.ResumeInterruptedRun -> agentState.resumeInterruptedRun()
-                                AgentHomeAction.DismissInterruptedRun -> agentState.dismissInterruptedRun()
-                                is AgentHomeAction.DeleteMessage -> {
-                                    agentState.messageRevisionImpact(action.id)?.let { impact ->
-                                        messageDeleteTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                    is AgentHomeAction.ToggleSkill ->
+                                        appViewModel.skills.toggleSkill(action.skillId, action.enabled)
+                                    AgentHomeAction.ConfirmAgentCommand -> agentState.resolveCommandConfirm(true)
+                                    AgentHomeAction.DismissAgentCommandConfirm -> agentState.resolveCommandConfirm(false)
+                                    is AgentHomeAction.PickPaletteEntry -> agentState.runPaletteEntry(action.entryKey)
+                                    AgentHomeAction.CloseCommandPalette -> agentState.closeCommandPalette()
+                                    is AgentHomeAction.ShowPaletteEntryDetail -> agentState.showPaletteEntryDetail(action.entryKey)
+                                    AgentHomeAction.DismissCommandResult -> agentState.dismissCommandResult()
+                                    is AgentHomeAction.DismissQuickAction -> agentState.dismissQuickAction(action.generation)
+                                    is AgentHomeAction.QuickActionRetry -> agentState.retryQuickAction(action.generation)
+                                    is AgentHomeAction.QuickActionRefresh -> agentState.refreshQuickAction(action.generation)
+                                    is AgentHomeAction.ContinueAnsweredQuestions -> {
+                                        requestExecutionNotifications()
+                                        agentState.continueAnsweredQuestions(action.conversationKey)
                                     }
-                                }
-                                is AgentHomeAction.RegenerateMessage -> {
-                                    val impact = agentState.messageRevisionImpact(action.id)
-                                    if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
-                                        agentState.regenerateMessage(action.id)
-                                    } else if (impact != null) {
-                                        messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                    is AgentHomeAction.QuickActionCityInput ->
+                                        agentState.submitQuickActionCity(action.generation, action.query)
+                                    is AgentHomeAction.QuickActionCitySelected ->
+                                        agentState.selectQuickActionCity(action.generation, action.cityId)
+                                    AgentHomeAction.ResumeInterruptedRun -> agentState.resumeInterruptedRun()
+                                    AgentHomeAction.DismissInterruptedRun -> agentState.dismissInterruptedRun()
+                                    is AgentHomeAction.DeleteMessage -> {
+                                        agentState.messageRevisionImpact(action.id)?.let { impact ->
+                                            messageDeleteTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                        }
                                     }
+                                    is AgentHomeAction.RegenerateMessage -> {
+                                        val impact = agentState.messageRevisionImpact(action.id)
+                                        if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
+                                            agentState.regenerateMessage(action.id)
+                                        } else if (impact != null) {
+                                            messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
+                                        }
+                                    }
+                                    is AgentHomeAction.SelectReplyCandidate -> agentState.selectReplyCandidate(action.id, action.index)
+                                    is AgentHomeAction.ForkMessage -> agentState.forkConversationFromMessage(action.id)
+                                    AgentHomeAction.OpenTools -> pushRoute(AppRoute.Tools)
+                                    AgentHomeAction.OpenSkills -> pushRoute(AppRoute.Skills)
+                                    AgentHomeAction.OpenPermissions -> pushRoute(AppRoute.Permissions)
+                                    AgentHomeAction.OpenSystemEnhance -> pushRoute(AppRoute.SystemEnhance)
+                                    AgentHomeAction.OpenSettings -> pushRoute(AppRoute.Settings)
+                                    AgentHomeAction.OpenBrowser -> pushRoute(AppRoute.Browser)
                                 }
-                                is AgentHomeAction.SelectReplyCandidate -> agentState.selectReplyCandidate(action.id, action.index)
-                                is AgentHomeAction.ForkMessage -> agentState.forkConversationFromMessage(action.id)
-                                AgentHomeAction.OpenTools -> pushRoute(AppRoute.Tools)
-                                AgentHomeAction.OpenSkills -> pushRoute(AppRoute.Skills)
-                                AgentHomeAction.OpenPermissions -> pushRoute(AppRoute.Permissions)
-                                AgentHomeAction.OpenSystemEnhance -> pushRoute(AppRoute.SystemEnhance)
-                                AgentHomeAction.OpenSettings -> pushRoute(AppRoute.Settings)
-                                AgentHomeAction.OpenBrowser -> pushRoute(AppRoute.Browser)
-                            }
-                        },
-                        isDrawerOpen = conversationPaneOpen,
-                        toolAccess = toolAccess,
-                        onRefreshToolAccess = { toolAccessRefresh += 1 },
-                    )
+                            },
+                            isDrawerOpen = conversationPaneOpen,
+                            toolAccess = toolAccess,
+                            onRefreshToolAccess = { toolAccessRefresh += 1 },
+                        )
+                        }
                     ConversationNavigatorSheet(
                         show = conversationNavigatorOpen,
                         messagesKey = agentState.homeState.messages,
@@ -940,6 +965,9 @@ fun AgentAppRoot(
                 SettingsScreen(
                     context = context,
                     onNavigate = { route -> pushRoute(route) },
+                    onNavigateDestination = ::openSettingsDestination,
+                    destination = settingsNavigation.destinationFor(AppRoute.Settings),
+                    onDestinationConsumed = settingsNavigation::consume,
                     onBack = ::popRoute
                 )
             }
@@ -1052,7 +1080,11 @@ fun AgentAppRoot(
                 io.github.mangi.eta.ui.screens.prompts.PromptIntegrityScreen(onBack = ::popRoute)
             }
             entry<AppRoute.VirtualScreen>(swipeDismiss = swipeDismiss) {
-                io.github.mangi.eta.ui.screens.tasks.VirtualScreenSettingsScreen(onBack = { popRoute() })
+                io.github.mangi.eta.ui.screens.tasks.VirtualScreenSettingsScreen(
+                    onBack = ::popRoute,
+                    destination = settingsNavigation.destinationFor(AppRoute.VirtualScreen),
+                    onDestinationConsumed = settingsNavigation::consume,
+                )
             }
             entry<AppRoute.SpeechSettings>(swipeDismiss = swipeDismiss) {
                 SpeechSettingsScreen(
@@ -1147,7 +1179,12 @@ fun AgentAppRoot(
             }
             entry<AppRoute.ModelProviders>(swipeDismiss = swipeDismiss) {
                 ModelProviderListScreen(
-                    onNavigate = { route -> pushRoute(route) },
+                    onNavigate = { route ->
+                        val destination = settingsNavigation.destinationFor(AppRoute.ModelProviders)
+                        if (route is AppRoute.ModelProviderDetail && destination != null) {
+                            openSettingsDestination(destination.copy(route = route))
+                        } else pushRoute(route)
+                    },
                     onBack = ::popRoute
                 )
             }
@@ -1170,22 +1207,53 @@ fun AgentAppRoot(
                 GitHubAccountScreen(onBack = ::popRoute)
             }
             entry<AppRoute.McpServers>(swipeDismiss = swipeDismiss) {
-                McpServersScreen(
-                    onNavigate = { route -> pushRoute(route) },
-                    onBack = ::popRoute,
-                )
+                val destination = settingsNavigation.destinationFor(AppRoute.McpServers)
+                CompositionLocalProvider(LocalSettingsDestinationRequest provides destination?.let { request ->
+                    SettingsDestinationRequest(request) { settingsNavigation.consume(request) }
+                }) {
+                    McpServersScreen(
+                        onNavigate = { route ->
+                            if (route is AppRoute.McpServerDetail && destination != null) {
+                                openSettingsDestination(destination.copy(route = route))
+                            } else pushRoute(route)
+                        },
+                        onBack = ::popRoute,
+                    )
+                }
             }
             entry<AppRoute.McpServerDetail>(swipeDismiss = swipeDismiss) { route ->
-                McpServerDetailScreen(
-                    serverId = route.serverId,
-                    onBack = ::popRoute,
-                )
+                val destination = settingsNavigation.destinationFor(route)
+                CompositionLocalProvider(LocalSettingsDestinationRequest provides destination?.let { request ->
+                    SettingsDestinationRequest(request) { settingsNavigation.consume(request) }
+                }) {
+                    McpServerDetailScreen(serverId = route.serverId, onBack = ::popRoute)
+                }
             }
             entry<AppRoute.ModelProviderDetail>(swipeDismiss = swipeDismiss) { route ->
-                ModelProviderDetailScreen(
-                    providerId = route.providerId,
-                    onBack = ::popRoute
-                )
+                val destination = settingsNavigation.destinationFor(route)
+                // Keep the real model page after consumption and after Activity recreation.
+                var directModels by rememberSaveable(route.providerId) {
+                    mutableStateOf(destination?.let {
+                        it.modelId != null || it.anchor == SettingsAnchor.MODEL_CONTEXT_BUDGET
+                    } == true)
+                }
+                LaunchedEffect(destination) {
+                    if (destination?.modelId != null || destination?.anchor == SettingsAnchor.MODEL_CONTEXT_BUDGET) {
+                        directModels = true
+                    } else if (destination != null) {
+                        settingsNavigation.consume(destination)
+                    }
+                }
+                if (directModels) {
+                    SettingsModelDestinationScreen(
+                        providerId = route.providerId,
+                        destination = destination,
+                        onDestinationConsumed = settingsNavigation::consume,
+                        onBack = ::popRoute,
+                    )
+                } else {
+                    ModelProviderDetailScreen(providerId = route.providerId, onBack = ::popRoute)
+                }
             }
             entry<AppRoute.ModelProviderNew>(swipeDismiss = swipeDismiss) { route ->
                 ModelProviderDetailScreen(

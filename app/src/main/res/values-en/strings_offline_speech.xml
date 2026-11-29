@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="offline_asr_provider_auto">Automatic on-device recognition (system / offline Chinese Vosk)</string>
+    <string name="offline_asr_provider_vosk">Offline Chinese Vosk</string>
+    <string name="offline_asr_provider_system">System recognition (automatic offline fallback)</string>
+    <string name="offline_asr_note_auto">Uses the existing system recognition service first. If the service is missing or fails to start, switches to offline Chinese Vosk. First use requires an internet connection to download a model of about 44 MB. On-device recognition requires no API Key.</string>
+    <string name="offline_asr_note_system">Uses the existing system recognition service without downloading the Vosk model. If the service is missing or fails to start, falls back to offline Chinese Vosk, which requires an internet connection to download a model of about 44 MB on first use. Network use by the system engine depends on the service provided by your device.</string>
+    <string name="offline_asr_note_vosk">Transcribes Mandarin Chinese speech on your device. First use requires an internet connection to download a model of about 44 MB to private app storage. After this one-time setup, it works offline without an account.</string>
+    <string name="offline_asr_model_title">Chinese offline model</string>
+    <string name="offline_asr_model_summary">Vosk small-cn-0.22 · Mandarin Chinese, Simplified script · 16 kHz · Apache 2.0</string>
+    <string name="offline_asr_model_ready">Model ready · Offline recognition available</string>
+    <string name="offline_asr_model_bundled">Offline model not yet downloaded · Set up on demand at first use</string>
+    <string name="offline_asr_model_sizes">Download: %1$s MiB; about %2$s MiB after extraction</string>
+    <string name="offline_asr_model_failed">Chinese speech model setup failed. Check your connection and available storage, then try again.</string>
+    <string name="offline_asr_engine_failed">Offline speech engine failed to load. Reinstall the release build, then try again.</string>
+    <string name="offline_asr_preparing_model">Downloading and setting up the offline Chinese model on demand…</string>
+    <string name="offline_asr_download_progress">Downloading Chinese speech model: %1$d%%</string>
+    <string name="offline_asr_download_failed">Offline speech model download failed. Check your connection and try again.</string>
+    <string name="offline_asr_connecting">Connecting to on-device speech recognition</string>
+    <string name="offline_asr_using_fallback">System recognition unavailable. Starting offline Chinese Vosk</string>
+    <string name="offline_asr_fallback_listening">System recognition unavailable. Switched to offline Chinese Vosk · Listening</string>
+    <string name="offline_asr_listening">Offline Chinese Vosk · Listening</string>
+    <string name="offline_asr_transcribing">Processing offline recognition results</string>
+    <string name="offline_asr_no_speech">No speech detected. Tap the microphone to try again.</string>
+    <string name="offline_asr_engine_vosk">Offline Chinese Vosk</string>
+    <string name="offline_asr_engine_system">System speech recognition</string>
+    <string name="offline_asr_test_note">Recognition tests use the current settings. On-device recognition requires no API Key. With smart correction off, offline transcription runs entirely on your device.</string>
+    <string name="offline_asr_prepare_action">Download Chinese model</string>
+</resources>

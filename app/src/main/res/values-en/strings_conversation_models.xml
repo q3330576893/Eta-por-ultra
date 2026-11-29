@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_models_adopt">Use this response</string>
+    <string name="conversation_models_branches">Conversation branches</string>
+    <string name="conversation_models_cancel">Cancel</string>
+    <string name="conversation_models_compare">Compare models</string>
+    <string name="conversation_models_cost">Compare the current input with up to 3 enabled models. Each model makes one billable request. All tools are disabled; choose a response to continue this conversation.</string>
+    <string name="conversation_models_failed">Failed or cancelled</string>
+    <string name="conversation_models_pending">Waiting</string>
+    <string name="conversation_models_running">Generating</string>
+    <string name="conversation_models_skipped">Skipped</string>
+    <string name="conversation_models_start">Compare current input</string>
+    <string name="conversation_models_succeeded">Completed</string>
+    <string name="conversation_models_title">Conversation options</string>
+    <string name="conversation_models_unsupported">Unsupported sampling fields: %1$s</string>
+    <string name="conversation_sampling_enabled">Override defaults</string>
+    <string name="conversation_sampling_instruct">Additional system instructions</string>
+    <string name="conversation_sampling_max_output">Maximum output tokens (1–1000000)</string>
+    <string name="conversation_sampling_reset">Restore defaults</string>
+    <string name="conversation_sampling_scope">Saved per conversation. Unsupported model fields are reported individually; instructions are sent as ordinary system text.</string>
+    <string name="conversation_sampling_temperature">Temperature</string>
+    <string name="conversation_sampling_title">Conversation sampling</string>
+    <string name="conversation_models_attachments">Use regular sending for file and message references. Remove these references to compare models; images are supported.</string>
+    <string name="conversation_models_choose">Select up to three enabled models.</string>
+    <string name="conversation_models_enter_prompt">Enter a question in the conversation input first.</string>
+    <string name="conversation_models_plain_chat">Finish editing and compare models in a regular conversation.</string>
+    <string name="conversation_models_unavailable">Model configuration unavailable</string>
+    <string name="conversation_models_wait">Wait for the current run to finish or cancel it first.</string>
+    <string name="conversation_models_swipe_compare">Swipe left or right to view model responses side by side</string>
+    <string name="conversation_models_preview_limit">Showing the first 20,000 characters; copying or using a response keeps the full text.</string>
+    <string name="conversation_models_history_changed">The conversation has changed or a task is running. Copy the results for now, then compare again before using a response.</string>
+</resources>

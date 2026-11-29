@@ -4,8 +4,6 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.concurrent.thread
 
 /** 负责 Shell 进程的启动接纳、所有权识别、进程树终止与回收。 */
 internal class ShellProcessSupervisor(
@@ -509,22 +507,10 @@ internal data class ShellProcessOwnership(val pid: Long, val token: String, val 
 /** 写入托管进程环境块的归属标记；巡检与停止前用它防止 PID 复用误杀。 */
 internal const val ETA_PROCESS_OWNER_ENV = "ETA_PROCESS_OWNER"
 
-internal fun shellQuote(value: String): String =
-    "'" + value.replace("'", "'\\''") + "'"
-
-internal data class OneShotShellResult(
-    val exitCode: Int,
-    val output: ByteArray,
-    val stderr: ByteArray,
-    val outputTruncated: Boolean = false,
-    val stderrTruncated: Boolean = false,
-)
-
 /** 控制台 PTY 的前提是随包原生组件已被安装器提取为可执行文件；不启动进程，可在入口直接调用。 */
 internal fun ptySupported(): Boolean = TerminalRuntime.nativeExecutable(PTY_EXECUTABLE) != null
 
 internal const val PTY_EXECUTABLE = "libeta_pty.so"
-internal const val SHELL_STDIN_FAILED_EXIT_CODE = -4
 
 /**
  * 一次性 Shell 命令原语：带超时回收与有界输出收集。调用方负责命令构造与输出解释；
@@ -540,71 +526,20 @@ internal fun runOneShotShell(
     linuxRootfsPath: String? = null,
     linuxSharedMounts: List<SharedFolderMount> = emptyList(),
     maxOutputBytes: Int = Int.MAX_VALUE,
-): OneShotShellResult {
-    val process = processSupervisor.startShellProcess(
-        identity = identity,
-        command = command,
-        mergeStderr = false,
-        environment = environment,
-        linuxRootfsPath = linuxRootfsPath,
-        linuxSharedMounts = linuxSharedMounts,
-    ) ?: return OneShotShellResult(
-        if (processSupervisor.isClosing) -3 else -1,
-        ByteArray(0),
-        if (processSupervisor.isClosing) "操作已取消".toByteArray() else "无法启动进程".toByteArray(),
-    )
-
-    try {
-        val output = ByteArrayOutputCollector()
-        val stderr = ByteArrayOutputCollector()
-        val outputThread = thread(name = "agent-terminal-stdout") {
-            process.inputStream.use { input -> output.readFrom(input, maxOutputBytes) }
-        }
-        val stderrThread = thread(name = "agent-terminal-stderr") {
-            process.errorStream.use { input -> stderr.readFrom(input, minOf(maxOutputBytes, 64 * 1024)) }
-        }
-        val stdinFailed = AtomicBoolean(false)
-        val stdinThread = thread(name = "agent-terminal-stdin") {
-            try {
-                process.outputStream.use { out ->
-                    if (stdin != null) out.write(stdin)
-                }
-            } catch (_: IOException) {
-                // 校验失败或取消可能先关闭读端；由调用线程结合退出码处理，不能让写线程异常终止 Runtime。
-                stdinFailed.set(true)
-            }
-        }
-
-        val finished = process.waitFor(timeoutSeconds, TimeUnit.SECONDS)
-        if (!finished) {
-            processSupervisor.terminateProcessTree(process)
-            outputThread.join(500)
-            stderrThread.join(500)
-            stdinThread.join(500)
-            processSupervisor.reapProcess(process)
-            return OneShotShellResult(-2, output.bytes(), "命令执行超时".toByteArray(), output.isTruncated(), stderr.isTruncated())
-        }
-
-        outputThread.join(500)
-        stderrThread.join(500)
-        stdinThread.join(500)
-        val exitCode = process.exitValue()
-        // 子进程的失败保留原始语义；声称成功但输入传输失败时不能把不完整写入当作成功。
-        if (exitCode == 0 && stdin?.isNotEmpty() == true && stdinFailed.get()) {
-            return OneShotShellResult(
-                SHELL_STDIN_FAILED_EXIT_CODE, output.bytes(), "命令输入传输失败".toByteArray(),
-                output.isTruncated(),
-            )
-        }
-        return OneShotShellResult(
-            exitCode, output.bytes(), stderr.bytes(), output.isTruncated(), stderr.isTruncated(),
+    mergeStderr: Boolean = false,
+): OneShotShellResult = OneShotShellExecutor(
+    start = {
+        processSupervisor.startShellProcess(
+            identity = identity,
+            command = command,
+            mergeStderr = mergeStderr,
+            environment = environment,
+            linuxRootfsPath = linuxRootfsPath,
+            linuxSharedMounts = linuxSharedMounts,
         )
-    } finally {
-        if (processSupervisor.isClosing) {
-            processSupervisor.terminateAndReap(process)
-        } else {
-            processSupervisor.reapProcess(process)
-        }
-        processSupervisor.unregisterProcess(process)
-    }
-}
+    },
+    terminateAndReap = processSupervisor::terminateAndReap,
+    reap = processSupervisor::reapProcess,
+    unregister = processSupervisor::unregisterProcess,
+    isClosing = { processSupervisor.isClosing },
+).execute(timeoutSeconds, stdin, maxOutputBytes)

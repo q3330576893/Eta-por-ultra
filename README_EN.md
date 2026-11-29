@@ -22,16 +22,4 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
-These descriptions cover the current source workspace. This round has not been published; the download metadata above identifies the released build. See [local validation](docs/MCP_ECOSYSTEM_2026-11-27.md) and the [Coolapk and public-fork comparison](docs/COOLAPK_ETA_COMPARISON_2026-11-27.md).
-
-- **Settings**: shared glass surfaces with a high-contrast fallback, large-text layouts and accessible switches. First-launch tutorials and the tutorial settings entries have been removed.
-
-- **Model access**: Chat Completions, Responses, Anthropic Messages and Gemini Interactions, plus multi-model comparison; prompts and tool boundaries are configured globally.
-- **Ecosystem connectors**: separate China and overseas subpages provide search and task filters, with custom MCP always accessible. The 34 configurations add WPS 365 multidimensional tables, Laiye ADP document parsing and PaddleOCR, and update Feishu cloud-document setup. Fixed URLs, personal URLs, server deployment and authorization requirements are distinguished. Refreshes preserve current settings and tool selections.
-- **Skills**: install Skills from GitHub repositories, including curated catalogs; five built-ins ship with the app.
-- **Voice and assistant**: offline Vosk speech, system assistant session overlay, screen understanding, overlay and Root/LSPosed integration.
-- **Device features**: weather and home-screen widget, scheduled tasks, long-term memory, file search, terminal and Linux environment.
-
-## Notes
-
-Maintained by [q3330576893](https://github.com/q3330576893), based on [Oo0520/Eta-por](https://github.com/Oo0520/Eta-por), originally [Mangi-11/Eta](https://github.com/Mangi-11/Eta). Device differences are in [device support](docs/ROOTLESS_SUPPORT.md); changes are in [CHANGELOG.md](CHANGELOG.md).
+These descriptions cover the current source workspace. The public baseline is v3.5.6.29. New ETA worktree changes remain an unpublished draft; the panel above is an attributed release snapshot. See [local validation](docs/MCP_ECOSYSTEM_2026-11-27.md) and the [Coolapk and public-fork comparison](docs/COOLAPK_ETA_COMPARISON_2026-11-27.md).

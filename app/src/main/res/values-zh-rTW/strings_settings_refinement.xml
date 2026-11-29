@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_refinement_version">版本 %1$s</string>
+    <string name="settings_refinement_hero_title">從這裡調整所有設定</string>
+    <string name="settings_refinement_hero_summary">模型、語音、外觀與系統整合集中於一處，變更會立即生效。</string>
+    <string name="settings_refinement_search_hint">搜尋設定項目</string>
+    <string name="settings_refinement_search_empty">找不到相符的設定項目，請嘗試其他關鍵字。</string>
+    <string name="settings_refinement_search_clear">清除搜尋</string>
+    <string name="settings_refinement_group_all">全部</string>
+    <string name="settings_refinement_group_count">%1$d 個項目</string>
+    <string name="settings_refinement_section_jump">跳至分組</string>
+</resources>

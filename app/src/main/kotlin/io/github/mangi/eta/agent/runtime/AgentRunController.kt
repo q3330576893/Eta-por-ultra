@@ -5,10 +5,11 @@ import java.util.concurrent.TimeUnit
 import java.util.ArrayDeque
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.Condition
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
-internal class AgentRunController {
+internal class AgentRunController(private val pauseParent: AgentRunController? = null) {
     private val resources = CopyOnWriteArraySet<CancellableResource>()
 
     @Volatile
@@ -17,8 +18,10 @@ internal class AgentRunController {
     val isCancelled: Boolean
         get() = cancelled
 
-    private val lock = ReentrantLock()
-    private val pauseCondition = lock.newCondition()
+    // A deadline child shares pause wake-ups, but cancellation remains local. In particular,
+    // expiring a paused child must wake its checkpoint without resuming the parent run.
+    private val lock: ReentrantLock = pauseParent?.lock ?: ReentrantLock()
+    private val pauseCondition: Condition = pauseParent?.pauseCondition ?: lock.newCondition()
     private val steeringMessages = ArrayDeque<String>()
     private var acceptingSteering = true
     @Volatile
@@ -92,7 +95,7 @@ internal class AgentRunController {
      */
     fun throwIfCancelled() {
         lock.withLock {
-            while (paused && !cancelled) {
+            while (isPausedInHierarchy() && !isCancelledInHierarchy()) {
                 try {
                     pauseCondition.await()
                 } catch (_: InterruptedException) {
@@ -101,8 +104,12 @@ internal class AgentRunController {
                 }
             }
         }
-        if (cancelled) throw AgentRunCancelledException()
+        if (isCancelledInHierarchy()) throw AgentRunCancelledException()
     }
+
+    private fun isCancelledInHierarchy(): Boolean = cancelled || pauseParent?.isCancelledInHierarchy() == true
+
+    private fun isPausedInHierarchy(): Boolean = paused || pauseParent?.isPausedInHierarchy() == true
 
     fun awaitRetryDelay(delayMs: Long) {
         throwIfCancelled()

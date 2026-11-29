@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_widget_name">快取天氣</string>
+    <string name="weather_widget_choose_place">點選以選擇天氣地點</string>
+    <string name="weather_widget_empty">今日預報暫時無資料</string>
+    <string name="weather_widget_cached_only">僅顯示快取 · 點選重新整理以取得最新資料</string>
+    <string name="weather_widget_refresh">重新整理</string>
+    <string name="weather_widget_refreshing">正在重新整理…</string>
+    <string name="weather_widget_updated">更新於 %1$s</string>
+    <string name="weather_widget_stale">資料已過期 · 更新於 %1$s</string>
+    <string name="weather_widget_timeout">重新整理逾時，保留快取預報</string>
+    <string name="weather_widget_failed">重新整理失敗，保留快取預報</string>
+</resources>

@@ -35,6 +35,12 @@ internal class McpDiscoveryIdentity(
     private val tokenDigest: List<Byte>,
     private val revision: Long,
 ) {
+    /** Compare captured identities without exposing credentials or losing an ABA revision. */
+    fun sameConnectionAs(other: McpDiscoveryIdentity): Boolean =
+        serverId == other.serverId && url == other.url && protocolMode == other.protocolMode &&
+            authorizationType == other.authorizationType && tokenDigest == other.tokenDigest &&
+            revision == other.revision
+
     fun matches(server: McpServerSetting, bearerToken: String?, currentRevision: Long): Boolean =
         server.withoutQueryCredential().url == url && server.protocolMode == protocolMode &&
             server.authorizationType == authorizationType && currentRevision == revision &&
@@ -87,11 +93,16 @@ internal object McpServerRepository {
     suspend fun serverById(id: String): McpServerSetting? = dao().serverById(id)?.toDomain()
 
     /** 同一修改边界内读取连接设置与令牌，避免握手混用两个配置版本。 */
-    suspend fun discoverySource(serverId: String): McpDiscoverySource = mutationMutex.withLock {
-        val server = requireNotNull(serverById(serverId)) { "MCP 服务器不存在" }
-        val token = secrets().bearerToken(serverId)
-        McpDiscoverySource(server, token, discoveryIdentity(server, token))
-    }
+    suspend fun discoverySource(serverId: String): McpDiscoverySource =
+        withCurrentDiscoverySource(serverId) { it }
+
+    /** Publish source-bound results before a concurrent settings write can change their identity. */
+    suspend fun <T> withCurrentDiscoverySource(serverId: String, block: (McpDiscoverySource) -> T): T =
+        mutationMutex.withLock {
+            val server = requireNotNull(serverById(serverId)) { "MCP 服务器不存在" }
+            val token = secrets().bearerToken(serverId)
+            block(McpDiscoverySource(server, token, discoveryIdentity(server, token)))
+        }
 
     fun discoveryIdentity(server: McpServerSetting, bearerToken: String?): McpDiscoveryIdentity =
         McpDiscoveryIdentity.capture(server, bearerToken, connectionRevisions[server.id] ?: 0L)

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vision_router_title">明确视觉模型（默认关闭）</string>
+    <string name="vision_router_details">仅在本次任务有图片时，向明确选择的已保存模型发起受约束观察请求。附件、读取图片与截图共用规则；纯文字沿当前模型，不会自动选择备用目标。清除后恢复当前模型的图片能力规则。</string>
+    <string name="vision_router_off">视觉路由未开启</string>
+    <string name="vision_router_unavailable">视觉目标已停用、移除或能力未确认。原输入保留，请重新选择或清除后恢复输入重试。</string>
+    <string name="vision_router_target">视觉目标：%1$s / %2$s（provider=%3$s，entry=%4$s）</string>
+    <string name="vision_router_use_current">明确选择当前已保存条目作为视觉目标</string>
+    <string name="vision_router_clear">清除视觉目标</string>
+    <string name="vision_router_save_failed">该条目尚未保存、已停用或图片能力未确认；视觉目标未更新。</string>
+</resources>

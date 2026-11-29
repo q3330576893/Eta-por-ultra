@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_playback_timing_unknown">Playing; the current speech source does not provide subtitle timing</string>
+    <string name="speech_playback_elapsed">Elapsed: %1$s sec</string>
+    <string name="speech_playback_metrics">Elapsed: %1$s sec · First audio: %2$s sec</string>
+</resources>

@@ -1,6 +1,11 @@
 package io.github.mangi.eta.ui.screens.mcp
 
 import android.widget.Toast
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import io.github.mangi.eta.agent.mcp.McpConnectionChecks
+import io.github.mangi.eta.agent.mcp.McpHealthOperation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -591,7 +596,7 @@ internal fun McpConnectorDiscoveryPage(
         }
         item(key = "connector-conditions") {
             Text(
-                text = stringResource(R.string.mcp_discovery_conditions_hint),
+                text = stringResource(R.string.mcp_health_region_help),
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 8.dp),
@@ -643,6 +648,14 @@ internal fun McpServerDetailScreen(
     val scope = rememberCoroutineScope()
     val servers by McpServerRepository.serversFlow().collectAsState(initial = emptyList())
     val server = servers.firstOrNull { it.id == serverId }
+    val resources = LocalResources.current
+    val checks = remember(context) { McpConnectionChecks.get(context) }
+    val healthRecords by checks.records.collectAsState()
+    val health = healthRecords[serverId]
+    val checking = health?.latest?.running == true
+    val emptyCatalogs by checks.emptyCatalogs.collectAsState()
+    val pendingEmptyCatalog = emptyCatalogs[serverId]
+    LaunchedEffect(server) { withContext(Dispatchers.IO) { checks.reconcile(serverId) } }
     var credentialConfigured by remember(serverId) { mutableStateOf(false) }
     LaunchedEffect(server) {
         credentialConfigured = withContext(Dispatchers.IO) {
@@ -660,39 +673,15 @@ internal fun McpServerDetailScreen(
     // 刷新结果：留在页面上而不是只弹一次 toast，用户回头还能看到「少了什么」。
     var refreshNote by remember { mutableStateOf<String?>(null) }
     // 服务端返回空目录时的确认：先问，再决定是否覆盖既有工具与勾选。
-    var pendingEmptyCatalog by remember { mutableStateOf<McpEmptyCatalogException?>(null) }
+
 
     MiuixScaffoldPage(
         title = server?.name ?: stringResource(R.string.route_mcp_server_detail),
         onBack = onBack,
         actions = {
             IconButton(
-                enabled = server != null && !working,
-                onClick = {
-                    // server 为 null 时按钮本身已禁用；这里再判一次，避免捕获到空快照。
-                    val before = server
-                    if (before != null) scope.launch {
-                        working = true
-                        // 上一轮提示属于上一次握手，重新刷新时先清掉，避免旧结论误导。
-                        refreshNote = null
-                        val result = withContext(Dispatchers.IO) {
-                            runCatching { McpServerManager.refresh(serverId) }
-                        }
-                        working = false
-                        result.onSuccess { refreshed ->
-                            val change = McpServerManager.discoveryChange(before, refreshed)
-                            refreshNote = refreshNoteFor(refreshed, change)
-                        }.onFailure { failure ->
-                            val empty = failure as? McpEmptyCatalogException
-                            if (empty != null) {
-                                pendingEmptyCatalog = empty
-                            } else {
-                                refreshNote = "刷新失败，已保留原有 ${before.tools.size} 个工具与勾选：" +
-                                    McpGatewayGuide.describeFailure(before.url, failure)
-                            }
-                        }
-                    }
-                },
+                enabled = server != null && !working && !checking,
+                onClick = { checks.start(serverId, McpHealthOperation.REFRESH) },
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Refresh,
@@ -706,6 +695,23 @@ internal fun McpServerDetailScreen(
                 ListEmptyState(title = stringResource(R.string.mcp_server_missing))
             }
             return@MiuixScaffoldPage
+        }
+        item(key = "health") {
+            McpConnectionHealthPanel(
+                record = health, catalogCount = server.tools.size, catalogUpdatedAt = server.lastRefreshedAt,
+                busy = working,
+                onTest = { checks.start(serverId, McpHealthOperation.TEST) },
+                onRefresh = { checks.start(serverId, McpHealthOperation.REFRESH) },
+                onCancel = { checks.cancel(serverId) },
+                onCredentials = { showToken = true },
+                onCopy = {
+                    health?.let { record ->
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("MCP", mcpHealthSafeReport(resources, record)))
+                        Toast.makeText(context, R.string.mcp_health_copied, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
         }
         item(key = "server") {
             EtaPreferenceGroupTitle(stringResource(R.string.mcp_server_settings))
@@ -895,12 +901,12 @@ internal fun McpServerDetailScreen(
             title = "服务端返回了 0 个工具",
             summary = "原有 ${empty.previousToolCount} 个工具与已勾选项都还在。" +
                 "确认后才会用空列表覆盖；如果只是网关重启或发布中，先取消再刷新一次。",
-            onDismissRequest = { pendingEmptyCatalog = null },
+            onDismissRequest = { checks.clearEmptyCatalog(serverId) },
         ) {
             MiuixDialogActions(
                 confirmText = "仍然覆盖为空列表",
                 destructive = true,
-                onCancel = { pendingEmptyCatalog = null },
+                onCancel = { checks.clearEmptyCatalog(serverId) },
                 onConfirm = {
                     scope.launch {
                         working = true
@@ -916,7 +922,7 @@ internal fun McpServerDetailScreen(
                                 (it.message ?: "未知原因")
                         }
                     }
-                    pendingEmptyCatalog = null
+                    checks.clearEmptyCatalog(serverId)
                 },
             )
         }
@@ -1017,6 +1023,7 @@ internal fun McpServerDetailScreen(
                             }
                             working = false
                             result.onSuccess {
+                                checks.invalidate(serverId)
                                 credentialConfigured = update.value.isNotBlank()
                                 token = ""
                                 showToken = false
@@ -1046,7 +1053,7 @@ internal fun McpServerDetailScreen(
             onCancel = { showDelete = false },
             onConfirm = {
                 scope.launch {
-                    withContext(Dispatchers.IO) { McpServerRepository.delete(serverId) }
+                    withContext(Dispatchers.IO) { McpServerRepository.delete(serverId); checks.forget(serverId) }
                     onBack()
                 }
             },
@@ -1160,8 +1167,8 @@ private fun ConnectorServiceCard(
                 text = template.hint,
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
+
+
             )
             Text(
                 text = connectorSetupLabel(template),

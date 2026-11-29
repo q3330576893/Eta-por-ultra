@@ -15,7 +15,84 @@ import androidx.compose.runtime.setValue
  * 由输入框观察 [injectVersion] 主动灌进文本框。
  */
 internal object AgentInputDrafts {
+    /** New conversations have no persistent ID while image admission is pending. */
+    const val PENDING_IMAGE_DRAFT_KEY = "eta:pending-image-draft"
+
     private val drafts = mutableMapOf<String, String>()
+    private class Editor(
+        val readText: () -> String,
+        val consumeText: ((String) -> Boolean)?,
+        val persist: (String) -> Unit,
+    )
+    private val editors = mutableMapOf<String, Editor>()
+    private class Handoff(val sourceKey: String, val editor: Editor?, private val snapshot: String) {
+        fun readText(): String = editor?.readText?.invoke() ?: snapshot
+    }
+    private val handoffs = mutableMapOf<String, Handoff>()
+
+    /** Keep the live temporary editor readable until its new conversation editor mounts. */
+    fun handoff(fromKey: String, toKey: String) {
+        if (fromKey == toKey) return
+        val transfer = handoffs[fromKey] ?: Handoff(fromKey, editors[fromKey], get(fromKey))
+        if (transfer.sourceKey == toKey) return
+        handoffs[toKey] = transfer
+        set(toKey, transfer.readText())
+    }
+
+    /** Read visible text synchronously; flush the current owner's last edit before detaching it. */
+    fun registerEditor(
+        key: String,
+        persist: (String) -> Unit = {},
+        consumeText: ((String) -> Boolean)? = null,
+        readText: () -> String,
+    ): AutoCloseable {
+        handoffs.remove(key)?.let { transfer ->
+            val text = transfer.readText()
+            set(key, text)
+            val sourceEditor = editors[transfer.sourceKey]
+            if (sourceEditor === transfer.editor &&
+                (sourceEditor != null || drafts[transfer.sourceKey].orEmpty() == text)
+            ) {
+                editors.remove(transfer.sourceKey)
+                drafts.remove(transfer.sourceKey)
+            }
+        }
+        val editor = Editor(readText, consumeText, persist)
+        editors[key] = editor
+        return AutoCloseable {
+            if (editors[key] === editor) {
+                try {
+                    val text = editor.readText()
+                    set(key, text)
+                    persist(text)
+                } finally {
+                    if (editors[key] === editor) editors.remove(key)
+                }
+            }
+        }
+    }
+
+    /** UI-thread-only acceptance: consume the exact visible draft now, without a deferred reset. */
+    fun consume(key: String, expectedText: String): Boolean {
+        val transfer = handoffs[key]
+        val source = transfer?.sourceKey ?: key
+        val editor = if (transfer != null) transfer.editor else editors[source]
+        if (editor != null) {
+            if (editors[source] !== editor || editor.readText() != expectedText) return false
+            if (editor.consumeText?.invoke(expectedText) != true) return false
+            if (editors[source] !== editor) return false
+            set(source, "")
+            runCatching { editor.persist("") }
+        } else {
+            if (editors[source] != null || (transfer?.readText() ?: drafts[source].orEmpty()) != expectedText) {
+                return false
+            }
+            if (transfer != null) handoffs.remove(key)
+            if (drafts[source].orEmpty() == expectedText) set(source, "")
+        }
+        set(key, "")
+        return true
+    }
 
     private var pendingInjection: String? = null
 
@@ -23,7 +100,10 @@ internal object AgentInputDrafts {
     var injectVersion by mutableIntStateOf(0)
         private set
 
-    fun get(key: String): String = drafts[key].orEmpty()
+    fun get(key: String): String {
+        editors[key]?.let { return it.readText() }
+        return handoffs[key]?.readText() ?: drafts[key].orEmpty()
+    }
 
     fun set(key: String, text: String) {
         if (text.isEmpty()) {

@@ -118,6 +118,130 @@ class AgentModelRetryTest {
         assertEquals(80, usage.usage.outputTokens)
     }
 
+    @Test
+    fun totalBudgetIsAppliedToEachAttemptAndNeverResetsOnRetry() {
+        var now = 0L
+        val requestTimeouts = mutableListOf<Long?>()
+        var calls = 0
+        val retry = AgentModelRetry(
+            policy = ModelRetryPolicy(maxAttempts = 4, baseDelayMs = 0, maxDelayMs = 0, totalBudgetMs = 1_000),
+            nanoTime = { now },
+            waitBeforeRetry = { _, _ -> },
+        )
+        val result = complete(retry, provider { request, _ ->
+            requestTimeouts += request.callTimeoutMs
+            if (calls++ == 0) {
+                now += 700_000_000L
+                throw SocketTimeoutException("attempt timed out")
+            }
+            response()
+        })
+
+        assertEquals(2, result.round)
+        assertEquals(listOf(1_000L, 300L), requestTimeouts)
+    }
+
+    @Test
+    fun exhaustedTotalBudgetStopsBeforeAnotherProviderRequest() {
+        var now = 0L
+        val timeouts = mutableListOf<Long?>()
+        var calls = 0
+        val retry = AgentModelRetry(
+            policy = ModelRetryPolicy(maxAttempts = 4, baseDelayMs = 0, maxDelayMs = 0, totalBudgetMs = 1_000),
+            nanoTime = { now },
+            waitBeforeRetry = { _, _ -> },
+        )
+        val failure = assertThrows(AgentModelFailure::class.java) {
+            complete(retry, provider { request, _ ->
+                timeouts += request.callTimeoutMs
+                calls++
+                now += 1_000_000_000L
+                throw SocketTimeoutException("attempt exhausted budget")
+            })
+        }
+
+        assertEquals("MODEL_RETRY_BUDGET_EXHAUSTED", failure.code)
+        assertEquals(1, calls)
+        assertEquals(listOf(1_000L), timeouts)
+        assertEquals(1, failure.attempts)
+    }
+
+    @Test
+    fun perAttemptHttpTimeoutDoesNotChangeSharedClientsOrCompactionDefaults() {
+        val timed = AgentHttpClient.modelClient(ProviderRequestPurpose.CHAT, 1_234L)
+        assertEquals(1_234, timed.callTimeoutMillis)
+        assertEquals(0, AgentHttpClient.modelClient(ProviderRequestPurpose.CHAT).callTimeoutMillis)
+        assertEquals(300_000, AgentHttpClient.modelClient(ProviderRequestPurpose.COMPACTION).callTimeoutMillis)
+        assertEquals(1_234, AgentHttpClient.modelClient(ProviderRequestPurpose.COMPACTION, 1_234L).callTimeoutMillis)
+    }
+
+    @Test
+    fun configuredAttemptsIncludeInitialRequestAndZeroDisablesReplay() {
+        for ((configured, expected) in listOf(0 to 1, 1 to 1, 3 to 3, 11 to 11, Int.MAX_VALUE to 11, -1 to 1)) {
+            var calls = 0
+            val events = mutableListOf<AgentEvent>()
+            val retry = AgentModelRetry(ModelRetryPolicy(configured, 0L, 0L, 1_000L)) { _, _ -> }
+            assertThrows(AgentModelFailure::class.java) {
+                complete(retry, provider { _, _ -> calls++; throw SocketTimeoutException() }, onEvent = events::add)
+            }
+            assertEquals("configured=$configured", expected, calls)
+            val scheduled = events.filterIsInstance<AgentEvent.ModelRetryScheduled>()
+            assertEquals(expected - 1, scheduled.size)
+            assertTrue(scheduled.all { it.maxAttempts == expected - 1 })
+            assertEquals(expected - 1, scheduled.lastOrNull()?.attempt ?: 0)
+        }
+    }
+
+    @Test
+    fun permanentFailuresNeverConsumeReplayAllowance() {
+        val failures = listOf(
+            AgentModelFailure.http(400, ""), AgentModelFailure.http(401, ""),
+            AgentModelFailure.http(403, ""), AgentModelFailure.http(422, ""),
+            AgentModelFailure.http(429, """{"error":{"code":"insufficient_quota"}}"""),
+        )
+        for (failure in failures) {
+            var calls = 0
+            val retry = AgentModelRetry(ModelRetryPolicy(11, 0L, 0L, 1_000L)) { _, _ -> fail("unexpected replay") }
+            val thrown = assertThrows(AgentModelFailure::class.java) {
+                complete(retry, provider { _, _ -> calls++; throw failure })
+            }
+            assertEquals(1, calls)
+            assertEquals(failure.code, thrown.code)
+            assertEquals(1, thrown.attempts)
+        }
+    }
+
+    @Test
+    fun deadlineCancelsCredentialOrStreamResourcesWithoutCancellingParentRun() {
+        val parent = AgentRunController()
+        var calls = 0
+        val blocking = object : AgentProviderClient by provider({ _, _ -> response() }) {
+            override fun complete(request: ProviderRequest, runController: AgentRunController, onEvent: (ProviderEvent) -> Unit): ProviderResponse {
+                calls++
+                val released = java.util.concurrent.CountDownLatch(1)
+                val binding = runController.register(released::countDown)
+                try {
+                    assertTrue(released.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                    runController.throwIfCancelled()
+                    return response()
+                } finally {
+                    binding.close()
+                }
+            }
+        }
+        val retry = AgentModelRetry(ModelRetryPolicy(4, 0L, 0L, 1_000L))
+        val failure = assertThrows(AgentModelFailure::class.java) { complete(retry, blocking, parent) }
+        assertEquals("MODEL_RETRY_BUDGET_EXHAUSTED", failure.code)
+        assertEquals(1, failure.attempts)
+        assertEquals(1, calls)
+        assertFalse(parent.isCancelled)
+    }
+
+    @Test
+    fun shorterCompactionTimeoutIsRetainedWhenBudgetIsLonger() {
+        assertEquals(300_000, AgentHttpClient.modelClient(ProviderRequestPurpose.COMPACTION, 900_000L).callTimeoutMillis)
+    }
+
     private fun complete(
         retry: AgentModelRetry,
         provider: AgentProviderClient,

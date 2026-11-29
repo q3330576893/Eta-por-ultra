@@ -14,6 +14,8 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxCapabilityItem
+import io.github.mangi.eta.agent.terminal.LinuxCapabilityDiagnostic
+import io.github.mangi.eta.agent.terminal.LinuxCapabilityEvidence
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.ui.components.EtaCard
 import io.github.mangi.eta.ui.components.EtaPreference
@@ -175,24 +177,71 @@ internal fun LinuxCapabilitySection(
 ) {
     if (items.isEmpty() && !checking) return
     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-        EtaPreferenceGroupTitle("环境能力 · 自动检测")
+        EtaPreferenceGroupTitle(stringResource(R.string.eta_linux_capability_group))
         EtaPreferenceGroup {
             if (checking && items.isEmpty()) {
                 EtaPreference(
-                    title = "正在检测环境能力…",
-                    summary = "直接看当前发行版里实际有哪些工具",
+                    title = stringResource(R.string.eta_linux_capability_checking),
+                    summary = stringResource(R.string.eta_linux_capability_checking_summary),
                 )
             }
             items.forEachIndexed { index, item ->
                 if (index > 0) EtaPreferenceDivider(hasLeading = false)
+                val backendEvidence = item.evidence == LinuxCapabilityEvidence.BACKEND_COMMAND_CHECK
+                val verifiedReady = backendEvidence && item.ready && item.diagnostic == LinuxCapabilityDiagnostic.READY
+                val status = when {
+                    verifiedReady -> R.string.eta_linux_capability_available
+                    backendEvidence && item.diagnostic == LinuxCapabilityDiagnostic.MISSING_COMMAND -> R.string.eta_linux_capability_missing
+                    backendEvidence && item.diagnostic == LinuxCapabilityDiagnostic.MISSING_DEPENDENCY -> R.string.eta_linux_capability_dependency
+                    else -> R.string.eta_linux_capability_unverified
+                }
+                val diagnostic = when (item.diagnostic) {
+                    LinuxCapabilityDiagnostic.READY -> stringResource(
+                        if (verifiedReady) R.string.eta_linux_capability_ready_detail
+                        else R.string.eta_linux_capability_unverified_detail,
+                    )
+                    LinuxCapabilityDiagnostic.MISSING_COMMAND -> listOfNotNull(
+                        stringResource(
+                            R.string.eta_linux_capability_missing_detail,
+                            item.missingCommands.joinToString(", "),
+                        ),
+                        item.missingDependencies.takeIf { it.isNotEmpty() }?.let {
+                            stringResource(
+                                R.string.eta_linux_capability_dependency_detail,
+                                it.joinToString(", "),
+                            )
+                        },
+                    ).joinToString("\n")
+                    LinuxCapabilityDiagnostic.MISSING_DEPENDENCY -> listOfNotNull(
+                        stringResource(
+                            R.string.eta_linux_capability_dependency_detail,
+                            item.missingDependencies.joinToString(", "),
+                        ),
+                        item.missingCommands.takeIf { it.isNotEmpty() }?.let {
+                            stringResource(
+                                R.string.eta_linux_capability_missing_detail,
+                                it.joinToString(", "),
+                            )
+                        },
+                    ).joinToString("\n")
+                    LinuxCapabilityDiagnostic.ENVIRONMENT_NOT_READY -> stringResource(R.string.eta_linux_capability_environment_not_ready)
+                    LinuxCapabilityDiagnostic.PROBE_TIMEOUT -> stringResource(R.string.eta_linux_capability_timeout)
+                    LinuxCapabilityDiagnostic.PROBE_START_FAILED -> stringResource(R.string.eta_linux_capability_start_failed)
+                    LinuxCapabilityDiagnostic.PROBE_FAILED -> stringResource(R.string.eta_linux_capability_probe_failed)
+                    LinuxCapabilityDiagnostic.PROBE_INVALID_RESPONSE -> stringResource(R.string.eta_linux_capability_invalid_response)
+                }
+                val staticHint = if (!backendEvidence) stringResource(
+                    if (item.installedEvidence) R.string.eta_linux_capability_static_found
+                    else R.string.eta_linux_capability_static_not_found,
+                ) else null
                 EtaPreference(
                     title = item.title,
-                    summary = item.purpose,
+                    summary = listOfNotNull(item.purpose, diagnostic, staticHint).joinToString("\n"),
                     endActions = {
                         Text(
-                            text = if (item.ready) "可用" else "未安装",
+                            text = stringResource(status),
                             style = MiuixTheme.textStyles.footnote1,
-                            color = if (item.ready) MiuixTheme.colorScheme.primary
+                            color = if (verifiedReady) MiuixTheme.colorScheme.primary
                             else MiuixTheme.colorScheme.onSurfaceVariantActions,
                         )
                     },

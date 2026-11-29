@@ -1,5 +1,13 @@
 # 变更记录
 
+## 发布维护／诊断交付 · 未发布草稿 · 2026-11-28
+
+- 发布摘要、历史原文与未发布草稿分离；生成器只接收精确版本条目，拒绝草稿断言。新增离线 metadata/tag/commit/APK/hash/README 一致性契约。
+- 下载面板纠正为父侧转交的 v3.5.6.29 公开身份快照，并保留 v3.5.6.28 历史原文；本轮没有重新联网、下载或公开发布。
+- 安装身份、网络诊断与 Android 13+ 能力矩阵的实现和实际验证分别收据，未测设备／远端项目不得算通过。
+- 新增默认 dry-run 的限定产物保留计划；实际删除另需显式开关和路径校验。本轮只在临时 fixture 中测删除，项目原物保留。
+- English: Version-scoped release notes, captured-input verification and bounded dry-run retention are developed locally. Published baseline and new unshipped changes are recorded separately.
+
 ## MCP 地区二级页与办公连接器 · 开发工作区 · 2026-11-28
 
 - 主页将发现目录收为「国内连接器／国外连接器／自定义 MCP」三个入口，点击地区进入独立二级页；国外范围不再混入国内服务。

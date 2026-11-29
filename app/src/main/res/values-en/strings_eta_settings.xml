@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_settings_context_budget">Context budget</string>
+    <string name="eta_settings_virtual_keyboard">Virtual screen keyboard and input</string>
+    <string name="eta_settings_mcp_authentication">MCP authentication and tokens</string>
+    <string name="eta_settings_identity">Identity and release verification</string>
+    <string name="eta_settings_loading_model">Loading model settings…</string>
+    <string name="eta_settings_model_target_missing">This model was removed. Choose a model to view its context budget.</string>
+    <string name="eta_settings_choose_context_model">Choose a model to view its context budget.</string>
+    <string name="eta_settings_repair_model_hint">This draft needs a model, but no usable model is configured. You can check models and connections first; your draft is kept.</string>
+    <string name="eta_settings_repair_open_model">Check model settings</string>
+    <string name="eta_settings_repair_later">Later</string>
+</resources>

@@ -12,9 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.FileProvider
 import io.github.mangi.eta.core.CrashRecorder
 import io.github.mangi.eta.core.DiagnosticsBundle
+import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.diagnostics.ReleaseIdentityReader
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
@@ -53,6 +56,8 @@ internal fun DiagnosticsCenterScreen(onBack: () -> Unit) {
     var confirmClear by remember { mutableStateOf(false) }
     var lastSaved by remember { mutableStateOf<String?>(null) }
     var round by remember { mutableStateOf(0) }
+    // ETA11：本机安装包身份，只读 PackageInfo + base.apk 摘要；读不到时为 UNKNOWN，不阻塞页面其余部分。
+    var localIdentity by remember { mutableStateOf(ReleaseIdentityProjection.UNKNOWN_IDENTITY) }
 
     // 目录不可写（没给所有文件访问权限等）时退回系统文件选择器。
     val saver = rememberLauncherForActivityResult(
@@ -84,6 +89,16 @@ internal fun DiagnosticsCenterScreen(onBack: () -> Unit) {
             autoCount = countZips(File(DiagnosticsBundle.DEFAULT_DIR, "自动"))
         }
     }
+
+    LaunchedEffect(Unit) {
+        localIdentity = withContext(Dispatchers.IO) {
+            runCatching { ReleaseIdentityProjection.fromLocal(ReleaseIdentityReader.read(context)) }
+                .getOrDefault(ReleaseIdentityProjection.UNKNOWN_IDENTITY)
+        }
+    }
+
+    val identityActions = remember { ReleaseIdentityActions(context) }
+    val openReleaseFailed = stringResource(R.string.eta_diag_verify_open_release_failed)
 
     val exportBundle: () -> Unit = {
         if (!pending) {
@@ -222,6 +237,21 @@ internal fun DiagnosticsCenterScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+
+        // ETA11：安装包身份 + 公开 Release 核验。输入框与比对快照的状态放在 item 内部，
+        // 这样本页其余状态（崩溃列表、诊断包）变化时不会打断用户正在粘贴的 SHA。
+        item(key = "diagnostics-identity") {
+            ReleaseIdentityPanel(
+                localIdentity = localIdentity,
+                actions = identityActions,
+                openReleaseFailed = openReleaseFailed,
+            )
+        }
+
+        // ETA10：显式、可取消的真实 transport 探测；只读元数据和脱敏结果。
+        item(key = "diagnostics-network") {
+            NetworkTransportDiagnosticsSection()
         }
     }
 

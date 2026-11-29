@@ -16,6 +16,7 @@ import io.github.mangi.eta.ui.model.UserMessageUi
 
 internal class AgentRunMessageProjector(
     private val nowElapsedRealtime: () -> Long = { SystemClock.elapsedRealtime() },
+    private val nowMillis: () -> Long = System::currentTimeMillis,
 ) {
     private val thinkingStartedAt = mutableMapOf<String, Long>()
 
@@ -217,7 +218,7 @@ internal class AgentRunMessageProjector(
             isStreaming = true,
             renderMarkdown = false,
             // 一条回复的时间按首个增量落下的时刻记，流式续写不再刷新。
-            createdAt = System.currentTimeMillis(),
+            createdAt = nowMillis(),
         )
     }
 

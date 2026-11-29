@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="conversation_models_adopt">採用此回覆</string>
+    <string name="conversation_models_branches">對話分支</string>
+    <string name="conversation_models_cancel">取消</string>
+    <string name="conversation_models_compare">多模型比較</string>
+    <string name="conversation_models_cost">使用最多 3 個已啟用模型比較目前輸入，每個模型各產生一次計費請求。所有工具均關閉，選擇回覆後可繼續此對話。</string>
+    <string name="conversation_models_failed">失敗或已取消</string>
+    <string name="conversation_models_pending">等待中</string>
+    <string name="conversation_models_running">產生中</string>
+    <string name="conversation_models_skipped">已略過</string>
+    <string name="conversation_models_start">比較目前輸入</string>
+    <string name="conversation_models_succeeded">已完成</string>
+    <string name="conversation_models_title">對話選項</string>
+    <string name="conversation_models_unsupported">不支援的取樣欄位：%1$s</string>
+    <string name="conversation_sampling_enabled">覆寫預設設定</string>
+    <string name="conversation_sampling_instruct">附加 system 指令</string>
+    <string name="conversation_sampling_max_output">輸出 token 上限（1–1000000）</string>
+    <string name="conversation_sampling_reset">還原預設設定</string>
+    <string name="conversation_sampling_scope">依對話儲存。模型不支援的欄位會逐項提示；指令以一般 system 文字傳送。</string>
+    <string name="conversation_sampling_temperature">溫度</string>
+    <string name="conversation_sampling_title">對話取樣</string>
+    <string name="conversation_models_attachments">檔案和訊息參照請使用一般傳送。移除這些參照後即可比較；支援圖片。</string>
+    <string name="conversation_models_choose">請選擇最多三個已啟用模型。</string>
+    <string name="conversation_models_enter_prompt">請先在對話輸入框填入問題。</string>
+    <string name="conversation_models_plain_chat">請結束編輯，並在一般對話中比較模型。</string>
+    <string name="conversation_models_unavailable">模型設定無法使用</string>
+    <string name="conversation_models_wait">請先等待目前執行完成或取消執行。</string>
+    <string name="conversation_models_swipe_compare">左右滑動，並排查看各模型的回答</string>
+    <string name="conversation_models_preview_limit">目前顯示前 2 萬個字元；複製和採用時會保留完整回答。</string>
+    <string name="conversation_models_history_changed">對話已變更或正在執行任務，可先複製結果，重新比較後再採用。</string>
+</resources>

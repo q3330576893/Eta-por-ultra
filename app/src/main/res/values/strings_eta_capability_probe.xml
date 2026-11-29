@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capability_probe_title">最小能力实测</string>
+    <string name="capability_probe_target">已选：%1$s · %2$s（%3$s）</string>
+    <string name="capability_probe_hint">只向此模型发送固定短文本、内置红色像素图或 echo 工具定义。每项最多调用一次，工具仅验证返回结构，始终不执行。结果只代表本次探针，不修改能力覆盖或当前模型。</string>
+    <string name="capability_probe_text">文本</string>
+    <string name="capability_probe_image">图像</string>
+    <string name="capability_probe_tool">工具调用</string>
+    <string name="capability_probe_count">预计模型调用：%1$d 次（失败或取消后可能更少）</string>
+    <string name="capability_probe_saved_target_required">先保存并启用此服务商与模型条目；编辑中的 Model ID 须与已保存条目一致。目前实测仅支持 API Key 连接。</string>
+    <string name="capability_probe_start">运行已选探针</string>
+    <string name="capability_probe_cancel">取消剩余探针</string>
+    <string name="capability_probe_progress">已完成 %1$d / %2$d 项</string>
+    <string name="capability_probe_verified">本次实测通过</string>
+    <string name="capability_probe_mismatch">响应不符合固定测试，能力仍未确认</string>
+    <string name="capability_probe_auth">认证或权限失败</string>
+    <string name="capability_probe_rate">请求受限，后续已停止</string>
+    <string name="capability_probe_timeout">超时，后续已停止</string>
+    <string name="capability_probe_network">连接失败</string>
+    <string name="capability_probe_failed">测试失败，原配置保留</string>
+    <string name="capability_probe_cancelled">已取消</string>
+    <string name="capability_probe_unavailable">所选条目不可用或协议未开放实测</string>
+    <string name="capability_probe_stale">连接已变化，旧结果已过期</string>
+    <string name="capability_probe_result">%1$s：%2$s\n协议 %3$s · %4$s · %5$d 毫秒</string>
+</resources>

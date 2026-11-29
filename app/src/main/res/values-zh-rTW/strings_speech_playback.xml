@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="speech_playback_timing_unknown">正在播放；目前的語音來源未提供字幕時間資訊</string>
+    <string name="speech_playback_elapsed">已經過 %1$s 秒</string>
+    <string name="speech_playback_metrics">已經過 %1$s 秒 · 首段音訊 %2$s 秒</string>
+</resources>

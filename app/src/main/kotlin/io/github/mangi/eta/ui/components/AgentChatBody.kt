@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,7 +57,10 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -87,6 +91,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
@@ -98,7 +103,10 @@ import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
 import io.github.mangi.eta.agent.display.dashboard.ApprovalFollowUpDispatcher
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.agent.planning.TaskPlanSnapshot
+import io.github.mangi.eta.agent.planning.TaskPlanStatus
 import io.github.mangi.eta.ui.app.LocalBlurEnabled
+import io.github.mangi.eta.ui.app.TaskPlanProjection
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownState
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentCommand
@@ -250,7 +258,16 @@ internal fun AgentChatBody(
     onRefreshToolAccess: () -> Unit,
     onToggleTool: (ToolToggleItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    taskPlanSnapshot: TaskPlanSnapshot? = null,
+    taskPlanRunId: String? = null,
+    canLoadEarlierMessages: Boolean = false,
+    onLoadEarlierMessages: () -> Unit = {},
+    onCancelConversationLoading: (() -> Unit)? = null,
+    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
+    val taskPlan = remember(taskPlanSnapshot, taskPlanRunId, messages) {
+        TaskPlanProjection.project(taskPlanSnapshot, taskPlanRunId, messages)
+    }
     val scrollState = rememberLazyListState()
     // 可 @ 引用的消息：只取有正文的用户／助手消息，序号按消息流位置给。
     // 流式期间 messages 每个增量都是新列表，这里必须只做「尾部 N 条」的活：
@@ -271,7 +288,7 @@ internal fun AgentChatBody(
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val isKeyboardVisible = imeBottomPx > 0
-    val browserSnapshot by AgentBrowserSession.snapshots.collectAsState()
+    val browserSnapshot by AgentBrowserSession.snapshots.collectAsStateWithLifecycle()
     // 省掉的开销：流式正文增量不会改 usage，因此「提供用量的那条消息」实例不变时
     // 直接复用上一次的 AgentContextUsageUi，不再每个增量做两次反向扫描并新建对象，
     // 输入框上那圈 token 用量 chip 也就不会因为参数变化而重组。
@@ -428,6 +445,11 @@ internal fun AgentChatBody(
             onRemoveReference = onRemoveReference,
             onRefreshToolAccess = onRefreshToolAccess,
             onToggleTool = onToggleTool,
+            taskPlan = taskPlan,
+            canLoadEarlierMessages = canLoadEarlierMessages,
+            onLoadEarlierMessages = onLoadEarlierMessages,
+            onCancelConversationLoading = onCancelConversationLoading,
+            onResumeConversationIndexRepair = onResumeConversationIndexRepair,
             modifier = modifier,
         )
     }
@@ -522,9 +544,14 @@ private fun AgentChatScaffold(
     onRefreshToolAccess: () -> Unit,
     onToggleTool: (ToolToggleItem, Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    taskPlan: TaskPlanProjection.Model? = null,
+    canLoadEarlierMessages: Boolean = false,
+    onLoadEarlierMessages: () -> Unit = {},
+    onCancelConversationLoading: (() -> Unit)? = null,
+    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
-    val pendingFollowUps by ApprovalFollowUpDispatcher.pending.collectAsState()
+    val pendingFollowUps by ApprovalFollowUpDispatcher.pending.collectAsStateWithLifecycle()
     val hasAnsweredQuestions = !draftKey.isNullOrBlank() && pendingFollowUps.any { it.conversationKey == draftKey }
     // 卡内输入态：审批卡展开输入框时收起底部聊天输入框，避免两个输入框同时在场。
     var cardInputActive by remember { mutableStateOf(false) }
@@ -618,6 +645,35 @@ private fun AgentChatScaffold(
         Column(modifier = Modifier.fillMaxSize()) {
             // 聊天区顶部极细品牌渐变分隔线：与顶栏在视觉上分层，不占可交互高度。
             EtaBrandDivider()
+            if (canLoadEarlierMessages || onCancelConversationLoading != null || onResumeConversationIndexRepair != null) {
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (canLoadEarlierMessages) {
+                        EtaTextButton(
+                            text = stringResource(R.string.eta_chat_load_earlier),
+                            onClick = onLoadEarlierMessages,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_load_earlier"),
+                        )
+                    }
+                    onCancelConversationLoading?.let { onCancel ->
+                        EtaTextButton(
+                            text = stringResource(R.string.eta_chat_cancel_loading),
+                            onClick = onCancel,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_cancel_loading"),
+                        )
+                    }
+                    onResumeConversationIndexRepair?.let { onRepair ->
+                        EtaTextButton(
+                            text = stringResource(R.string.eta_chat_resume_index_repair),
+                            onClick = onRepair,
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_resume_index_repair"),
+                        )
+                    }
+                }
+            }
+            taskPlan?.let { AgentChatTaskPlanCard(it) }
             if (hasAnsweredQuestions) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -690,6 +746,67 @@ private fun AgentChatScaffold(
     }
 }
 
+/** Read-only rendering of the verified projection; UI events never mark a step complete. */
+@Composable
+private fun AgentChatTaskPlanCard(plan: TaskPlanProjection.Model) {
+    var expanded by remember(plan.runId) { mutableStateOf(false) }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(12.dp)).background(MiuixTheme.colorScheme.surface)
+            .padding(horizontal = 12.dp).testTag("eta_chat_task_plan"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(text = plan.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    text = stringResource(R.string.eta_chat_plan_progress, plan.completedCount, plan.totalCount, plan.progressPercent),
+                    style = MiuixTheme.textStyles.footnote2,
+                )
+                Text(text = taskPlanStatusText(plan.overall), style = MiuixTheme.textStyles.footnote2)
+            }
+            EtaTextButton(
+                text = stringResource(if (expanded) R.string.eta_chat_plan_collapse else R.string.eta_chat_plan_expand),
+                onClick = { expanded = !expanded },
+                modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_task_plan_toggle"),
+            )
+        }
+        if (expanded) {
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp)
+                    .verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                plan.steps.forEach { step ->
+                    Column(modifier = Modifier.fillMaxWidth().testTag("eta_chat_task_plan_step_${step.id}")) {
+                        Text(text = stringResource(R.string.eta_chat_plan_step, step.title, taskPlanStatusText(step.status)))
+                        if (step.note.isNotBlank()) {
+                            Text(text = step.note, style = MiuixTheme.textStyles.footnote2)
+                        }
+                        step.evidence.forEach { evidence ->
+                            Text(
+                                text = stringResource(R.string.eta_chat_plan_evidence, evidence),
+                                style = MiuixTheme.textStyles.footnote2,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun taskPlanStatusText(status: TaskPlanStatus): String = stringResource(
+    when (status) {
+        TaskPlanStatus.PENDING -> R.string.eta_chat_plan_pending
+        TaskPlanStatus.IN_PROGRESS -> R.string.eta_chat_plan_in_progress
+        TaskPlanStatus.COMPLETED -> R.string.eta_chat_plan_completed
+        TaskPlanStatus.BLOCKED -> R.string.eta_chat_plan_blocked
+        TaskPlanStatus.FAILED -> R.string.eta_chat_plan_failed
+        TaskPlanStatus.CANCELLED -> R.string.eta_chat_plan_cancelled
+    },
+)
+
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun AgentConversationMessages(
@@ -757,7 +874,7 @@ internal fun AgentConversationMessages(
     // 滑回时复用同一解析会话与打字机进度，避免整段内容重新解析并重放显现动画。
     val streamingMarkdownStates = remember { mutableStateMapOf<String, StreamingMarkdownState>() }
     // 审批卡：AI 被拦下来的一步。挂在列表末尾跟消息一起滚，不另占浮层。
-    val pendingApprovals by AgentConfirmGuard.pendings.collectAsState()
+    val pendingApprovals by AgentConfirmGuard.pendings.collectAsStateWithLifecycle()
     val confirmContext = LocalContext.current
     val reviewSavedNotice = stringResource(R.string.review_saved)
     val reviewDiscardedNotice = stringResource(R.string.review_discarded)

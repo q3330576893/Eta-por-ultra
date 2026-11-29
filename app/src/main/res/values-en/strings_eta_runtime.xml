@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_runtime_hide_continue">Hide and continue in background</string>
+    <string name="eta_runtime_run_in_history">This task ended. Open the conversation for its result.</string>
+    <string name="eta_runtime_reconnect_run">Connection lost. Reopen to reconnect to this run.</string>
+    <string name="eta_runtime_move_other_side">Move to other side</string>
+    <string name="eta_runtime_reset_position">Reset floating position</string>
+    <string name="eta_runtime_input_failed">Input unconfirmed. Select the input field again.</string>
+    <string name="eta_runtime_input_recover">Recover input</string>
+    <string name="eta_runtime_ime_failed">Keyboard not ready. Tap to recover input.</string>
+</resources>

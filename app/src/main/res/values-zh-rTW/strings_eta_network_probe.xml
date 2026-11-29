@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_network_probe_title">網路連通診斷</string>
+    <string name="eta_network_probe_scope">明確探測預設提供方</string>
+    <string name="eta_network_probe_scope_detail">僅在點按後，使用聊天或壓縮實際 client 的同設定衍生連線，請求目前預設提供方 origin 的無驗證 HEAD；僅在 HEAD 不支援時讀取 GET 的首位元組。不發模型業務、不改模型、代理或權限；對話個別覆寫的提供方不在本次範圍。</string>
+    <string name="eta_network_probe_environment">系統網路快照（非持續連通偵測）</string>
+    <string name="eta_network_probe_environment_detail">activeNetwork：%1$s · transport：%2$s · VPN：%3$s</string>
+    <string name="eta_network_probe_system_proxy">系統代理：%1$s · %2$s:%3$s · PAC host：%4$s</string>
+    <string name="eta_network_probe_chat">聊天 transport</string>
+    <string name="eta_network_probe_compaction">壓縮 transport</string>
+    <string name="eta_network_probe_start">探測</string>
+    <string name="eta_network_probe_running">正在執行輕量連通請求…</string>
+    <string name="eta_network_probe_cancel_title">停止目前探測</string>
+    <string name="eta_network_probe_cancel">取消</string>
+    <string name="eta_network_probe_result">最近一次結果</string>
+    <string name="eta_network_probe_snapshot">取樣結果 · 不是即時狀態</string>
+    <string name="eta_network_probe_stale">已過期 · 網路發生變化，請重新探測</string>
+    <string name="eta_network_probe_result_detail">%1$s · %2$s\n%3$s · %4$d ms · %5$s · HTTP %6$s</string>
+    <string name="eta_network_probe_route">實際 client 路由觀測</string>
+    <string name="eta_network_probe_route_detail">設定：%1$s · 觀測代理：%2$s · 證據：%3$s\n%4$s:%5$s · selector 候選：%6$s</string>
+    <string name="eta_network_probe_phase_detail">%1$s · +%2$d ms · 階段 %3$s ms · %4$s</string>
+    <string name="eta_network_probe_limits">觀測邊界與去識別匯出</string>
+    <string name="eta_network_probe_limits_detail">UNKNOWN / NOT_OBSERVED 表示系統未提供或本次未觀測；ATTEMPTED 僅表示連線嘗試，ACQUIRED 才表示已取得該路由連線。HEAD 不偵測回應串流，GET 的 LIMITED 僅驗證最多一個位元組；都不證明模型串流完整。HTTP 401/403 等僅說明連通回應，不驗證金鑰。VPN NOT_REPORTED 不證明未使用 VPN。結果僅保留於本程序；網路回呼會將舊結果標記過期。複製內容只含雜湊主機、階段、狀態、類別和耗時，不含 URL、標頭、驗證、本文或例外文字。</string>
+    <string name="eta_network_probe_copy">複製去識別結果</string>
+</resources>

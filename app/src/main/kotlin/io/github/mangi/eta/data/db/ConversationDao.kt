@@ -25,6 +25,17 @@ internal interface ConversationDao : ChunkedTextDao {
             "HAVING MIN(sort_index) != 0 OR MAX(sort_index) != COUNT(*) - 1"
     )
     suspend fun misalignedConversationIds(): List<String>
+    @Query("SELECT id FROM conversation_messages WHERE conversation_id = :conversationId ORDER BY sort_index ASC")
+    suspend fun orderedMessageIds(conversationId: String): List<String>
+
+    @Query("UPDATE conversation_messages SET sort_index = :index WHERE id = :messageId AND conversation_id = :conversationId")
+    suspend fun setMessageIndex(conversationId: String, messageId: String, index: Int)
+
+    /** Ascending compaction only moves rows down: unique sort_index remains valid. Transaction cancellation rolls back. */
+    @Transaction
+    suspend fun repairMessageIndexes(conversationId: String) {
+        orderedMessageIds(conversationId).forEachIndexed { index, id -> setMessageIndex(conversationId, id, index) }
+    }
 
     @Query(
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, " +

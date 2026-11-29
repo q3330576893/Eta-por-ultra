@@ -49,7 +49,6 @@
   <string name="action_more">更多选项</string>
   <string name="action_open_terminal">打开终端</string>
   <string name="action_open_browser">打开浏览器</string>
-  <string name="action_launch_kimi_web">启动 Kimi Web</string>
   <string name="route_browser">Agent 浏览器</string>
   <string name="route_tools">工具能力</string>
   <string name="route_permissions">权限</string>
@@ -944,15 +943,7 @@
   <string name="linux_ssh_tools">SSH 远程访问</string>
   <string name="linux_ssh_tools_summary">安装完整 OpenSSH（sshd、ssh-keygen、ssh-agent 与 sftp-server）；基础环境已含 ssh/scp/sftp 客户端</string>
   <string name="linux_ssh_tools_ready">sshd、ssh-keygen 与 ssh-agent 已就绪</string>
-  <string name="linux_kimi_tools">Kimi Code</string>
-  <string name="linux_kimi_tools_summary">通过 npm 安装最新正式版 Kimi Code；需要先安装 Node.js 环境</string>
-  <string name="linux_kimi_tools_ready">Kimi Code 已就绪，在终端运行 kimi 即可开始</string>
   <string name="linux_profile_dependency_missing">需要先安装 %1$s</string>
-  <string name="linux_kimi_web_launch">启动 Web UI</string>
-  <string name="linux_kimi_web_starting">正在启动…</string>
-  <string name="linux_kimi_web_failed_start">Kimi Web 启动失败</string>
-  <string name="linux_kimi_web_failed_url">未获取到 Web UI 地址，请到后台任务查看日志</string>
-  <string name="linux_kimi_web_failed_browser">没有可用的浏览器</string>
   <string name="linux_profile_stage_checking">检查 Linux 基础环境</string>
   <string name="linux_profile_stage_downloading">下载%1$s</string>
   <string name="linux_profile_stage_downloading_percent">下载%1$s · %2$d%%</string>
@@ -965,8 +956,6 @@
   <string name="linux_installed">已安装</string>
   <string name="linux_install">安装</string>
   <string name="linux_uninstall_confirm">卸载</string>
-  <string name="linux_kimi_web_launch_short">启动</string>
-  <string name="linux_kimi_web_running_stop">Web UI 运行中 · 点此停止</string>
   <string name="linux_uninstall_title">卸载 %1$s</string>
   <string name="linux_uninstall_summary">会删除 Eta 下载的该工具文件并撤销安装记录；发行版包管理器安装的内容保留，需要时可以重新安装。</string>
   <string name="linux_uninstalling">正在卸载…</string>
@@ -1390,6 +1379,9 @@
     <string name="virtual_screen_touch_description">可交互的灵屏：点击、长按或滑动以操作应用。</string>
     <string name="virtual_screen_touch_hint">可直接点击、长按和滑动画面；蓝色指示显示这块屏幕上的操作。</string>
     <string name="virtual_screen_input_failed">操作未完成，灵屏可能已关闭或许可已变化。</string>
+    <string name="virtual_screen_takeover_keyboard_title">向灵屏里的应用输入文字</string>
+    <string name="virtual_screen_takeover_keyboard_cancel">取消</string>
+    <string name="virtual_screen_takeover_keyboard_send">发送</string>
     <string name="virtual_screen_app_back">返回应用</string>
     <string name="virtual_screen_touch_on">触控已开启</string>
     <string name="virtual_screen_touch_off">仅查看</string>

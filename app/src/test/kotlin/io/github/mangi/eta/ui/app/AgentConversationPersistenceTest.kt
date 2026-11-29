@@ -1,9 +1,18 @@
 package io.github.mangi.eta.ui.app
 
 import android.content.Context
+import androidx.room.withTransaction
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
@@ -158,8 +167,11 @@ class AgentConversationPersistenceTest {
 
         val loaded = AgentConversationStore.load(context)
         assertEquals(setOf("active"), loaded.unalignedConversationIds)
-        val restored = loaded.conversationsById.getValue("active")
-        AgentConversationPersistence(loaded).save(context, loaded.copy(conversationsById = mapOf("active" to
+        assertTrue("active" in loaded.partiallyLoadedConversationIds)
+        val persistence = AgentConversationPersistence(loaded)
+        val hydrated = hydrate(loaded, persistence)
+        val restored = hydrated.conversationsById.getValue("active")
+        persistence.save(context, hydrated.copy(conversationsById = mapOf("active" to
             restored.copy(messages = restored.messages + AgentMessageUi(id = "answer", content = "最终回答")))))
 
         val reloaded = AgentConversationStore.load(context)
@@ -167,6 +179,288 @@ class AgentConversationPersistenceTest {
             reloaded.conversationsById.getValue("active").messages.map { it.id })
         assertTrue(reloaded.unalignedConversationIds.isEmpty())
     }
+
+    @Test
+    fun queuedPlaceholderCannotClearARepairAndTheNextAppendRemainsIncremental() = runBlocking {
+        val startup = sparseStartup()
+        val writer = AgentConversationPersistence(startup)
+        val queued = writer.prepare(startup)
+        val hydrated = hydrate(startup, writer)
+        val full = hydrated.conversationsById.getValue("active")
+
+        writer.save(context, queued)
+        assertEquals(listOf(0, 2, 3), messageIndexes())
+        // Repeated clean hydration must not discard a repair that has not committed.
+        writer.markLoaded("active", full, "active", 1L, requiresRewrite = false)
+        val next = hydrated.copy(conversationsById = mapOf("active" to full.copy(
+            messages = full.messages + AgentMessageUi("answer", "最终回答"),
+        )))
+        writer.save(context, next)
+        assertEquals(listOf("user", "thinking", "later", "answer"), messageIds())
+        assertEquals(listOf(0, 1, 2, 3), messageIndexes())
+        installAudit()
+        val appended = next.conversationsById.getValue("active").let { chat ->
+            next.copy(conversationsById = mapOf("active" to chat.copy(
+                messages = chat.messages + UserMessageUi("follow-up", "继续"),
+            )))
+        }
+        writer.save(context, appended)
+        assertEquals(0, events("conversation_messages", "later"))
+        assertEquals(0, events("conversation_messages", "answer"))
+        assertEquals(1, events("conversation_messages", "follow-up"))
+    }
+
+    @Test
+    fun queuedFullSnapshotDoesNotAcknowledgeANewerHydration() = runBlocking {
+        val startup = sparseStartup()
+        val writer = AgentConversationPersistence(startup)
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        assertTrue(loaded.requiresRewrite)
+        val full = startup.copy(
+            conversationsById = mapOf("active" to loaded.state),
+            partiallyLoadedConversationIds = emptySet(), messageWindows = emptyMap(),
+        )
+        val queued = writer.prepare(full)
+        writer.markLoaded("active", loaded.state, "active", 1L, requiresRewrite = true)
+        writer.save(context, queued)
+        // The queue predates this repair, so it must not rewrite or acknowledge it.
+        assertEquals(listOf(0, 2, 3), messageIndexes())
+        writer.save(context, full)
+        assertEquals(listOf(0, 1, 2), messageIndexes())
+        assertEquals(listOf("user", "thinking", "later"), messageIds())
+    }
+
+    @Test
+    fun failedHydrationRepairRetainsItsRewriteForTheSameWriterRetry() = runBlocking {
+        val startup = sparseStartup()
+        val writer = AgentConversationPersistence(startup)
+        val hydrated = hydrate(startup, writer)
+        val full = hydrated.conversationsById.getValue("active")
+        val next = hydrated.copy(conversationsById = mapOf("active" to full.copy(
+            messages = full.messages + AgentMessageUi("answer", "最终回答"),
+        )))
+        val sql = EtaDatabase.get(context).openHelper.writableDatabase
+        sql.execSQL("CREATE TRIGGER reject_repair BEFORE INSERT ON conversation_messages " +
+            "WHEN NEW.id = 'answer' BEGIN SELECT RAISE(ABORT, 'repair failure'); END")
+        var failed = false
+        try { writer.save(context, next) } catch (_: Exception) { failed = true }
+        assertTrue(failed)
+        assertEquals(listOf(0, 2, 3), messageIndexes())
+        writer.markLoaded("active", full, "active", 1L, requiresRewrite = false)
+        sql.execSQL("DROP TRIGGER reject_repair")
+        writer.save(context, next)
+        EtaDatabase.closeForTests()
+        assertEquals(listOf("user", "thinking", "later", "answer"), messageIds())
+        assertEquals(listOf(0, 1, 2, 3), messageIndexes())
+        assertEquals(full.history, AgentConversationCodec.decodeTranscript(
+            EtaDatabase.get(context).conversationDao().contextCheckpoint("active")!!.historyJson))
+    }
+
+    @Test
+    fun hydrationDuringAnOlderTransactionRemainsDirtyUntilItsOwnCommit() = runBlocking {
+        val startup = sparseStartup()
+        val writer = AgentConversationPersistence(startup)
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        val full = startup.copy(conversationsById = mapOf("active" to loaded.state),
+            partiallyLoadedConversationIds = emptySet(), messageWindows = emptyMap())
+        val prepared = writer.prepare(full)
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.IO) {
+            EtaDatabase.get(context).withTransaction {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        // UNDISPATCHED captures the old baseline before the real IO transaction suspends.
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { writer.save(context, prepared) }
+        try {
+            writer.markLoaded("active", loaded.state, "active", 1L, requiresRewrite = true)
+        } finally {
+            release.complete(Unit)
+        }
+        holder.join()
+        saving.join()
+        installAudit()
+        writer.save(context, full)
+        assertTrue("new hydration must still rewrite after the older commit",
+            events("conversation_messages", "later") > 0)
+        assertEquals(listOf(0, 1, 2), messageIndexes())
+    }
+
+    @Test
+    fun lateDuplicateHydrationCannotReplaceTheFirstHydrationAppend() = runBlocking {
+        val startup = sparseStartup()
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        val scope = CoroutineScope(SupervisorJob().apply { cancel() } + Dispatchers.Main)
+        try {
+            val app = AgentAppState(context, scope, initialConversations = startup)
+            val writerField = AgentAppState::class.java.getDeclaredField("conversationPersistence").apply { isAccessible = true }
+            val writer = writerField.get(app) as AgentConversationPersistence
+            val apply = AgentAppState::class.java.getDeclaredMethod("applyLoadedConversation",
+                String::class.java, AgentChatHomeUiState::class.java, String::class.java,
+                java.lang.Boolean.TYPE, AgentConversationPersistence::class.java).apply { isAccessible = true }
+            apply.invoke(app, "active", loaded.state, "", loaded.requiresRewrite, writer)
+            val conversations = AgentAppState::class.java.getDeclaredField("conversationsById").apply { isAccessible = true }
+            val next = loaded.state.copy(messages = loaded.state.messages + AgentMessageUi("answer", "最终回答"))
+            conversations.set(app, mapOf("active" to next))
+            apply.invoke(app, "active", loaded.state, "", loaded.requiresRewrite, writer)
+            @Suppress("UNCHECKED_CAST")
+            val actual = conversations.get(app) as Map<String, AgentChatHomeUiState>
+            assertEquals(listOf("user", "thinking", "later", "answer"), actual.getValue("active").messages.map { it.id })
+        } finally { scope.cancel() }
+    }
+
+    @Test
+    fun cleanHydrationDoesNotAcknowledgeQueuedRenameOrEffortBeforeCommit() = runBlocking {
+        val startup = cleanStartup()
+        val writer = AgentConversationPersistence(startup)
+        val pending = startup.copy(
+            titles = mapOf("active" to "New"), updatedAt = mapOf("active" to 7L),
+            conversationsById = mapOf("active" to startup.conversationsById.getValue("active").copy(
+                reasoningEffort = ReasoningEffort.HIGH, modelId = "new-model")),
+        )
+        val queued = writer.prepare(pending)
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        assertTrue(!loaded.requiresRewrite)
+        val merged = loaded.state.copy(reasoningEffort = ReasoningEffort.HIGH, modelId = "new-model")
+        writer.markLoaded("active", merged, "New", 7L, requiresRewrite = false)
+        val full = pending.copy(conversationsById = mapOf("active" to merged),
+            partiallyLoadedConversationIds = emptySet(), messageWindows = emptyMap())
+        installAudit()
+
+        writer.save(context, queued)
+        writer.save(context, full)
+        EtaDatabase.closeForTests()
+        assertMetadata("New", ReasoningEffort.HIGH, "new-model", 7L)
+        assertEquals(0, events("conversation_messages", "active-user"))
+        assertEquals(0, events("conversation_messages", "active-thinking"))
+        assertEquals(0, events("conversation_context_checkpoints", "active"))
+        assertEquals(0, chunkEvents("active", "history"))
+        writer.save(context, full.copy(conversationsById = mapOf("active" to merged.copy(
+            messages = merged.messages + UserMessageUi("after-clean", "继续")))))
+        assertEquals(1, events("conversation_messages", "after-clean"))
+        assertEquals(0, events("conversation_messages", "active-thinking"))
+    }
+
+    @Test
+    fun supersededMetadataCommitCannotMaskTheLatestRevertedValues() = runBlocking {
+        val startup = cleanStartup()
+        val writer = AgentConversationPersistence(startup)
+        val intermediate = startup.copy(
+            titles = mapOf("active" to "Intermediate"), updatedAt = mapOf("active" to 2L),
+            conversationsById = mapOf("active" to startup.conversationsById.getValue("active").copy(
+                reasoningEffort = ReasoningEffort.HIGH, modelId = "intermediate-model")),
+        )
+        val queued = writer.prepare(intermediate)
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        assertTrue(!loaded.requiresRewrite)
+        writer.markLoaded("active", loaded.state, "active", 1L, requiresRewrite = false)
+        val reverted = startup.copy(conversationsById = mapOf("active" to loaded.state),
+            partiallyLoadedConversationIds = emptySet(), messageWindows = emptyMap())
+        installAudit()
+
+        writer.save(context, queued)
+        assertMetadata("Intermediate", ReasoningEffort.HIGH, "intermediate-model", 2L)
+        writer.save(context, reverted)
+        EtaDatabase.closeForTests()
+        assertMetadata("active", ReasoningEffort.LOW, "old-model", 1L)
+        assertEquals(0, events("conversation_messages", "active-thinking"))
+        assertEquals(0, events("conversation_context_checkpoints", "active"))
+    }
+
+    @Test
+    fun cleanHydrationDuringAnOlderTransactionRetainsActualMetadataBaseline() = runBlocking {
+        val startup = cleanStartup()
+        val writer = AgentConversationPersistence(startup)
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        assertTrue(!loaded.requiresRewrite)
+        val queued = writer.prepare(startup.copy(
+            titles = mapOf("active" to "Intermediate"), updatedAt = mapOf("active" to 2L),
+            conversationsById = mapOf("active" to startup.conversationsById.getValue("active").copy(
+                reasoningEffort = ReasoningEffort.HIGH, modelId = "intermediate-model")),
+        ))
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val holder = launch(Dispatchers.IO) {
+            EtaDatabase.get(context).withTransaction {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        entered.await()
+        val saving = launch(start = CoroutineStart.UNDISPATCHED) { writer.save(context, queued) }
+        try {
+            writer.markLoaded("active", loaded.state, "active", 1L, requiresRewrite = false)
+        } finally {
+            release.complete(Unit)
+        }
+        holder.join()
+        saving.join()
+        assertMetadata("Intermediate", ReasoningEffort.HIGH, "intermediate-model", 2L)
+        installAudit()
+        writer.save(context, startup.copy(conversationsById = mapOf("active" to loaded.state),
+            partiallyLoadedConversationIds = emptySet(), messageWindows = emptyMap()))
+        assertMetadata("active", ReasoningEffort.LOW, "old-model", 1L)
+        assertEquals(0, events("conversation_messages", "active-thinking"))
+        assertEquals(0, events("conversation_context_checkpoints", "active"))
+    }
+
+    private suspend fun cleanStartup(): AgentConversationStore.Snapshot {
+        val initial = state("active").copy(reasoningEffort = ReasoningEffort.LOW,
+            thinkingEnabled = true, modelId = "old-model")
+        AgentConversationPersistence().save(context, snapshot(mapOf("active" to initial)))
+        return AgentConversationStore.load(context).also {
+            assertTrue(it.unalignedConversationIds.isEmpty())
+            assertEquals(setOf("active"), it.partiallyLoadedConversationIds)
+        }
+    }
+
+    private suspend fun assertMetadata(title: String, effort: ReasoningEffort, modelId: String, updatedAt: Long) {
+        val row = EtaDatabase.get(context).conversationDao().conversationEntities().single()
+        assertEquals(title, row.title)
+        assertEquals(effort.wireValue, row.reasoningEffort)
+        assertEquals(modelId, row.modelId)
+        assertEquals(updatedAt, row.updatedAt)
+    }
+
+    private suspend fun sparseStartup(): AgentConversationStore.Snapshot {
+        val running = state("active").copy(messages = listOf(
+            UserMessageUi("user", "请求"),
+            AgentMessageUi("streaming", "", isStreaming = true),
+            ThinkingMessageUi("thinking", "思考", false),
+            ThinkingMessageUi("later", "继续思考", false),
+        ))
+        AgentConversationPersistence().save(context, snapshot(mapOf("active" to running)))
+        return AgentConversationStore.load(context).also {
+            assertEquals(setOf("active"), it.unalignedConversationIds)
+            assertEquals(setOf("active"), it.partiallyLoadedConversationIds)
+        }
+    }
+
+    private suspend fun hydrate(
+        startup: AgentConversationStore.Snapshot,
+        writer: AgentConversationPersistence,
+    ): AgentConversationStore.Snapshot {
+        val loaded = AgentConversationStore.loadConversationWithStatus(context, "active")!!
+        assertTrue(loaded.requiresRewrite)
+        writer.markLoaded("active", loaded.state, startup.titles.getValue("active"),
+            startup.updatedAt.getValue("active"), requiresRewrite = loaded.requiresRewrite)
+        return startup.copy(
+            conversationsById = startup.conversationsById + ("active" to loaded.state),
+            partiallyLoadedConversationIds = startup.partiallyLoadedConversationIds - "active",
+            messageWindows = startup.messageWindows - "active",
+        )
+    }
+
+    private fun messageIndexes(): List<Int> = EtaDatabase.get(context).openHelper.readableDatabase.query(
+        "SELECT sort_index FROM conversation_messages WHERE conversation_id = 'active' ORDER BY sort_index",
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getInt(0)) } }
+
+    private fun messageIds(): List<String> = EtaDatabase.get(context).openHelper.readableDatabase.query(
+        "SELECT id FROM conversation_messages WHERE conversation_id = 'active' ORDER BY sort_index",
+    ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
 
     private fun state(id: String): AgentChatHomeUiState {
         val history = listOf(AgentModelClient.ConversationMessage(role = "assistant", content = "历史".repeat(12_000)))

@@ -942,6 +942,78 @@ class AgentModelClientLoopTest {
         assertEquals(1, events.filterIsInstance<AgentEvent.ToolStarted>().size)
     }
 
+    @Test
+    fun configuredLoopRetriesNeverReplayCommittedWrite() {
+        for (attempts in listOf(0, 1, 3, 11)) {
+            val directory = java.nio.file.Files.createTempDirectory("eta-retry-write-")
+            val output = directory.resolve("write.txt").toFile()
+            try {
+                val provider = ScriptedProvider(listOf(
+                    { _, _ -> assistant(finishReason = "tool_calls", toolCalls = listOf(
+                        toolCall("write-once", "write_file", """{"path":"write.txt","content":"once"}"""),
+                    )) },
+                    { _, _ -> throw AgentModelFailure.http(503, "") },
+                    { _, _ -> assistant(content = "完成", finishReason = "stop") },
+                ))
+                val config = modelConfig().copy(terminalTools = true, retryMaxAttempts = attempts,
+                    retryBaseDelayMs = 0L, retryMaxDelayMs = 0L, retryTotalBudgetMs = 5_000L)
+                val messages = JSONArray().put(AgentConversationCodec.userTextMessage("写入一次"))
+                val loop = AgentLoop(
+                    config = config, messages = messages,
+                    tools = AgentToolCatalog.build(terminalTools = true, browserTools = false),
+                    provider = provider,
+                    toolExecutor = AgentModelClient.ToolExecutor {
+                        assertEquals("write_file", it.name)
+                        output.appendText("once\n")
+                        AgentModelClient.ToolResult("""{"ok":true}""", sensitive = false)
+                    },
+                    runController = AgentRunController(), traceFormatter = AgentTraceFormatter(), onEvent = {},
+                )
+                if (attempts <= 1) {
+                    assertThrows(AgentModelFailure::class.java) { loop.run() }
+                    assertEquals(2, provider.requests.size)
+                } else {
+                    assertEquals("完成", loop.run().content)
+                    assertEquals(3, provider.requests.size)
+                    assertEquals(provider.requests[1].toString(), provider.requests[2].toString())
+                }
+                assertEquals("once\n", output.readText())
+                val roles = (0 until messages.length()).map { messages.getJSONObject(it).optString("role") }
+                assertEquals(1, roles.count { it == "tool" })
+                assertTrue(provider.requests[1].toString().contains("write-once"))
+            } finally {
+                output.delete()
+                java.nio.file.Files.deleteIfExists(directory)
+            }
+        }
+    }
+
+    @Test
+    fun partialStreamToolCallNeverReachesWriteExecutor() {
+        var calls = 0
+        var writes = 0
+        val provider = object : AgentProviderClient by ScriptedProvider(emptyList()) {
+            override fun complete(request: ProviderRequest, runController: AgentRunController, onEvent: (ProviderEvent) -> Unit): ProviderResponse {
+                if (calls++ == 0) {
+                    onEvent(ProviderEvent.BlockDelta(AssistantBlockKind.TOOL_CALL, 0, "{\"path\":\"write.txt\""))
+                    throw java.net.SocketTimeoutException("partial stream")
+                }
+                return ProviderResponse(assistant(content = "完成", finishReason = "stop"))
+            }
+        }
+        val config = modelConfig().copy(terminalTools = true, retryMaxAttempts = 3,
+            retryBaseDelayMs = 0L, retryMaxDelayMs = 0L)
+        val result = AgentLoop(
+            config = config, messages = JSONArray().put(AgentConversationCodec.userTextMessage("开始")),
+            tools = AgentToolCatalog.build(terminalTools = true, browserTools = false), provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { writes++; AgentModelClient.ToolResult("{}") },
+            runController = AgentRunController(), traceFormatter = AgentTraceFormatter(), onEvent = {},
+        ).run()
+        assertEquals("完成", result.content)
+        assertEquals(2, calls)
+        assertEquals(0, writes)
+    }
+
     private class ScriptedProvider(
         private val responses: List<(ProviderRequest, AgentRunController) -> JSONObject>,
     ) : AgentProviderClient {

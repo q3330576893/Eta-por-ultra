@@ -47,6 +47,8 @@ internal data class ProviderRequest(
     val tools: JSONArray,
     val sessionId: String = java.util.UUID.randomUUID().toString(),
     val purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
+    /** Remaining logical-round budget for this attempt; null keeps the normal client timeout. */
+    val callTimeoutMs: Long? = null,
 ) {
     /** 派生配置只依赖不可变字段，一次请求内复用；copy 会创建新实例并重新计算。 */
     val effectiveConfig: AgentModelClient.ModelConfig by lazy {

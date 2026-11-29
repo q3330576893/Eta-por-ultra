@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_network_probe_title">Network connectivity diagnostics</string>
+    <string name="eta_network_probe_scope">Explicitly probe the default provider</string>
+    <string name="eta_network_probe_scope_detail">Only after a tap, clone the actual chat or compaction client transport and send an unauthenticated HEAD to the current default provider origin. If HEAD is unsupported, read only the first GET byte. No model operation or model, proxy, or permission change is made. Per-conversation provider overrides are outside this probe.</string>
+    <string name="eta_network_probe_environment">System network snapshot (not continuous monitoring)</string>
+    <string name="eta_network_probe_environment_detail">activeNetwork: %1$s · transport: %2$s · VPN: %3$s</string>
+    <string name="eta_network_probe_system_proxy">System proxy: %1$s · %2$s:%3$s · PAC host: %4$s</string>
+    <string name="eta_network_probe_chat">Chat transport</string>
+    <string name="eta_network_probe_compaction">Compaction transport</string>
+    <string name="eta_network_probe_start">Probe</string>
+    <string name="eta_network_probe_running">Running a lightweight connectivity request…</string>
+    <string name="eta_network_probe_cancel_title">Stop the current probe</string>
+    <string name="eta_network_probe_cancel">Cancel</string>
+    <string name="eta_network_probe_result">Most recent result</string>
+    <string name="eta_network_probe_snapshot">Sampled result · not live status</string>
+    <string name="eta_network_probe_stale">Stale · network changed; probe again</string>
+    <string name="eta_network_probe_result_detail">%1$s · %2$s\n%3$s · %4$d ms · %5$s · HTTP %6$s</string>
+    <string name="eta_network_probe_route">Observed client route</string>
+    <string name="eta_network_probe_route_detail">Configuration: %1$s · observed proxy: %2$s · evidence: %3$s\n%4$s:%5$s · selector candidates: %6$s</string>
+    <string name="eta_network_probe_phase_detail">%1$s · +%2$d ms · stage %3$s ms · %4$s</string>
+    <string name="eta_network_probe_limits">Observation limits and redacted export</string>
+    <string name="eta_network_probe_limits_detail">UNKNOWN / NOT_OBSERVED means unavailable or not observed. ATTEMPTED is only a connection attempt; ACQUIRED means a connection on that route was obtained. HEAD does not test a response stream; GET LIMITED checks at most one byte. Neither proves a complete model stream. HTTP 401/403 only establishes an HTTP response, not valid credentials. VPN NOT_REPORTED does not establish VPN absence. Results remain in this process only; network callbacks mark old evidence stale. Copy includes only hashed hosts, stages, states, categories and timings, without URLs, headers, authentication, bodies or exception text.</string>
+    <string name="eta_network_probe_copy">Copy redacted result</string>
+</resources>

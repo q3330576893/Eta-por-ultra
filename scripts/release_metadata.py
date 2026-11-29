@@ -10,6 +10,11 @@ import re
 import shutil
 import subprocess
 
+try:
+    from scripts.release_contract import select_release_notes, sha256_file
+except ModuleNotFoundError:
+    from release_contract import select_release_notes, sha256_file
+
 ROOT = Path(__file__).resolve().parents[1]
 START = "<!-- release-info:start -->"
 END = "<!-- release-info:end -->"
@@ -52,13 +57,19 @@ def main() -> None:
     tag = "v" + version
     if args.tag and args.tag != tag:
         raise ValueError("Tag does not match APK version")
-    apk = args.metadata.parent / element["outputFile"]
+    changes = select_release_notes((ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8"), version)
+    if type(element.get("versionCode")) is not int or not 0 < element["versionCode"] <= 2_100_000_000:
+        raise ValueError("Invalid release versionCode")
+    output_name = element["outputFile"]
+    if Path(output_name).name != output_name or "/" in output_name or "\\" in output_name:
+        raise ValueError("APK outputFile must be a filename within the metadata directory")
+    apk = args.metadata.parent / output_name
     if not apk.is_file():
         raise FileNotFoundError(apk)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     target = args.output_dir / "Eta-Ultra.apk"
     shutil.copyfile(apk, target)
-    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    digest = sha256_file(target)
     (args.output_dir / "SHA256SUMS.txt").write_text(digest + "  Eta-Ultra.apk\n", encoding="ascii")
     base = "https://github.com/" + args.repository
     info = {
@@ -72,8 +83,7 @@ def main() -> None:
     }
     (args.output_dir / "release-info.json").write_text(
         json.dumps(info, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    changes_path = ROOT / "RELEASE_NOTES.md"
-    changes = changes_path.read_text(encoding="utf-8") if changes_path.exists() else ""
+    # Only the explicit entry selected before touching output assets is included.
     # Recent commits are evidence of the shipped tree, not inferred feature descriptions.
     log = subprocess.check_output(["git", "log", "-6", "--format=- %h %s", args.commit],
                                   cwd=ROOT).decode("utf-8", errors="replace").strip()

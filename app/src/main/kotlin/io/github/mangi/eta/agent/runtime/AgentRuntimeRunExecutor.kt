@@ -19,7 +19,7 @@ import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentExecutor
 import io.github.mangi.eta.agent.subagent.SubagentModelSelection
 import io.github.mangi.eta.data.model.enabledModel
-import io.github.mangi.eta.agent.mcp.McpRunSnapshot
+import io.github.mangi.eta.agent.mcp.prepareMcpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpToolExecutor
 import io.github.mangi.eta.agent.mcp.RoutingToolExecutor
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
@@ -29,6 +29,7 @@ import io.github.mangi.eta.agent.skill.SkillRuntime
 import io.github.mangi.eta.agent.skill.SkillAuthoringService
 import io.github.mangi.eta.agent.skill.PublicGitHubSkillSource
 import io.github.mangi.eta.agent.tool.AgentLocalTools
+import io.github.mangi.eta.agent.tool.AgentVisionPreflight
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.PendingSkillConflictCapabilityParser
@@ -88,6 +89,11 @@ internal class AgentRuntimeRunExecutor(
         // 失败清理需要在 try 外拿到会话 id。
         var memoryConversationId: String? = null
         val result = try {
+            if (request.images.isNotEmpty()) {
+                AgentVisionPreflight.failure(request.config)?.let { failure ->
+                    error("${failure.code}: ${failure.message} [provider=${failure.providerId}, model=${failure.model}]")
+                }
+            }
             val contextWindow = request.config.knownContextWindow
             checkpointRecorder = AgentRunCheckpointRecorder.create(appContext, request)
             entrySurfaceGuard = EntrySurfaceGuard.from(
@@ -160,18 +166,25 @@ internal class AgentRuntimeRunExecutor(
             }
             val pendingSkillConflict = PendingSkillConflictCapabilityParser.parse(request.history)
             val mcpSnapshot = runBlocking {
-                runCatching { McpRunSnapshot.load() }.getOrElse { throwable ->
-                    AndroidAgentLogger.warnThrottled("agent_mcp_snapshot_failed") {
-                        "MCP tool snapshot unavailable: type=${throwable.safeLogType()}"
-                    }
-                    McpRunSnapshot.EMPTY
-                }
+                prepareMcpRunSnapshot(
+                    checkCancelled = runController::throwIfCancelled,
+                    registerCancellation = { cancel ->
+                        val binding = runController.register(cancel)
+                        AutoCloseable { binding.close() }
+                    },
+                    onFailure = { throwable ->
+                        AndroidAgentLogger.warnThrottled("agent_mcp_snapshot_failed") {
+                            "MCP tool snapshot unavailable: type=${throwable.safeLogType()}"
+                        }
+                    },
+                )
             }
             val mcpTools = JSONArray().also(mcpSnapshot::appendModelTools)
             val executor = AgentLocalTools(
                 context = appContext,
                 logger = AndroidAgentLogger,
                 browserRunId = request.runId,
+                modelConfig = request.config,
                 virtualScreenOwner = request.virtualScreenOwner,
                 isRunCancelled = { runController.isCancelled },
                 browserToolsEnabled = {
@@ -340,7 +353,7 @@ internal class AgentRuntimeRunExecutor(
                 if (characterMemoryTools != null && memoryEnabled) CharacterMemoryTools.appendSchemas(tools)
             }
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
-                if (call.name in AgentSubagentToolCatalog.names) {
+                val result = if (call.name in AgentSubagentToolCatalog.names) {
                     if (!subagentAllowed()) {
                         AgentModelClient.ToolResult(
                             JSONObject()
@@ -365,6 +378,7 @@ internal class AgentRuntimeRunExecutor(
                             ?.let { ConversationMemoryPins.recordOwnWrite(conversationId, it.optString("revision")) }
                     }
                 }
+                AgentVisionPreflight.filterResult(request.config, result)
             }
             val completedResponse = AgentModelClient.complete(
                 config = request.config,

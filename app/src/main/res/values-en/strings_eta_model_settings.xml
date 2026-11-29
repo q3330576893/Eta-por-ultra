@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Model edit dialog: vision capability panel (ETA16 / ETA20) -->
+    <string name="model_settings_vision_title">Image capability</string>
+    <string name="model_settings_vision_effective_supported">Effective: supports images</string>
+    <string name="model_settings_vision_effective_unsupported">Effective: does not support images</string>
+    <string name="model_settings_vision_effective_unknown">Effective: unknown (not declared in metadata)</string>
+    <string name="model_settings_vision_source_manual">Source: manual override</string>
+    <string name="model_settings_vision_source_remote">Source: provider remote metadata</string>
+    <string name="model_settings_vision_source_catalog">Source: built-in model catalog</string>
+    <string name="model_settings_vision_source_unknown">Source: none</string>
+    <string name="model_settings_vision_source_detail_manual">You set this image capability explicitly; it takes precedence after saving and survives remote refreshes.</string>
+    <string name="model_settings_vision_source_detail_remote">Decided by the provider\'s input_modalities / attachment fields; may change on the next remote refresh.</string>
+    <string name="model_settings_vision_source_detail_catalog">Decided by the capability metadata in the built-in model catalog.</string>
+    <string name="model_settings_vision_source_detail_unknown">The model metadata does not declare image capability. Sending an image will report \"not confirmed\"; probe it or set it manually.</string>
+    <string name="model_settings_vision_mode_label">Image capability mode</string>
+    <string name="model_settings_vision_mode_auto">By metadata</string>
+    <string name="model_settings_vision_mode_force_on">Force supported</string>
+    <string name="model_settings_vision_mode_force_off">Force unsupported</string>
+    <string name="model_settings_vision_mode_auto_a11y">Decide image capability by metadata</string>
+    <string name="model_settings_vision_mode_force_on_a11y">Force image support</string>
+    <string name="model_settings_vision_mode_force_off_a11y">Force image unsupported</string>
+    <string name="model_settings_vision_probe">Probe</string>
+    <string name="model_settings_vision_probe_hint">Runs one runtime preflight for the current model and shows the result text; never switches the model.</string>
+    <string name="model_settings_vision_probe_result_ok">Probe passed: the runtime preflight allows sending images.</string>
+    <string name="model_settings_vision_probe_result_unsupported">Probe result: this model does not support images (%1$s). No automatic model switch was made.</string>
+    <string name="model_settings_vision_probe_result_unknown">Probe result: image capability is not confirmed (%1$s). No automatic model switch was made.</string>
+    <string name="model_settings_vision_probe_source">Capability source: %1$s</string>
+
+    <!-- Model edit dialog: retry policy panel (ETA09) -->
+    <string name="model_settings_retry_title">Automatic retry</string>
+    <string name="model_settings_retry_summary">Applies globally and is synced to the runtime config after saving; the task currently running is unaffected.</string>
+    <string name="model_settings_retry_max_attempts">Max attempts</string>
+    <string name="model_settings_retry_base_delay">Base delay (ms)</string>
+    <string name="model_settings_retry_max_delay">Max delay (ms)</string>
+    <string name="model_settings_retry_total_budget">Total budget (ms)</string>
+    <string name="model_settings_retry_effective">Effective: %1$d attempts · base %2$s · cap %3$s · budget %4$s</string>
+    <string name="model_settings_retry_max_wait">Estimated max wait: %1$s (exponential backoff from the base delay, bounded by max delay and total budget)</string>
+    <string name="model_settings_retry_max_wait_none">Estimated max wait: 0 s (attempts ≤ 1, no automatic retry)</string>
+    <string name="model_settings_retry_save">Save retry policy</string>
+    <string name="model_settings_retry_saved_synced">Saved and synced to the runtime config</string>
+    <string name="model_settings_retry_saved_unsynced">Saved but not synced to the runtime config; the running task still uses the old policy. Keep the app open until it is synced again</string>
+    <string name="model_settings_retry_save_failed">Save failed, please retry</string>
+    <string name="model_settings_retry_invalid_empty">Please fill in %1$s</string>
+    <string name="model_settings_retry_invalid_attempts">Max attempts must be an integer from 0 to 11, including the first request; 0 disables automatic retry</string>
+    <string name="model_settings_retry_invalid_delay">Delay must be an integer from 0 to 60000 (ms)</string>
+    <string name="model_settings_retry_invalid_budget">Total budget must be an integer from 1000 to 3600000 (ms)</string>
+    <string name="model_settings_retry_invalid_max_below_base">Max delay cannot be smaller than base delay</string>
+    <string name="model_settings_retry_clamped">Out-of-range values were clamped to the valid range</string>
+</resources>

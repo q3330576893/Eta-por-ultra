@@ -27,6 +27,10 @@ data class Model(
     val customBody: List<CustomBody> = emptyList(),
     val source: ModelSource = ModelSource.MANUAL,
     val createdAt: Long = System.currentTimeMillis(),
+    /** 用户的明确覆盖；null 保持来源能力或未知，不从模型名称猜测。 */
+    val visionOverride: Boolean? = null,
+    /** 视觉元数据自身的来源；旧数据为 null，已知能力兼容回退到条目来源。 */
+    val visionMetadataSource: ModelSource? = null,
 ) {
     val effectiveContextWindow: Int?
         get() = contextWindowOverride
@@ -41,8 +45,23 @@ data class Model(
             null -> reasoningCapabilities
         }
 
+    /** 默认只有 text 模态并不是已知的“不支持图像”；缺少元数据时保留未知。 */
+    val effectiveVision: Boolean?
+        get() = visionOverride ?: when {
+            attachment == true || inputModalities.any { it.equals(IMAGE_MODALITY, ignoreCase = true) } -> true
+            attachment == false -> false
+            else -> null
+        }
+
+    val visionCapabilitySource: ModelSource?
+        get() = when {
+            visionOverride != null -> ModelSource.MANUAL
+            effectiveVision != null -> visionMetadataSource ?: source
+            else -> null
+        }
+
     val supportsVision: Boolean
-        get() = attachment == true || inputModalities.any { it.equals(IMAGE_MODALITY, ignoreCase = true) }
+        get() = effectiveVision == true
 
     val supportsTools: Boolean
         get() = toolCall == true

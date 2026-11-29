@@ -1,12 +1,14 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.runtime.AgentEvent
+import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import org.json.JSONArray
 
 /** 重试只包围模型请求；完整响应返回前不提交历史或执行本地工具。 */
 internal class AgentModelRetry(
+    private val policy: ModelRetryPolicy = ModelRetryPolicy(),
     private val nanoTime: () -> Long = System::nanoTime,
     private val waitBeforeRetry: (AgentRunController, Long) -> Unit = { controller, delay ->
         controller.awaitRetryDelay(delay)
@@ -23,84 +25,151 @@ internal class AgentModelRetry(
         onProviderEvent: (Int, ProviderEvent) -> Unit,
         discardAttemptReasoning: () -> Unit,
     ): Result {
-        var round = initialRound
-        var retries = 0
-        var request = initialRequest
-        // 一次 complete 只抓一份快照：重试复用同一次调用的进程内证据。
-        var snapshotTaken = false
-        while (true) {
-            controller.throwIfCancelled()
-            onEvent(AgentEvent.RoundStarted(round, request.effectiveMessages.length()))
-            if (!snapshotTaken) {
-                snapshotTaken = true
-                AgentRequestSnapshot.capture(request)
-            }
-            var hostedToolStarted = false
-            var callbackFailed = false
-            var startedAt = nanoTime()
-            var firstDeltaAt = 0L
-            var usage: AgentTokenUsage? = null
+        val frozenPolicy = policy.normalized()
+        val budgetStartedAt = nanoTime()
+        val budgetNanos = frozenPolicy.totalBudgetMs.coerceAtMost(Long.MAX_VALUE / NANOS_PER_MILLISECOND) * NANOS_PER_MILLISECOND
+        var attempts = 0
+        fun remainingNanos(): Long =
+            (budgetNanos - (nanoTime() - budgetStartedAt)).coerceAtLeast(0L)
+        fun remainingMillis(): Long {
+            val nanos = remainingNanos()
+            return if (nanos == 0L) 0L else (nanos + NANOS_PER_MILLISECOND - 1L) / NANOS_PER_MILLISECOND
+        }
+        fun annotatedFailure(
+            failure: AgentModelFailure,
+            retryable: Boolean = false,
+            message: String = failure.userMessage,
+        ) = AgentModelFailure(
+            code = failure.code,
+            retryable = retryable,
+            message = "$message（阶段=provider.complete，实际尝试=$attempts，最后错误=${failure.code}）",
+            cause = failure,
+            phase = "provider.complete",
+            attempts = attempts,
+        )
+        fun budgetFailure(lastFailure: AgentModelFailure?): AgentModelFailure {
+            val reason = lastFailure?.userMessage ?: "模型请求总时长预算已耗尽。"
+            val code = lastFailure?.code ?: "MODEL_RETRY_BUDGET_EXHAUSTED"
+            return AgentModelFailure(
+                code = "MODEL_RETRY_BUDGET_EXHAUSTED",
+                retryable = false,
+                message = "$reason（阶段=provider.complete，最后错误=$code，实际尝试=$attempts，预算=${frozenPolicy.totalBudgetMs}ms）",
+                cause = lastFailure,
+                phase = "provider.complete",
+                attempts = attempts,
+            )
+        }
+
+        val deadline = AgentModelCallDeadline(controller, frozenPolicy.totalBudgetMs)
+        var lastFailure: AgentModelFailure? = null
+        fun checkpoint() {
             try {
-                val response = provider.complete(request, controller) { event ->
-                    if (event == ProviderEvent.RequestStarted) {
-                        startedAt = nanoTime()
-                        firstDeltaAt = 0L
-                    }
-                    if (event is ProviderEvent.BlockDelta && firstDeltaAt == 0L) firstDeltaAt = nanoTime()
-                    if (event is ProviderEvent.Usage) usage = (usage ?: AgentTokenUsage()).merge(event.usage)
-                    if (event is ProviderEvent.HostedToolStarted) hostedToolStarted = true
-                    try {
-                        onProviderEvent(round, event)
-                    } catch (failure: Exception) {
-                        callbackFailed = true
-                        throw failure
-                    }
-                }
-                usage?.let {
-                    try {
-                        onEvent(AgentEvent.UsageReceived(round, it.enrich(request.effectiveMessages, request.effectiveTools, startedAt, firstDeltaAt, nanoTime())))
-                    } catch (failure: Exception) {
-                        callbackFailed = true
-                        throw failure
-                    }
-                }
-                return Result(round, response)
-            } catch (failure: Exception) {
-                controller.throwIfCancelled()
-                if (callbackFailed || Thread.currentThread().isInterrupted) throw failure
-                val classified = AgentModelFailure.transport(failure) ?: throw failure
-                // hosted 工具已经开始执行：重放会把同一批副作用再跑一次，所以不重试。
-                // 但失败原因必须照样说清楚——这里曾用 `message.orEmpty()`，
-                // 上游不给 message 时用户只会看到一条空白失败提示。
-                if (hostedToolStarted) throw AgentModelFailure(
-                    classified.code, false, classified.userMessage, classified,
-                )
-                if (!classified.retryable) throw classified
-                if (retries == MAX_RETRIES) {
-                    throw AgentModelFailure(
-                        classified.code, false,
-                        "${classified.userMessage} 已重试 $MAX_RETRIES 次仍未恢复，已保留此前完成的工具结果。",
-                        classified,
-                    )
-                }
-                retries += 1
-                val delayMs = BASE_DELAY_MS shl (retries - 1)
-                onEvent(
-                    AgentEvent.ModelRetryScheduled(
-                        round = round,
-                        attempt = retries,
-                        maxAttempts = MAX_RETRIES,
-                        delayMs = delayMs.toInt(),
-                        reasonCode = classified.code,
-                        reasonText = classified.userMessage,
-                    ),
-                )
-                waitBeforeRetry(controller, delayMs)
-                controller.throwIfCancelled()
-                // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。
-                discardAttemptReasoning()
-                round += 1
+                deadline.controller.throwIfCancelled()
+            } catch (cancelled: AgentRunCancelledException) {
+                if (controller.isCancelled) throw cancelled
+                if (deadline.isExpired) throw budgetFailure(lastFailure)
+                throw cancelled
             }
+            if (deadline.isExpired || remainingNanos() <= 0L) throw budgetFailure(lastFailure)
+        }
+        try {
+            var round = initialRound
+            var retries = 0
+            val request = initialRequest
+            // 一次 complete 只抓一份快照：重试复用同一次调用的进程内证据。
+            var snapshotTaken = false
+            while (true) {
+                checkpoint()
+                val remainingMs = remainingMillis()
+                if (remainingMs <= 0L) throw budgetFailure(lastFailure)
+                val attemptRequest = request.copy(callTimeoutMs = remainingMs)
+                onEvent(AgentEvent.RoundStarted(round, attemptRequest.effectiveMessages.length()))
+                if (!snapshotTaken) {
+                    snapshotTaken = true
+                    AgentRequestSnapshot.capture(attemptRequest)
+                }
+                var hostedToolStarted = false
+                var callbackFailed = false
+                var startedAt = nanoTime()
+                var firstDeltaAt = 0L
+                var usage: AgentTokenUsage? = null
+                attempts += 1
+                try {
+                    val response = provider.complete(attemptRequest, deadline.controller) { event ->
+                        if (event == ProviderEvent.RequestStarted) {
+                            startedAt = nanoTime()
+                            firstDeltaAt = 0L
+                        }
+                        if (event is ProviderEvent.BlockDelta && firstDeltaAt == 0L) firstDeltaAt = nanoTime()
+                        if (event is ProviderEvent.Usage) usage = (usage ?: AgentTokenUsage()).merge(event.usage)
+                        if (event is ProviderEvent.HostedToolStarted) hostedToolStarted = true
+                        try {
+                            checkpoint()
+                            onProviderEvent(round, event)
+                        } catch (failure: Exception) {
+                            callbackFailed = true
+                            throw failure
+                        }
+                    }
+                    checkpoint()
+                    usage?.let {
+                        try {
+                            onEvent(AgentEvent.UsageReceived(round, it.enrich(
+                                attemptRequest.effectiveMessages,
+                                attemptRequest.effectiveTools,
+                                startedAt,
+                                firstDeltaAt,
+                                nanoTime(),
+                            )))
+                        } catch (failure: Exception) {
+                            callbackFailed = true
+                            throw failure
+                        }
+                    }
+                    return Result(round, response)
+                } catch (failure: Exception) {
+                    checkpoint()
+                    if (callbackFailed || Thread.currentThread().isInterrupted) throw failure
+                    val classified = AgentModelFailure.transport(failure) ?: throw failure
+                    lastFailure = classified
+                    // hosted 工具已经开始执行：重放会把同一批副作用再跑一次，所以不重试。
+                    if (hostedToolStarted) throw annotatedFailure(classified)
+                    if (!classified.retryable) throw annotatedFailure(classified)
+                    if (attempts >= frozenPolicy.maxAttempts) {
+                        val retriesUsed = (attempts - 1).coerceAtLeast(0)
+                        throw annotatedFailure(
+                            classified,
+                            message = "${classified.userMessage} 已重试 $retriesUsed 次仍未恢复，已保留此前完成的工具结果。",
+                        )
+                    }
+                    val remainingBeforeDelayMs = remainingMillis()
+                    if (remainingBeforeDelayMs <= 0L) throw budgetFailure(classified)
+                    retries += 1
+                    val delayMs = frozenPolicy.retryDelayMs(retries).coerceAtMost(remainingBeforeDelayMs)
+                    onEvent(
+                        AgentEvent.ModelRetryScheduled(
+                            round = round,
+                            attempt = retries,
+                            maxAttempts = frozenPolicy.maxRetries,
+                            delayMs = delayMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                            reasonCode = classified.code,
+                            reasonText = "${classified.userMessage}（剩余预算约 ${remainingBeforeDelayMs}ms）",
+                        ),
+                    )
+                    try {
+                        waitBeforeRetry(deadline.controller, delayMs)
+                    } catch (cancelled: AgentRunCancelledException) {
+                        checkpoint()
+                        throw cancelled
+                    }
+                    checkpoint()
+                    // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。
+                    discardAttemptReasoning()
+                    round += 1
+                }
+            }
+        } finally {
+            deadline.close()
         }
     }
 
@@ -132,7 +201,6 @@ internal class AgentModelRetry(
     }
 
     companion object {
-        private const val MAX_RETRIES = 3
-        private const val BASE_DELAY_MS = 2_000L
+        private const val NANOS_PER_MILLISECOND = 1_000_000L
     }
 }

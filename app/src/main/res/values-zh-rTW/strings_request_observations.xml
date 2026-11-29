@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="agent_observation_requests">請求 · 已觀測 %1$d 次</string>
+    <string name="agent_observation_retries">已觀測重試排程 %1$d 次</string>
+    <string name="agent_observation_attempt">第 %1$d 輪 · 嘗試 %2$d</string>
+    <string name="agent_observation_task_headers">任務開始至收到首個 HTTP 回應標頭：%1$s</string>
+    <string name="agent_observation_task_delta">任務開始至收到首個非空增量：%1$s</string>
+    <string name="agent_observation_duration">請求耗時：%1$s</string>
+    <string name="agent_observation_headers">請求開始至收到 HTTP 回應標頭：%1$s</string>
+    <string name="agent_observation_delta">請求開始至收到首個非空增量：%1$s</string>
+    <string name="agent_observation_http">HTTP 狀態碼：%1$s</string>
+    <string name="agent_observation_retry_code">重試原因代碼：%1$s</string>
+    <string name="agent_observation_observed">%1$s（已觀測）</string>
+    <string name="agent_observation_unknown">未知（尚無觀測資料）</string>
+</resources>

@@ -1,64 +1,155 @@
 package io.github.mangi.eta.agent.display
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.ArrayDeque
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import org.json.JSONObject
 
-/**
- * 触屏输入专用通道：单线程串行下发，只在队尾合并连续拖动。
- * 以前每个触摸事件各起一个协程各自抢管道，拖动时几十条请求互相排队，
- * 手感就是"慢半拍"；现在按下即发、拖动只留最新一跳。
- */
+/** Bounded serial dispatch. Discrete text, keys and complete swipes are never merged. */
 internal object VirtualScreenInputPump {
-    private class Item(
-        val context: Context,
-        val sessionId: String,
-        val args: JSONObject,
-        val onResult: ((Boolean) -> Unit)?,
+    private val worker = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "eta-input-pump").apply { isDaemon = true }
+    }
+    private val main by lazy { Handler(Looper.getMainLooper()) }
+    private val engine = Engine(
+        isCurrent = VirtualScreenSession::isInputBindingCurrent,
+        envelopeFactory = VirtualScreenSession::newInputEnvelope,
+        send = VirtualScreenSession::dispatchInput,
+        schedule = { worker.execute(it) },
+        deliver = { main.post(it) },
     )
 
-    private val executor = Executors.newSingleThreadExecutor { r ->
-        Thread(r, "xaw-input").apply { isDaemon = true }
-    }
-    private val lock = Any()
-    private val queue = java.util.ArrayDeque<Item>()
-    private var running = false
-
-    fun submit(context: Context, sessionId: String, args: JSONObject, onResult: ((Boolean) -> Unit)? = null) {
+    fun submit(
+        context: Context,
+        binding: VirtualScreenInputBinding,
+        args: JSONObject,
+        onResult: (VirtualScreenInputAck) -> Unit,
+    ): Boolean {
+        // Context is intentionally not retained by queue items or callbacks.
         VirtualScreenFrameGate.markInput()
-        // 注入可追溯：坐标落区问题是灵屏最难查的一类 bug（如滑进了系统手势区）。
-        VscrDiag.line(
-            "注入 " + args.optString("action") +
-                " x=" + args.optInt("x") + " y=" + args.optInt("y") +
-                " x1=" + args.optInt("x1") + " y1=" + args.optInt("y1") +
-                " x2=" + args.optInt("x2") + " y2=" + args.optInt("y2") +
-                " dur=" + args.optInt("durationMs")
-        )
-        val item = Item(context.applicationContext, sessionId, args, onResult)
-        synchronized(lock) {
-            if (args.optString("action") == "swipe") {
-                val last = queue.peekLast()
-                if (last != null && last.args.optString("action") == "swipe") queue.pollLast()
-            }
-            queue.addLast(item)
-            if (running) return
-            running = true
-        }
-        executor.execute { drain() }
+        return engine.submit(binding, args, onResult)
     }
 
-    private fun drain() {
-        while (true) {
-            val item = synchronized(lock) {
-                val head = queue.pollFirst()
-                if (head == null) running = false
-                head
-            } ?: return
-            val ok = runCatching {
-                val result = VirtualScreenSession.inputForViewer(item.context, item.sessionId, item.args)
-                JSONObject(result.content).optBoolean("ok")
-            }.getOrDefault(false)
-            item.onResult?.invoke(ok)
+    fun invalidate(binding: VirtualScreenInputBinding) {
+        VirtualScreenSession.invalidateInput(binding)
+        engine.invalidate(binding)
+    }
+
+    /**
+     * Compatibility only: the caller supplies no captured generation, so this cannot represent an
+     * IME host lifetime. New hosts must bind explicitly and use the structured overload above.
+     * It uses only an already-bound session and never silently rebinds a stale host or legacy helper.
+     */
+    fun submit(context: Context, sessionId: String, args: JSONObject, onResult: ((Boolean) -> Unit)? = null) {
+        val binding = VirtualScreenSession.currentInputBinding(sessionId)
+        if (binding == null) {
+            main.post { onResult?.invoke(false) }
+            return
+        }
+        submit(context, binding, args) { onResult?.invoke(it.terminal == VirtualScreenInputTerminal.DISPATCHED) }
+    }
+
+    /** Actual production queue, with injectable transport/schedulers for deterministic consumers. */
+    internal class Engine(
+        private val isCurrent: (VirtualScreenInputBinding) -> Boolean,
+        private val envelopeFactory: (VirtualScreenInputBinding, JSONObject) -> VirtualScreenInputEnvelope?,
+        private val send: (VirtualScreenInputBinding, VirtualScreenInputEnvelope) -> VirtualScreenInputAck,
+        private val schedule: (Runnable) -> Unit,
+        private val deliver: (Runnable) -> Unit,
+        capacity: Int = 64,
+    ) {
+        private val capacity = capacity.coerceIn(1, 256)
+        private val lock = Any()
+        private val queue = ArrayDeque<Item>()
+        private var active: Item? = null
+        private var running = false
+        private class Item(val envelope: VirtualScreenInputEnvelope, val callback: (VirtualScreenInputAck) -> Unit) {
+            val finished = AtomicBoolean()
+        }
+
+        fun submit(binding: VirtualScreenInputBinding, args: JSONObject, onResult: (VirtualScreenInputAck) -> Unit): Boolean {
+            var rejected: String? = null
+            var item: Item? = null
+            var start = false
+            synchronized(lock) {
+                when {
+                    !isCurrent(binding) -> rejected = "INPUT_BINDING_STALE"
+                    queue.size + (if (active != null) 1 else 0) >= capacity -> rejected = "INPUT_QUEUE_FULL"
+                    else -> {
+                        val envelope = runCatching { envelopeFactory(binding, JSONObject(args.toString())) }.getOrNull()
+                        if (envelope == null) rejected = "INPUT_ARGUMENT_REJECTED" else {
+                            item = Item(envelope, onResult)
+                            queue.addLast(item!!)
+                            if (!running) { running = true; start = true }
+                        }
+                    }
+                }
+            }
+            val code = rejected
+            if (code != null) {
+                deliver(Runnable { onResult(VirtualScreenInputAck(binding, 0, "", VirtualScreenInputTerminal.REJECTED, code)) })
+                return false
+            }
+            if (start) {
+                try { schedule(Runnable { drain() }) } catch (_: Exception) {
+                    val cancelled = synchronized(lock) {
+                        running = false
+                        queue.toList().also { queue.clear() }
+                    }
+                    cancelled.forEach { finish(it, VirtualScreenInputProtocol.terminal(it.envelope, VirtualScreenInputTerminal.CANCELLED, "INPUT_PUMP_STOPPED")) }
+                    return false
+                }
+            }
+            return item != null
+        }
+
+        fun invalidate(binding: VirtualScreenInputBinding) {
+            val cancelled = synchronized(lock) {
+                queue.filter { it.envelope.binding == binding }.also { old -> old.forEach { queue.remove(it) } }
+            }
+            cancelled.forEach { finish(it, VirtualScreenInputProtocol.terminal(it.envelope, VirtualScreenInputTerminal.CANCELLED, "INPUT_BINDING_RETIRED")) }
+            // An in-flight effect may already have happened: let its one completion report UNKNOWN.
+        }
+
+        private fun drain() {
+            while (true) {
+                val item = synchronized(lock) {
+                    queue.pollFirst().also {
+                        active = it
+                        if (it == null) running = false
+                    }
+                } ?: return
+                val envelope = item.envelope
+                val outcome = if (!isCurrent(envelope.binding)) {
+                    VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.CANCELLED, "INPUT_BINDING_STALE")
+                } else try {
+                    send(envelope.binding, envelope)
+                } catch (_: Exception) {
+                    VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.UNKNOWN, "INPUT_TRANSPORT_UNKNOWN")
+                }
+                synchronized(lock) { if (active === item) active = null }
+                finish(item, outcome)
+            }
+        }
+
+        private fun finish(item: Item, result: VirtualScreenInputAck) {
+            if (!item.finished.compareAndSet(false, true)) return
+            deliver(Runnable {
+                val envelope = item.envelope
+                val matching = result.binding == envelope.binding && result.requestId == envelope.requestId && result.sequence == envelope.sequence
+                val current = isCurrent(envelope.binding)
+                val terminal = when {
+                    !matching -> VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.UNKNOWN, "INPUT_ACK_MISMATCH")
+                    !current && result.terminal in setOf(VirtualScreenInputTerminal.DISPATCHED, VirtualScreenInputTerminal.UNKNOWN, VirtualScreenInputTerminal.TIMED_OUT) ->
+                        VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.UNKNOWN, "INPUT_BINDING_RETIRED")
+                    !current -> VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.CANCELLED, "INPUT_BINDING_RETIRED")
+                    else -> result.copy(verified = false)
+                }
+                runCatching { item.callback(terminal) }
+            })
         }
     }
 }

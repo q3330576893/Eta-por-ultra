@@ -112,6 +112,8 @@ internal object SettingsDataStore {
     private val VIRTUAL_SCREEN_FLOAT_ALPHA = floatPreferencesKey("virtual_screen_float_alpha")
     private val VIRTUAL_SCREEN_FLOAT_POS_X = intPreferencesKey("virtual_screen_float_pos_x")
     private val VIRTUAL_SCREEN_FLOAT_POS_Y = intPreferencesKey("virtual_screen_float_pos_y")
+    /** eta14：悬浮窗 v2 锚点（"SIDE:permille"），空表示未迁移。 */
+    private val VIRTUAL_SCREEN_FLOAT_ANCHOR = stringPreferencesKey("virtual_screen_float_anchor")
     private val AUTO_BACKUP_ENABLED = booleanPreferencesKey("auto_backup_enabled")
     private val OVERLAY_FLUID_PINNED = booleanPreferencesKey("overlay_fluid_pinned")
     /** 流体云降级：通知不再申请持续提升，退化为普通通知。 */
@@ -241,6 +243,7 @@ internal object SettingsDataStore {
             prefs[VIRTUAL_SCREEN_FLOAT_ALPHA] = updated.virtualScreenFloatWindowAlpha
             prefs[VIRTUAL_SCREEN_FLOAT_POS_X] = updated.virtualScreenFloatWindowPosX
             prefs[VIRTUAL_SCREEN_FLOAT_POS_Y] = updated.virtualScreenFloatWindowPosY
+            prefs.putOrRemove(VIRTUAL_SCREEN_FLOAT_ANCHOR, updated.virtualScreenFloatWindowAnchor.takeIf { it.isNotEmpty() })
             prefs[AUTO_BACKUP_ENABLED] = updated.autoBackupEnabled
             prefs[OVERLAY_FLUID_PINNED] = updated.overlayFluidPinned
             prefs[OVERLAY_FLUID_DOWNGRADE] = updated.overlayFluidDowngrade
@@ -439,6 +442,7 @@ internal object SettingsDataStore {
         virtualScreenFloatWindowAlpha = this[VIRTUAL_SCREEN_FLOAT_ALPHA] ?: 0.85f,
         virtualScreenFloatWindowPosX = this[VIRTUAL_SCREEN_FLOAT_POS_X] ?: 16,
         virtualScreenFloatWindowPosY = this[VIRTUAL_SCREEN_FLOAT_POS_Y] ?: 120,
+        virtualScreenFloatWindowAnchor = this[VIRTUAL_SCREEN_FLOAT_ANCHOR].orEmpty(),
         autoBackupEnabled = this[AUTO_BACKUP_ENABLED] ?: false,
         overlayFluidPinned = this[OVERLAY_FLUID_PINNED] ?: false,
         overlayFluidDowngrade = this[OVERLAY_FLUID_DOWNGRADE] ?: false,

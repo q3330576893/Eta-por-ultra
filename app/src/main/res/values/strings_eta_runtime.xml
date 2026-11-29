@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_runtime_hide_continue">隐藏，后台继续</string>
+    <string name="eta_runtime_run_in_history">此任务已结束，可在主对话中查看结果</string>
+    <string name="eta_runtime_reconnect_run">运行连接已断开，重新打开以恢复</string>
+    <string name="eta_runtime_move_other_side">移到另一侧</string>
+    <string name="eta_runtime_reset_position">重置悬浮位置</string>
+    <string name="eta_runtime_input_failed">输入未确认，请重新选择输入框</string>
+    <string name="eta_runtime_input_recover">恢复输入</string>
+    <string name="eta_runtime_ime_failed">键盘未就绪，点击恢复输入</string>
+</resources>

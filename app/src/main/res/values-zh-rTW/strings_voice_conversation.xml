@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_continuous_title">連續對話</string>
+    <string name="voice_continuous_summary">僅在膠囊顯示時，持續使用離線中文 Vosk 聆聽；首次按需連網下載約 44 MB 的模型，準備完成後即可離線連續對話。每句說完後會繼續下一輪；回音消除或耳機音訊路由就緒時，可插話停止播報。開啟鍵盤、關閉螢幕或關閉視窗時，會暫停聆聽。</string>
+    <string name="voice_continuous_on">已開啟連續對話</string>
+    <string name="voice_continuous_stop">持續聆聽中 · 點選停止</string>
+    <string name="voice_captions_title">顯示語音字幕</string>
+    <string name="voice_captions_summary">顯示辨識文字與系統引擎實際回報的朗讀位置；未提供時間範圍的音訊串流不會同步醒目顯示文字。</string>
+    <string name="capsule_context_time">擷取時間：%1$s</string>
+    <string name="capsule_context_refresh">重新擷取目前畫面</string>
+    <string name="capsule_context_disabled">尚未啟用螢幕情境資訊，可點選下方按鈕開啟</string>
+    <string name="capsule_context_refreshing">正在重新擷取畫面…</string>
+    <string name="capsule_context_refresh_failed">畫面擷取尚未完成，請重新喚起助理</string>
+    <string name="capsule_context_image_available">螢幕截圖可用</string>
+    <string name="capsule_context_image_missing">系統未提供螢幕截圖</string>
+    <string name="capsule_context_aged">目前使用喚起時的快照；畫面變更後請重新擷取</string>
+    <string name="capsule_context_preview">畫面快照預覽</string>
+    <string name="capsule_run_details">執行詳情</string>
+    <string name="capsule_run_start_failed">任務啟動失敗，請檢查模型設定或重試。</string>
+    <string name="voice_word_times">辨識器本輪逐字詞時間</string>
+    <string name="voice_timeline">語音時間軸（對話開始後）</string>
+    <string name="voice_timeline_user">使用者語句</string>
+    <string name="voice_timeline_barge_in">使用者插話</string>
+    <string name="voice_timeline_speaking">開始播報</string>
+    <string name="voice_timeline_speech_end">結束播報</string>
+</resources>

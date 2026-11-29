@@ -27,7 +27,7 @@ internal object AgentPromptBuilder {
     ): JSONArray {
         val messages = buildSystemMessages(config, skillContext, memoryContext, rootAvailable, roleplayContext, executionContext, virtualScreenEnabled, virtualScreenFallbackEnabled, customization)
         val chatOnly = LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT
-        history.forEach { item ->
+        SensitiveHistoryProjection.forModel(history).forEach { item ->
             val json = runCatching { AgentConversationCodec.toJsonObject(item) }.getOrNull() ?: return@forEach
             // 纯聊天档不声明工具，历史里的工具调用记录必须一并跳过，否则部分服务商会拒绝请求。
             if (chatOnly && (json.optString("role") == "tool" || json.has("tool_calls"))) return@forEach
@@ -192,7 +192,7 @@ internal object AgentPromptBuilder {
                     "环境、身份和 cwd 是可选覆盖，不会在失败后自动切换。Linux 的 /workspace 对应哪个宿主目录以执行上下文为准；" +
                     "共享目录位于 /workspace/mounts，访问用户共享文件时先确认实际挂载。" +
                     "ready=true 仅表示基础 rootfs 已安装；curl、git、jq、rg、fd、sqlite3、wget、ps 等常用工具是否已装看 common_tools，" +
-                    "python、node、ssh、kimi、apk_analysis 等可选组件看 profiles。" +
+                    "python、node、ssh、apk_analysis 等可选组件看 profiles。" +
                     "分析 APK 使用 Linux 环境的 APK 分析工具；未安装时提示用户在设置中安装，当前 apktool 不支持回编译。" +
                     "读取图片内容调用 read_image；同一轮最多读取一张，观察返回内容后再读下一张。" +
                     executionContext?.let { "\n" + it.description(rootAvailable) }.orEmpty(),

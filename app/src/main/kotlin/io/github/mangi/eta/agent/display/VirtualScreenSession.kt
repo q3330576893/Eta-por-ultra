@@ -11,10 +11,12 @@ import io.github.mangi.eta.agent.runtime.AgentExecutionService
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import java.io.BufferedReader
 import java.io.BufferedWriter
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicReference
 import java.util.UUID
 import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -53,6 +55,26 @@ internal object VirtualScreenSession {
 
     /** owner → 屏。LinkedHashMap 保持创建顺序，回收时先尝试最早的。 */
     private val sessions = LinkedHashMap<String, Session>()
+
+    /** 只用于锁外中断 transport；有序会话/焦点状态仍由 [lock] 保护。 */
+    private val cancellationTargets = ConcurrentHashMap<String, Session>()
+
+    private data class AdmissionState(val epoch: Long = 0, val revokers: Int = 0)
+    private val admission = AtomicReference(AdmissionState())
+
+    /** null 记住调用发生于撤销期间；即使稍后重新开放，也不接受这次旧准入。 */
+    internal fun captureAdmission(): Long? = admission.get().takeIf { it.revokers == 0 }?.epoch
+
+    private fun checkAdmission(epoch: Long?) {
+        val current = admission.get()
+        check(epoch != null && current.revokers == 0 && current.epoch == epoch) { "DISPLAY_CANCELLED" }
+    }
+
+    /** execute 在等待全局锁前捕获准入；create 的阻塞启动不改变这个 token。 */
+    internal fun <T> withSessionAdmission(block: (Long?) -> T): T {
+        val epoch = captureAdmission()
+        return synchronized(lock) { block(epoch) }
+    }
 
     /** 焦点屏镜像：浮窗与查看页只订阅它。 */
     private val viewerState = MutableStateFlow(VirtualScreenViewerState())
@@ -155,7 +177,30 @@ internal object VirtualScreenSession {
         Thread(r, "eta-display-cleanup").apply { isDaemon = true }
     }
 
-    private class Session(
+    /** destroy 也可能阻塞；每个终止独立调度，不占 timer 或 Reader.close 的单线程队列。 */
+    private val terminations = Executors.newCachedThreadPool { r ->
+        Thread(r, "eta-display-terminate").apply { isDaemon = true }
+    }
+
+    private fun scheduleDeadline(action: () -> Unit): AutoCloseable {
+        val deadline = deadlines.schedule({ action() }, 15, TimeUnit.SECONDS)
+        return AutoCloseable { deadline.cancel(false) }
+    }
+
+    internal class ResourceReleases(
+        val wakeLock: (Session) -> Unit = { VirtualScreenWakeLock.closed(it.id) },
+        val notification: (Session) -> Unit = { VirtualScreenNotification.cancel(it.context, it.id) },
+        val executionLease: (Session) -> Unit = { AgentExecutionService.release("virtual-screen-${it.id}") },
+    )
+
+    private fun releaseSessionResources(session: Session, releases: ResourceReleases) {
+        // 每项独立尝试；某项失败也不跳过余项，Session 的 cleanupStarted 保证只进入一次。
+        runCatching { releases.wakeLock(session) }
+        runCatching { releases.notification(session) }
+        runCatching { releases.executionLease(session) }
+    }
+
+    internal class Session(
         val context: Context,
         val owner: String,
         val process: java.lang.Process,
@@ -165,11 +210,90 @@ internal object VirtualScreenSession {
         var height: Int,
         val allowOff: Boolean,
         runId: String?,
+        private val deadlineScheduler: (() -> Unit) -> AutoCloseable = ::scheduleDeadline,
+        private val resourceReleases: ResourceReleases = ResourceReleases(),
+        internal val admissionEpoch: Long? = captureAdmission(),
     ) {
         val id = UUID.randomUUID().toString()
         var displayId: Int = -1
         val closed = AtomicBoolean()
+        private val cleanupStarted = AtomicBoolean()
         val runLease = VirtualScreenRunLease(runId)
+        private val inputGeneration = AtomicLong()
+        private val inputSequence = AtomicLong()
+        private val inputIdentityLock = Any()
+        private val inputBinding = AtomicReference<VirtualScreenInputBinding?>(null)
+        @Volatile private var inputProtocolReady = false
+
+        fun negotiateInput(response: JSONObject) {
+            inputProtocolReady = VirtualScreenInputProtocol.supports(response) && response.optString("inputSessionId") == id
+        }
+
+        fun inputProtocolAvailable(): Boolean = inputProtocolReady
+
+        fun currentInputBinding(): VirtualScreenInputBinding? = inputBinding.get().takeIf { !closed.get() }
+
+        fun isInputBindingCurrent(binding: VirtualScreenInputBinding): Boolean =
+            !closed.get() && inputProtocolReady && cancellationTargets[owner] === this &&
+                inputBinding.get() == binding && binding.sessionId == id
+
+        fun invalidateInput(binding: VirtualScreenInputBinding) {
+            inputBinding.compareAndSet(binding, null)
+        }
+
+        /** Each bind consumes a generation, including an unsuccessful handshake. IO caller only. */
+        fun bindInput(): VirtualScreenInputBindResult = synchronized(lock) {
+            if (!inputProtocolReady) return@synchronized VirtualScreenInputBindResult(null, "INPUT_LEGACY", legacy = true)
+            if (closed.get() || cancellationTargets[owner] !== this) return@synchronized VirtualScreenInputBindResult(null, "INPUT_BINDING_STALE")
+            inputBinding.set(null)
+            val generation = inputGeneration.incrementAndGet()
+            if (generation <= 0) return@synchronized VirtualScreenInputBindResult(null, "INPUT_GENERATION_EXHAUSTED")
+            val binding = VirtualScreenInputBinding(VirtualScreenInputProtocol.VERSION, id, generation)
+            try {
+                val response = exchange(VirtualScreenInputProtocol.bindRequest(binding))
+                if (!VirtualScreenInputProtocol.parseBind(binding, response) || closed.get() || cancellationTargets[owner] !== this) {
+                    return@synchronized VirtualScreenInputBindResult(null, "INPUT_BIND_REJECTED")
+                }
+                synchronized(inputIdentityLock) { inputSequence.set(0); inputBinding.set(binding) }
+                VirtualScreenInputBindResult(binding, "INPUT_BOUND")
+            } catch (_: Exception) {
+                abortTransport() // Never retry a handshake against an uncertain stream/helper identity.
+                VirtualScreenInputBindResult(null, "INPUT_BIND_UNKNOWN")
+            }
+        }
+
+        fun newInputEnvelope(binding: VirtualScreenInputBinding, args: JSONObject): VirtualScreenInputEnvelope? = synchronized(inputIdentityLock) {
+            if (!isInputBindingCurrent(binding) || inputSequence.get() == Long.MAX_VALUE) return@synchronized null
+            val sequence = inputSequence.get() + 1
+            val envelope = runCatching { VirtualScreenInputProtocol.envelope(binding, sequence, args) }.getOrNull()
+                ?: return@synchronized null
+            inputSequence.set(sequence)
+            envelope
+        }
+
+        fun dispatchInput(binding: VirtualScreenInputBinding, envelope: VirtualScreenInputEnvelope): VirtualScreenInputAck {
+            fun result(state: VirtualScreenInputTerminal, code: String) = VirtualScreenInputProtocol.terminal(envelope, state, code)
+            if (binding != envelope.binding || !isInputBindingCurrent(binding)) return result(VirtualScreenInputTerminal.CANCELLED, "INPUT_BINDING_STALE")
+            return try {
+                val response = exchangeRequest(envelope.toRequest(), envelope) {}
+                if (!isInputBindingCurrent(binding)) result(VirtualScreenInputTerminal.UNKNOWN, "INPUT_BINDING_RETIRED") else {
+                    VirtualScreenInputProtocol.parseAck(envelope, response)
+                        ?: result(VirtualScreenInputTerminal.UNKNOWN, "INPUT_ACK_MISMATCH")
+                }
+            } catch (error: InputExchangeException) {
+                val state = when {
+                    error.timedOut -> VirtualScreenInputTerminal.TIMED_OUT
+                    !error.sent -> VirtualScreenInputTerminal.CANCELLED
+                    else -> VirtualScreenInputTerminal.UNKNOWN
+                }
+                abortTransport()
+                result(state, if (error.timedOut) "INPUT_TIMED_OUT" else if (error.sent) "INPUT_RESULT_UNKNOWN" else "INPUT_CANCELLED")
+            } catch (_: Exception) {
+                result(VirtualScreenInputTerminal.UNKNOWN, "INPUT_RESULT_UNKNOWN")
+            }
+        }
+
+        private class InputExchangeException(val timedOut: Boolean, val sent: Boolean, cause: Exception) : Exception(cause)
 
         /** 这块屏自己的视图状态；只有它是焦点时才抄到外层的 [viewerState]。 */
         val viewer = MutableStateFlow(
@@ -179,33 +303,94 @@ internal object VirtualScreenSession {
             ),
         )
 
-        fun close() {
+        /** timer/取消线程只 CAS 并提交一次；阻塞的 destroy 不阻止别的会话超时。 */
+        fun abortTransport() {
             if (!closed.compareAndSet(false, true)) return
-            synchronized(lock) {
-                if (sessions[owner] === this) sessions.remove(owner)
-                if (focusedOwner == owner) {
-                    focusedOwner = sessions.keys.lastOrNull()
+            inputBinding.set(null)
+            terminations.execute {
+                try {
+                    runCatching { process.destroy() }.onFailure {
+                        runCatching { process.destroyForcibly() }
+                    }
+                } finally {
+                    try {
+                        cleanup.execute {
+                            runCatching { process.outputStream.close() }
+                            runCatching { input.close() }
+                            runCatching { output.close() }
+                        }
+                    } finally {
+                        // 状态回收不排在 Reader.close 后面，也不在唯一的 timer 线程上等待。
+                        close()
+                    }
                 }
-                // 无条件重算：早前只在「自己是 focused」时更新，导致非 focus 的会话关闭后
-                // 对外状态仍指向已销毁的 display，悬浮窗就定格在最后一帧（实测卡死）。
-                viewerState.value = focusedOwner?.let { sessions[it]?.viewer?.value } ?: VirtualScreenViewerState()
+            }
+        }
+
+        fun close() {
+            abortTransport()
+            synchronized(lock) {
+                if (!cleanupStarted.compareAndSet(false, true)) return
+                cancellationTargets.remove(owner, this)
+                // 迟到的旧 helper 退出/timeout 只释放旧 UUID 的资源，不改同 owner 的新屏。
+                if (sessions[owner] === this) {
+                    sessions.remove(owner)
+                    if (focusedOwner == owner) focusedOwner = sessions.keys.lastOrNull()
+                    viewerState.value = focusedOwner?.let { sessions[it]?.viewer?.value }
+                        ?: VirtualScreenViewerState()
+                }
             }
             viewer.update { it.copy(display = null, gesture = null, activeRunId = null) }
-            VirtualScreenNotification.cancel(context, id)
-            AgentExecutionService.release("virtual-screen-$id")
-            // 不等待 execute 持有的锁或正在读取的帧；主线程取消必须立即返回。
-            process.destroy()
-            cleanup.execute {
-                runCatching { process.outputStream.close() }
-                runCatching { input.close() }
-                runCatching { output.close() }
+            releaseSessionResources(this, resourceReleases)
+        }
+
+        /** create 与后续指令共用原有 JSON 行写入/读取语义，仍由同一把锁串行。 */
+        fun exchange(args: JSONObject, onSent: () -> Unit = {}): JSONObject = exchangeRequest(args, null, onSent)
+
+        private fun exchangeRequest(args: JSONObject, expected: VirtualScreenInputEnvelope?, onSent: () -> Unit): JSONObject = synchronized(lock) {
+            check(!closed.get()) { "DISPLAY_GONE" }
+            checkAdmission(admissionEpoch)
+            val timedOut = AtomicBoolean()
+            var sent = false
+            val deadline = deadlineScheduler { timedOut.set(true); abortTransport() }
+            try {
+                checkAdmission(admissionEpoch)
+                check(!closed.get()) { "DISPLAY_CANCELLED" }
+                if (expected != null) check(isInputBindingCurrent(expected.binding)) { "INPUT_BINDING_STALE" }
+                sent = true // A failed write/flush can still have partially reached the helper.
+                input.write(args.toString()); input.newLine(); input.flush()
+                onSent()
+                readResponse(output, expected).also { check(!closed.get()) { "DISPLAY_CANCELLED" } }
+            } catch (error: Exception) {
+                if (expected != null) throw InputExchangeException(timedOut.get(), sent, error)
+                throw error
+            } finally {
+                deadline.close()
+                if (closed.get()) close()
             }
         }
     }
 
-    /** 把某块屏的状态抄到外层镜像（仅当它是焦点）。 */
+    /** create 携带启动前 token 提交；撤销期间迟到的进程只终止，不进入会话表/请求读写。 */
+    internal fun attachSession(current: Session) = synchronized(lock) {
+        try {
+            check(!current.closed.get()) { "DISPLAY_GONE" }
+            checkAdmission(current.admissionEpoch)
+            sessions[current.owner] = current
+            cancellationTargets[current.owner] = current
+            checkAdmission(current.admissionEpoch)
+            if (focusedOwner == current.owner) viewerState.value = current.viewer.value else focus(current)
+        } catch (failure: Exception) {
+            current.close()
+            throw failure
+        }
+    }
+
+    /** 把仍在表内的当前实例抄到焦点镜像，旧 helper 的迟到更新不得覆盖替代屏。 */
     private fun publish(session: Session) {
-        if (focusedOwner == session.owner) viewerState.value = session.viewer.value
+        if (focusedOwner == session.owner && cancellationTargets[session.owner] === session && !session.closed.get()) {
+            viewerState.value = session.viewer.value
+        }
     }
 
     /** 切焦点：浮窗/查看页立刻换成这块屏。 */
@@ -257,7 +442,6 @@ internal object VirtualScreenSession {
      */
     fun prepareForRun(owner: String, runId: String): Boolean = synchronized(lock) {
         sessions[owner]?.takeIf { it.closed.get() || !it.process.isAlive }?.let { stale ->
-            sessions.remove(owner)
             stale.close()
         }
 
@@ -385,8 +569,9 @@ internal object VirtualScreenSession {
         appRestartApproved: Boolean = false,
         /** true = 用户在悬浮窗/查看页里的手动输入；不参与注入门控。 */
         manual: Boolean = false,
-    ): AgentModelClient.ToolResult = synchronized(lock) {
+    ): AgentModelClient.ToolResult = withSessionAdmission { admissionEpoch ->
         try {
+            checkAdmission(admissionEpoch)
             if (appContext == null) appContext = context.applicationContext
             check(!isCancelled()) { "DISPLAY_CANCELLED" }
             require(android.os.Build.VERSION.SDK_INT >= 34) { "DEVICE_UNSUPPORTED" }
@@ -409,7 +594,6 @@ internal object VirtualScreenSession {
             if (action == "create") {
                 require(owner.isNotBlank()) { "DISPLAY_OWNER_REQUIRED" }
                 sessions[owner]?.takeIf { it.closed.get() || !it.process.isAlive }?.let { stale ->
-                    sessions.remove(owner)
                     stale.close()
                 }
                 require(sessions[owner] == null) { "DISPLAY_ALREADY_ACTIVE" }
@@ -465,10 +649,12 @@ internal object VirtualScreenSession {
                 }.apply { isDaemon = true; start() }
                 val input = process.outputStream.bufferedWriter()
                 val output = process.inputStream.bufferedReader()
-                val current = Session(context.applicationContext, owner, process, input, output, width, height, allowOff, runId)
-                sessions[owner] = current
-                focus(current)
-                VirtualScreenWakeLock.sync(context, settings.virtualScreenKeepScreenOn)
+                val current = Session(
+                    context.applicationContext, owner, process, input, output, width, height, allowOff, runId,
+                    admissionEpoch = admissionEpoch,
+                )
+                attachSession(current)
+                VirtualScreenWakeLock.opened(context, current.id, settings.virtualScreenKeepScreenOn)
                 Thread {
                     val exitCode = runCatching { process.waitFor() }.getOrDefault(-1)
                     // 退出码是判断 native 崩溃还是被系统回收的唯一线索，必须留下。
@@ -484,9 +670,8 @@ internal object VirtualScreenSession {
                     AgentExecutionService.release("virtual-screen-${current.id}")
                     current.close(); error("DISPLAY_CANCELLED")
                 }
-                val deadline = deadlines.schedule({ current.close() }, 15, TimeUnit.SECONDS)
                 val response = try {
-                    input.write(
+                    current.exchange(
                         JSONObject().put("action", "create").put("width", width)
                             .put("height", height).put("density", density)
                             // 显示尺寸由 App 下发：helper 是 app_process 起的，
@@ -496,6 +681,8 @@ internal object VirtualScreenSession {
                             .put("displayHeight", mainScreenHeight(context))
                             .put("displayDensity", mainScreenDensity(context))
                             .put("sessionId", current.id)
+                            .put("inputProtocolVersion", VirtualScreenInputProtocol.VERSION)
+                            .put("inputCapabilities", org.json.JSONArray(VirtualScreenInputProtocol.CAPABILITIES.toList()))
                             .put("owner", owner)
                             .put("selfPackage", context.packageName)
                             .put("surfaceToken", VirtualScreenHostSurfaces.token)
@@ -508,15 +695,11 @@ internal object VirtualScreenSession {
                             .put("watchMode", watchProfile != null)
                             .put("activeRun", runId != null)
                             .put("allowScreenOff", allowOff)
-                            .put("mainScreenLocked", mainScreenLocked(context)).toString()
-                    ); input.newLine(); input.flush()
-                    VscrDiag.line("create 已发送，等待 helper 响应")
-                    readResponse(output)
+                            .put("mainScreenLocked", mainScreenLocked(context))
+                    ) { VscrDiag.line("create 已发送，等待 helper 响应") }
                 } catch (error: Exception) {
                     VscrDiag.line("create 等待失败: " + error.message)
                     current.close(); throw error
-                } finally {
-                    deadline.cancel(false)
                 }
                 VscrDiag.line("helper 响应: " + response.toString().take(300))
                 if (!response.optBoolean("ok") || response.optInt("displayId") <= 0 || current.closed.get()) {
@@ -524,6 +707,7 @@ internal object VirtualScreenSession {
                     error(response.optString("code", "ROOT_DISPLAY_UNAVAILABLE"))
                 }
                 current.displayId = response.getInt("displayId")
+                current.negotiateInput(response)
                 // helper 用宿主面建屏成功才允许界面切直通；否则保持整帧管线。
                 VirtualScreenHostSurfaces.setLive(owner, response.optBoolean("direct"))
                 current.viewer.value = VirtualScreenViewerState(
@@ -549,20 +733,25 @@ internal object VirtualScreenSession {
                     VirtualScreenNotification.cancel(context, current.id)
                     error("DISPLAY_CANCELLED")
                 }
-                return@synchronized AgentModelClient.ToolResult(response.toString())
+                return@withSessionAdmission AgentModelClient.ToolResult(response.toString())
             }
             val current = sessions[owner] ?: error("NO_VIRTUAL_SCREEN")
             require(!current.closed.get() && current.process.isAlive) { "DISPLAY_GONE" }
             require(!current.allowOff || settings.virtualScreenOffEnabled) { "SCREEN_OFF_PERMISSION_REQUIRED" }
             focus(current)
-            val timeout = deadlines.schedule({ current.close() }, 15, TimeUnit.SECONDS)
-            val result = try {
-                publishGesture(current, args)
-                current.input.write(args.toString()); current.input.newLine(); current.input.flush()
-                readResponse(current.output)
-            } finally {
-                timeout.cancel(false)
-            }
+            publishGesture(current, args)
+            val result = if (action in VirtualScreenInputProtocol.INPUT_ACTIONS) {
+                if (!current.inputProtocolAvailable()) {
+                    current.exchange(args).put("inputLegacy", true).put("verified", false)
+                } else {
+                    val binding = current.currentInputBinding() ?: current.bindInput().binding
+                    if (binding == null) JSONObject().put("ok", false).put("code", "INPUT_BIND_REQUIRED").put("verified", false) else {
+                        val envelope = current.newInputEnvelope(binding, args)
+                        if (envelope == null) JSONObject().put("ok", false).put("code", "INPUT_ARGUMENT_REJECTED").put("verified", false)
+                        else VirtualScreenInputProtocol.response(envelope, current.dispatchInput(binding, envelope)).put("displayId", current.displayId)
+                    }
+                }
+            } else current.exchange(args)
             if (result.optBoolean("ok")) {
                 // 横屏应用会让 Root 进程把 display 换成横屏尺寸，这里同步尺寸供小窗、坐标系与截图共用。
                 val nextWidth = result.optInt("width", 0)
@@ -591,7 +780,7 @@ internal object VirtualScreenSession {
                 publish(current)
             }
             if (action == "close") {
-                current.close(); sessions.remove(owner)
+                current.close()
             }
             val encoded = result.optString("image")
             result.remove("image")
@@ -613,7 +802,6 @@ internal object VirtualScreenSession {
                 if (current.closed.get() || !current.process.isAlive ||
                     error.message in setOf("ROOT_REQUIRED", "VIRTUAL_SCREEN_DISABLED", "SCREEN_OFF_PERMISSION_REQUIRED")) {
                     current.close()
-                    sessions.remove(owner)
                 }
             }
             AgentModelClient.ToolResult(
@@ -667,6 +855,34 @@ internal object VirtualScreenSession {
         execute(context, target.owner, JSONObject().put("action", "observe").put("afterFrameId", afterFrameId))
     }
 
+    /** Blocking handshake: callers bind on an IO worker and capture this result for their host. */
+    fun bindInput(sessionId: String): VirtualScreenInputBindResult {
+        val current = cancellationTargets.values.firstOrNull { it.id == sessionId }
+            ?: return VirtualScreenInputBindResult(null, "INPUT_BINDING_STALE")
+        return current.bindInput()
+    }
+
+    fun currentInputBinding(sessionId: String): VirtualScreenInputBinding? =
+        cancellationTargets.values.firstOrNull { it.id == sessionId }?.currentInputBinding()
+
+    /** This path does not wait on the global transport lock. */
+    fun isInputBindingCurrent(binding: VirtualScreenInputBinding): Boolean =
+        cancellationTargets.values.firstOrNull { it.id == binding.sessionId }?.isInputBindingCurrent(binding) == true
+
+    fun invalidateInput(binding: VirtualScreenInputBinding) {
+        cancellationTargets.values.firstOrNull { it.id == binding.sessionId }?.invalidateInput(binding)
+    }
+
+    fun newInputEnvelope(binding: VirtualScreenInputBinding, args: JSONObject): VirtualScreenInputEnvelope? =
+        cancellationTargets.values.firstOrNull { it.id == binding.sessionId }?.newInputEnvelope(binding, args)
+
+    fun dispatchInput(binding: VirtualScreenInputBinding, envelope: VirtualScreenInputEnvelope): VirtualScreenInputAck {
+        val current = cancellationTargets.values.firstOrNull { it.id == binding.sessionId }
+            ?: return VirtualScreenInputProtocol.terminal(envelope, VirtualScreenInputTerminal.CANCELLED, "INPUT_BINDING_STALE")
+        return current.dispatchInput(binding, envelope)
+    }
+
+    /** Legacy caller has no captured host generation; it cannot assert strong IME acknowledgement. */
     fun inputForViewer(context: Context, sessionId: String, args: JSONObject): AgentModelClient.ToolResult = synchronized(lock) {
         val current = sessions.values.firstOrNull { it.id == sessionId }
         if (current == null || args.optString("action") !in setOf("tap", "swipe", "long_press", "back", "key", "switch_task", "text", "touch", "ime")) {
@@ -752,32 +968,32 @@ internal object VirtualScreenSession {
     )
 
     fun closeOwner(owner: String) {
-        synchronized(lock) {
-            sessions[owner]?.let { current ->
-                sessions.remove(owner)
-                current.close()
-            }
-            // 多开：还有别的屏在跑就别放开唤醒锁。
-            if (sessions.isEmpty()) VirtualScreenWakeLock.release()
-        }
+        // execute 可能正持锁读 pipe；取消查找不能排在它后面。
+        cancellationTargets[owner]?.close()
     }
 
     fun revokePermission() {
-        synchronized(lock) {
-            val all = sessions.values.toList()
-            sessions.clear()
-            focusedOwner = null
-            viewerState.value = VirtualScreenViewerState()
-            all.forEach { it.close() }
-            VirtualScreenWakeLock.release()
+        // 先推进 epoch/关闭准入，再查取消索引或等待全局锁；不增加相反方向的锁。
+        admission.updateAndGet { it.copy(epoch = it.epoch + 1, revokers = it.revokers + 1) }
+        try {
+            cancellationTargets.values.toList().forEach { it.abortTransport() }
+            synchronized(lock) {
+                sessions.values.toList().forEach { it.close() }
+            }
+        } finally {
+            // 并发撤销各自退出；直到最后一项结束才允许新的 execute 准入。
+            admission.updateAndGet { it.copy(revokers = it.revokers - 1) }
         }
     }
 
-    private fun readResponse(output: BufferedReader): JSONObject {
+    private fun readResponse(output: BufferedReader, expected: VirtualScreenInputEnvelope? = null): JSONObject {
         repeat(20) {
             val line = output.readLine() ?: error("ROOT_DISPLAY_DISCONNECTED")
             require(line.length <= 2_800_000) { "DISPLAY_OUTPUT_TOO_LARGE" }
-            if (line.startsWith("ETA_DISPLAY_RESULT:")) return JSONObject(line.removePrefix("ETA_DISPLAY_RESULT:"))
+            if (line.startsWith("ETA_DISPLAY_RESULT:")) {
+                val response = JSONObject(line.removePrefix("ETA_DISPLAY_RESULT:"))
+                if (expected == null || VirtualScreenInputProtocol.parseAck(expected, response) != null) return response
+            }
         }
         error("DISPLAY_OUTPUT_INVALID")
     }

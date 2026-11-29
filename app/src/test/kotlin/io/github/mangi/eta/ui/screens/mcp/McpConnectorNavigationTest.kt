@@ -21,7 +21,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 @RunWith(EtaRobolectricTestRunner::class)
-@Config(sdk = [36], application = Application::class, qualifiers = "w320dp-h568dp-mdpi")
+@Config(sdk = [36], application = Application::class, qualifiers = "zh-rCN-w320dp-h568dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class McpConnectorNavigationTest {
     @Test

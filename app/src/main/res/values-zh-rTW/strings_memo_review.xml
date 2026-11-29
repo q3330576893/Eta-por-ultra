@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_saved">候選內容已寫入記憶</string>
+    <string name="review_discarded">已捨棄候選內容</string>
+    <string name="review_expired">這項複盤已處理或已過期</string>
+    <string name="review_failed">處理失敗，候選內容仍保留；請重試或選擇略過</string>
+    <string name="review_working">正在處理…</string>
+</resources>

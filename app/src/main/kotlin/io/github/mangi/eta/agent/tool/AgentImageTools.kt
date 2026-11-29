@@ -19,7 +19,11 @@ internal class AgentImageTools(
     private val root: BoundedRootCommandExecutor,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
 ) {
-    fun readImage(args: JSONObject): AgentModelClient.ToolResult {
+    fun readImage(
+        args: JSONObject,
+        modelConfig: AgentModelClient.ModelConfig? = null,
+    ): AgentModelClient.ToolResult {
+        AgentVisionPreflight.failure(modelConfig)?.let { return it.toToolResult().copy(sensitive = true) }
         val source = args.getString("path").removePrefix("file://")
         val sourceKind = when {
             source.startsWith("content://") -> ImageSourceKind.ContentUri

@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_settings_title">Weather forecast</string>
+    <string name="weather_settings_entry_summary">Set a preferred location and use your current location for weather queries</string>
+    <string name="weather_settings_group_location">Preferred location</string>
+    <string name="weather_settings_current_city_none">No location selected</string>
+    <string name="weather_settings_coordinates">Coordinates: %1$s, %2$s</string>
+    <string name="weather_settings_updated_at">Updated at %1$s</string>
+    <string name="weather_settings_change_city">Change location</string>
+    <string name="weather_settings_change_city_summary">Enter a province, city, district, county, or town to search for and select a precise location</string>
+    <string name="weather_settings_search_hint">Enter a province, city, district, county, or town</string>
+    <string name="weather_settings_search">Search</string>
+    <string name="weather_settings_searching">Searching for locations…</string>
+    <string name="weather_settings_search_empty">Location not found. Add a province, city, district, or county and try again.</string>
+    <string name="weather_settings_search_too_short">Enter at least 2 characters</string>
+    <string name="weather_settings_search_failed">Search failed: the network timed out or the service is temporarily unavailable. Please try again later.</string>
+    <string name="weather_settings_location_unavailable">Location unavailable. Enable system location services, or try again near a window or outdoors. You can also select a preferred location first.</string>
+    <string name="weather_settings_rate_limited">Too many location requests. Please try again later.</string>
+    <string name="weather_settings_coordinates_input">Enter coordinates (latitude, longitude)</string>
+    <string name="weather_settings_coordinates_save">Save coordinate location</string>
+    <string name="weather_settings_coordinates_invalid">Invalid coordinates. Enter a latitude from -90 to 90 and a longitude from -180 to 180.</string>
+    <string name="weather_settings_current_location_refreshing">Getting current location…</string>
+    <string name="weather_settings_current_location_ready">Current location found: %1$s</string>
+    <string name="weather_settings_group_preference">Weather query preferences</string>
+    <string name="weather_settings_use_current_location">Use current location for weather queries</string>
+    <string name="weather_settings_use_current_location_summary">When enabled, asking about the weather returns a forecast for your current location. If location permission is missing or location is unavailable, use your preferred location instead.</string>
+    <string name="weather_settings_location_permission_title">Location permission not granted</string>
+    <string name="weather_settings_location_permission_summary">“Allow only while using the app” location permission is required to get weather for your current location. Enable it in system settings, then return here.</string>
+    <string name="weather_settings_open_app_details">Open app settings</string>
+    <string name="weather_settings_group_actions">Actions</string>
+    <string name="weather_settings_refresh">Refresh manually</string>
+    <string name="weather_settings_refresh_done">Refresh time recorded</string>
+    <string name="weather_settings_switch_on">On</string>
+    <string name="weather_settings_switch_off">Off</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="vision_router_title">Explicit visual model (off by default)</string>
+    <string name="vision_router_details">Only tasks containing images send a constrained observation to this saved target. Attachments, image reading and screenshots share the rule; text stays on the current model. No target is selected automatically. Clearing restores current-model image rules.</string>
+    <string name="vision_router_off">Visual routing is off</string>
+    <string name="vision_router_unavailable">The visual target is disabled, missing or unconfirmed. Input is retained. Select a target again or clear routing, then restore input to retry.</string>
+    <string name="vision_router_target">Visual target: %1$s / %2$s (provider=%3$s, entry=%4$s)</string>
+    <string name="vision_router_use_current">Select this saved entry as the visual target</string>
+    <string name="vision_router_clear">Clear visual target</string>
+    <string name="vision_router_save_failed">This entry is unsaved, disabled or lacks confirmed image support. The visual target was not updated.</string>
+</resources>

@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository
 
 import android.content.SharedPreferences
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.ModelRetryPolicyStore
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.GeminiProviderSetting
@@ -138,7 +139,7 @@ internal object RuntimeConfigRepository {
         val settings = ProviderRepository.repairSelection()
         val provider = settings.selectedProviderId?.let { ProviderRepository.providerById(it) } ?: return null
         val model = provider.selectedOrFirstModel(settings.selectedModelId) ?: return null
-        return buildRuntimeConfig(provider, model)
+        return VisionRoutingRepository.default().attach(buildRuntimeConfig(provider, model))
     }
 
     /**
@@ -163,7 +164,7 @@ internal object RuntimeConfigRepository {
     suspend fun runtimeConfigFor(modelId: String?): AgentModelClient.ModelConfig? {
         ProviderRepository.ensureBuiltInsMerged()
         ProviderRepository.allProviders().enabledModel(modelId)?.let { (provider, model) ->
-            return buildRuntimeConfig(provider, model)
+            return VisionRoutingRepository.default().attach(buildRuntimeConfig(provider, model))
         }
         return currentRuntimeConfig()
     }
@@ -182,7 +183,7 @@ internal object RuntimeConfigRepository {
         val model = provider.models.firstOrNull {
             it.isEnabled && it.modelId == modelName && (modelEntryId.isEmpty() || it.id == modelEntryId)
         } ?: return null
-        return buildRuntimeConfig(provider, model)
+        return VisionRoutingRepository.default().attach(buildRuntimeConfig(provider, model))
     }
 
     suspend fun syncToRemotePreferences(service: XposedService?): Boolean {
@@ -208,7 +209,12 @@ internal object RuntimeConfigRepository {
         val profile = ProviderConnectionProfile.forAuthMode(provider.authMode)
         val endpointMode = profile?.endpointMode ?: provider.endpointMode()
         val reasoningCapabilities = reasoningCapabilities(provider, model)
+        val retryPolicy = ModelRetryPolicyStore.load().normalized()
         return AgentModelClient.ModelConfig(
+            retryMaxAttempts = retryPolicy.maxAttempts,
+            retryBaseDelayMs = retryPolicy.baseDelayMs,
+            retryMaxDelayMs = retryPolicy.maxDelayMs,
+            retryTotalBudgetMs = retryPolicy.totalBudgetMs,
             providerId = provider.id,
             providerName = provider.name,
             providerType = profile?.providerType ?: provider.runtimeProviderType,
@@ -220,6 +226,8 @@ internal object RuntimeConfigRepository {
             modelEntryId = model.id,
             modelDisplayName = model.displayName.trim(),
             contextWindow = model.effectiveContextWindow,
+            visionSupport = model.effectiveVision,
+            visionCapabilitySource = model.visionCapabilitySource,
             autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
             subagentTools = Prefs.isEnabled(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             systemPrompt = systemPrompt,

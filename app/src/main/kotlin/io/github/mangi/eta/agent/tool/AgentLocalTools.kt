@@ -120,6 +120,7 @@ internal class AgentLocalTools(
     private val virtualScreenOwner: String = browserRunId,
     private val isRunCancelled: () -> Boolean = { false },
     initialVirtualRouting: Boolean = VirtualScreenSession.isOwnedBy(virtualScreenOwner),
+    private val modelConfig: AgentModelClient.ModelConfig? = null,
     private val virtualSessionAdmission: (String, String) -> Boolean = VirtualScreenSession::prepareForRun,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
@@ -311,6 +312,16 @@ internal class AgentLocalTools(
                     )
                 }
             }
+            if (toolCall.name in setOf("read_image", "observe_screen", "virtual_screen")) {
+                AgentVisionPreflight.failure(modelConfig)?.let { failure ->
+                    val explicitImage = toolCall.name == "read_image" ||
+                        (toolCall.name == "observe_screen" && args.optBoolean("include_screenshot", false)) ||
+                        (toolCall.name == "virtual_screen" && args.optString("action").trim().equals("observe", ignoreCase = true))
+                    if (explicitImage) return@runCatching failure.toToolResult()
+                    // Keep textual UI-tree observation; prevent the virtual empty-tree screenshot fallback.
+                    if (toolCall.name == "observe_screen") args.put("include_screenshot", false)
+                }
+            }
             if (!virtualUi && toolCall.name in setOf("tap_area", "swipe")) {
                 listOf("x1", "y1", "x2", "y2").forEach { args.getInt(it) }
                 if (args.optString("coordinate_space") !in setOf("normalized", "screen", "screenshot")) {
@@ -387,7 +398,7 @@ internal class AgentLocalTools(
                 in DEVICE_TOOL_NAMES ->
                     structuredDeviceTools.execute(toolCall.name, args)
                         ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具"))
-                "read_image" -> fileVisionTool { imageTools.readImage(args) }
+                "read_image" -> fileVisionTool { imageTools.readImage(args, modelConfig) }
                 in AgentTerminalToolCatalog.names -> textResult(terminalTool {
                     if (toolCall.name == "terminal" && args.optString("action").equals("check_root", ignoreCase = true)) checkRoot()
                     else terminalController.executeTool(toolCall.name, args)
@@ -420,7 +431,8 @@ internal class AgentLocalTools(
                     message = throwable.message ?: throwable.javaClass.simpleName
                 )
             )
-        }.let { result ->
+        }.let { rawResult ->
+            val result = AgentVisionPreflight.filterResult(modelConfig, rawResult)
             taskWorkspaceTools.recordResult(toolCall, result)
             if (result.sensitive || !AgentSensitiveToolPolicy.isSensitive(toolCall.name)) {
                 result

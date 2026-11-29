@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="voice_continuous_title">Continuous conversation</string>
+    <string name="voice_continuous_summary">Keeps listening with offline Chinese Vosk only while the capsule is visible. First use downloads a model of about 44 MB on demand; continuous conversation works offline after setup. Listening resumes for the next turn after each utterance. When echo cancellation or headphone routing is ready, you can interrupt to stop speech playback. Opening the keyboard, turning off the screen, or closing the window pauses listening.</string>
+    <string name="voice_continuous_on">Continuous conversation is on</string>
+    <string name="voice_continuous_stop">Listening continuously · Tap to stop</string>
+    <string name="voice_captions_title">Show voice captions</string>
+    <string name="voice_captions_summary">Shows recognized text and the reading position actually reported by the system engine. Audio streams without timing information have no synchronized highlighting.</string>
+    <string name="capsule_context_time">Captured at: %1$s</string>
+    <string name="capsule_context_refresh">Capture the current screen again</string>
+    <string name="capsule_context_disabled">Screen context is off. Tap the button below to enable it.</string>
+    <string name="capsule_context_refreshing">Capturing the screen again…</string>
+    <string name="capsule_context_refresh_failed">Screen capture has not completed. Open the assistant again.</string>
+    <string name="capsule_context_image_available">Screenshot available</string>
+    <string name="capsule_context_image_missing">No screenshot provided by the system</string>
+    <string name="capsule_context_aged">Using the snapshot from when the assistant opened. Capture again if the screen has changed.</string>
+    <string name="capsule_context_preview">Screen snapshot preview</string>
+    <string name="capsule_run_details">Run details</string>
+    <string name="capsule_run_start_failed">Task failed to start. Check your model configuration or try again.</string>
+    <string name="voice_word_times">Word timestamps from the recognizer for this turn</string>
+    <string name="voice_timeline">Voice timeline (since the conversation started)</string>
+    <string name="voice_timeline_user">User utterance</string>
+    <string name="voice_timeline_barge_in">User interruption</string>
+    <string name="voice_timeline_speaking">Speech playback started</string>
+    <string name="voice_timeline_speech_end">Speech playback ended</string>
+</resources>

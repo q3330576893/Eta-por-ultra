@@ -175,6 +175,68 @@ internal object VirtualScreenFloatWindow {
     private var savedFloatWinX = 16
     private var savedFloatWinY = 120
 
+    /** eta14：锚点仓单例（进程内缓存 + DataStore 落盘）。 */
+    private val anchorStore = VirtualScreenSettingsAnchorStore(scope)
+
+    /** eta14：v2 锚点控制器。非空时以 side+fraction 重投影位置，空则退回旧像素逻辑。 */
+    private var placement: VirtualScreenFloatPlacement.Controller? = null
+    /** 拖拽起点（窗口坐标），用于把 UP 落点交给锚点控制器捕获。 */
+    private var dragStartWinX = 0
+    private var dragStartWinY = 0
+    private var dragStartRawX = 0f
+    private var dragStartRawY = 0f
+
+    /** 把当前窗口环境喂给锚点控制器；无窗口/环境无效时安全跳过。 */
+    private fun updatePlacementEnvironment() {
+        val ctx = context ?: return
+        val controller = placement ?: return
+        val env = VirtualScreenFloatWindowEnvironment.current(ctx) ?: return
+        val root = rootView ?: return
+        controller.update(env, isMeasured = root.width > 0 && root.height > 0)
+    }
+
+    /** 环境变化后把窗口重投影到锚点位置；仅在展开态且不在拖拽中生效。 */
+    private fun repositionToAnchor(reason: String) {
+        if (collapsed || takeoverFull) return
+        val controller = placement ?: return
+        val p = lp ?: return
+        updatePlacementEnvironment()
+        val size = VirtualScreenFloatPlacement.Size(p.width, p.height)
+        val next = controller.position(size) ?: return
+        if (next.x != p.x || next.y != p.y) {
+            p.x = next.x; p.y = next.y
+            runCatching { wm?.updateViewLayout(rootView, p) }
+            savedFloatWinX = p.x; savedFloatWinY = p.y
+            VscrDiag.line("锚点重投 来源=$reason x=" + p.x + " y=" + p.y)
+        }
+    }
+
+    /**
+     * eta14：拖拽 UP 落点 → v2 锚点（side+fraction）落盘。
+     * 环境不可用时退回旧像素持久化，行为与旧版完全一致。
+     */
+    private fun capturePlacementAnchor(p: WindowManager.LayoutParams) {
+        val controller = placement
+        if (controller == null) { persistLegacyPosition(p); return }
+        updatePlacementEnvironment()
+        val captured = controller.captureAt(
+            VirtualScreenFloatPlacement.Point(p.x, p.y),
+            VirtualScreenFloatPlacement.Size(p.width, p.height),
+        )
+        if (!captured) persistLegacyPosition(p)
+    }
+
+    /** 旧像素落盘：仅作锚点不可用时的回退路径。 */
+    private fun persistLegacyPosition(p: WindowManager.LayoutParams) {
+        scope.launch {
+            runCatching {
+                SettingsDataStore.updateSettings {
+                    it.copy(virtualScreenFloatWindowPosX = p.x, virtualScreenFloatWindowPosY = p.y)
+                }
+            }
+        }
+    }
+
     private lateinit var scaleDetector: ScaleGestureDetector
     private var curWidthDp = 0
     private var curHeightDp = 0
@@ -273,6 +335,12 @@ internal object VirtualScreenFloatWindow {
         if (context != null) return
         context = appContext.applicationContext
         context?.registerComponentCallbacks(configCallback)
+        // eta14：锚点控制器以旧像素值为 legacy 起点；已有 v2 锚点则直接启用。
+        placement = VirtualScreenFloatPlacement.Controller(
+            store = anchorStore,
+            legacyX = savedFloatWinX,
+            legacyY = savedFloatWinY,
+        )
         if (controlStore == null) {
             val store = AgentControlStore()
             controlStore = store
@@ -283,6 +351,8 @@ internal object VirtualScreenFloatWindow {
             combine(SettingsDataStore.settingsFlow(), VirtualScreenSession.state) { s, v -> s to v }
                 .collect { (settings, vsState) ->
                     cachedSettings = settings
+                    // eta14：把设置流里的锚点原文同步进进程内缓存（首次即 seed）。
+                    anchorStore.seed(settings.virtualScreenFloatWindowAnchor)
                     edgeCollapseEnabled = settings.virtualScreenFloatEdgeCollapseEnabled
                     windowAlpha = settings.virtualScreenFloatWindowAlpha.coerceIn(0.1f, 1.0f)
                     val next = vsState.display
@@ -343,6 +413,7 @@ internal object VirtualScreenFloatWindow {
                         virtualScreenFloatWindowAlpha = 0.85f,
                         virtualScreenFloatWindowPosX = 16,
                         virtualScreenFloatWindowPosY = 120,
+                        virtualScreenFloatWindowAnchor = "",
                     )
                 }
             }
@@ -354,6 +425,8 @@ internal object VirtualScreenFloatWindow {
             curHeightDp = (curWidthDp * (long / short)).roundToInt()
             windowAlpha = 0.85f
             savedFloatWinX = 16; savedFloatWinY = 120
+            // eta14：锚点也一并回到 tombstone，等下一次有效环境再迁移。
+            placement?.reset()
             rootView?.alpha = if (takeoverFull || surfaceView?.direct == true) 1f else windowAlpha
             lp?.x = 16; lp?.y = 120
             innerShortDp = 0f
@@ -385,6 +458,13 @@ internal object VirtualScreenFloatWindow {
         normalizeSize()
         savedFloatWinX = settings.virtualScreenFloatWindowPosX
         savedFloatWinY = settings.virtualScreenFloatWindowPosY
+        // eta14：show 前刷新环境（isMeasured=false）；锚点定位推迟到 addView 之后的 post，
+        // 这里只做环境预热，绝不在环境缺失时 return（否则窗口直接消失）。
+        runCatching {
+            VirtualScreenFloatWindowEnvironment.current(ctx)?.let { env ->
+                placement?.update(env, isMeasured = false)
+            }
+        }
 
         val border = (BORDER_DP * d).roundToInt()
 
@@ -460,6 +540,8 @@ internal object VirtualScreenFloatWindow {
                     imeVisible = v
                     VscrDiag.line("键盘桥 可见=" + v)
                 }
+                // eta14：键盘升降改变可见区，锚点重投影；insets 原样返回不拦截。
+                root.post { repositionToAnchor("ime") }
                 insets
             }
         }
@@ -476,12 +558,24 @@ internal object VirtualScreenFloatWindow {
                 WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
             PixelFormat.TRANSLUCENT
         ).apply { gravity = Gravity.TOP or Gravity.START; x = savedFloatWinX; y = savedFloatWinY }
+        // eta14：show() 早期尝试用锚点定位；环境未就绪时保持 savedFloatWin 值。
+        runCatching {
+            placement?.position(VirtualScreenFloatPlacement.Size(p.width, p.height))?.let { pos ->
+                p.x = pos.x; p.y = pos.y
+                savedFloatWinX = pos.x; savedFloatWinY = pos.y
+            }
+        }
 
         runCatching { wm?.addView(root, p) }.onFailure { info = null; return }
         surface.setDisplayInfo(next)
         root.post { surface.setDisplayInfo(next) }
         rootView = root; surfaceView = surface; triggerBar = trigger; lp = p
         root.postDelayed(dotsHatSync, 200L)
+        // eta14：addView 后环境/测量齐了，第一次按锚点（或迁移 legacy 像素）定位。
+        root.post {
+            updatePlacementEnvironment()
+            repositionToAnchor("show")
+        }
         // 画面里的手指交给灵屏里的应用；白边框才用来移动小窗。
         root.setOnTouchListener { _, ev -> onBorderTouch(ev) }
         startTouchPump()
@@ -714,13 +808,7 @@ internal object VirtualScreenFloatWindow {
                     }
                 } else if (!snapped) {
                     savedFloatWinX = p.x; savedFloatWinY = p.y
-                    scope.launch {
-                        runCatching {
-                            SettingsDataStore.updateSettings {
-                                it.copy(virtualScreenFloatWindowPosX = p.x, virtualScreenFloatWindowPosY = p.y)
-                            }
-                        }
-                    }
+                    capturePlacementAnchor(p)
                 }
             }
         }
@@ -765,13 +853,7 @@ internal object VirtualScreenFloatWindow {
                 } else {
                     if (!snapped) { if (edgeCollapseEnabled) maybeCollapse() else snapToEdge() }
                     savedFloatWinX = p.x; savedFloatWinY = p.y
-                    scope.launch {
-                        runCatching {
-                            SettingsDataStore.updateSettings {
-                                it.copy(virtualScreenFloatWindowPosX = p.x, virtualScreenFloatWindowPosY = p.y)
-                            }
-                        }
-                    }
+                    capturePlacementAnchor(p)
                 }
             }
         }
@@ -812,13 +894,7 @@ internal object VirtualScreenFloatWindow {
                 } else {
                     if (!snapped) { if (edgeCollapseEnabled) maybeCollapse() else snapToEdge() }
                     savedFloatWinX = p.x; savedFloatWinY = p.y
-                    scope.launch {
-                        runCatching {
-                            SettingsDataStore.updateSettings {
-                                it.copy(virtualScreenFloatWindowPosX = p.x, virtualScreenFloatWindowPosY = p.y)
-                            }
-                        }
-                    }
+                    capturePlacementAnchor(p)
                 }
             }
         }
@@ -845,6 +921,8 @@ internal object VirtualScreenFloatWindow {
         borderDrawable?.let { it.cornerRadius = cornerRadiusPx(p.width, p.height) }
         rootView?.invalidateOutline()
         runCatching { wm?.updateViewLayout(rootView, p) }
+        // eta14：尺寸变化后按锚点重定位（折叠/拖拽中由各自路径处理）。
+        repositionToAnchor("size")
     }
 
     /**
@@ -1065,13 +1143,7 @@ internal object VirtualScreenFloatWindow {
                     expand()
                 } else {
                     VscrDiag.line("气泡拖动 y=" + p.y)
-                    scope.launch {
-                        runCatching {
-                            SettingsDataStore.updateSettings {
-                                it.copy(virtualScreenFloatWindowPosX = p.x, virtualScreenFloatWindowPosY = p.y)
-                            }
-                        }
-                    }
+                    capturePlacementAnchor(p)
                 }
                 dragMoved = false
             }

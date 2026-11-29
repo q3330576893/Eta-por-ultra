@@ -1,3 +1,32 @@
+# Eta Ultra 发布说明
+
+## 当前公开发布摘要 — v3.5.6.29
+
+来源：2026-11-28 父侧转交的既有公开发布快照，Actions `46103784089`；本次未重新联网读取、下载或签名验证。完整字段供离线一致性检查，字符串相同不构成 APK 相同。
+
+<!-- eta-release:3.5.6.29:start -->
+### v3.5.6.29
+
+- 发布来源提交：`aea88cc1ea3efe6aaba2097e9f5596b22b1dd586`；versionCode `2026112129`。
+- Android 13+ / ARM64，稳定应用 ID `io.github.mangi.eta`；固定资产 `Eta-Ultra.apk`、`SHA256SUMS.txt`、`release-info.json`。
+- MCP 发现目录提供国内／国外二级页、搜索及场景筛选，配置目录共 34 项。这里描述该版本公开快照；历史开发时点说明单独保留。
+- English: Release v3.5.6.29 identifies source aea88cc1ea3efe6aaba2097e9f5596b22b1dd586 and versionCode 2026112129, with 34 connector configurations and separate China/overseas discovery pages. Verify the fixed APK and metadata together.
+<!-- eta-release:3.5.6.29:end -->
+
+## 未发布草稿 — ETA 2026-11-28
+
+<!-- eta-unreleased:start -->
+本区收集当前工作树的实现回执，不自动进入任何版本正文。发布前必须经人工审阅，把已验收内容移入精确 `eta-release:<version>` 标记；缺少条目时生成器直接失败。
+
+- ETA-01：精确版本发布正文与历史／草稿隔离，离线核对 commit/tag/README/固定资产。
+- ETA-11／10／22：安装包身份与发布核验、网络诊断、设备能力验收的实际状态见本轮回执；Python/JVM/设备/远端证据分别记录。
+- ETA-24：仅显式路径的产物保留计划，默认 dry-run；活跃构建、源码、签名、用户数据与验收证据受保护。
+- 本轮没有公开发布、安装或推送；设备及公网资源缺失的项目保持未测。
+<!-- eta-unreleased:end -->
+
+## 历史原文（按原日期保留，不代表当前发布状态或现有能力）
+
+<!-- eta-history:start -->
 ## Eta Ultra · MCP 二级菜单与国内办公（本地开发，2026-11-28）
 
 - 发现目录拆为国内／国外二级页，主页保留两个地区入口及自定义 MCP；子页内支持场景筛选和搜索。
@@ -264,3 +293,5 @@ The implementation below is in this source revision. The download panel above id
 详细执行结果见 [本轮验证记录](docs/ASSISTANT_VALIDATION_2026-11-17.md)。持续语音使用 STT → 当前模型 → TTS；RMS／文字规则属于本地端点提示。当前环境的 JVM／Robolectric 与主机 Vosk 测试不代替 Android 麦克风、AEC、厂商唤醒、触摸穿透与耗电实测。Startup Profile 是配置规则，性能收益待设备测量。实际发布资产与证书以 Release 元数据为准。
 
 完整变更与参考项目见 [实现对照](docs/VOICE_ASSISTANT_GEMINI_RESEARCH.md)。原有上下文压缩、分支／回溯、MCP、Skills、虚拟屏、终端与自动任务继续复用。
+
+<!-- eta-history:end -->

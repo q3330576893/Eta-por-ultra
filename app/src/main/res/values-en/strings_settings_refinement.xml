@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_refinement_version">Version %1$s</string>
+    <string name="settings_refinement_hero_title">Fine-tune everything here</string>
+    <string name="settings_refinement_hero_summary">Models, voice, appearance, and system integration are all in one place, and changes take effect immediately.</string>
+    <string name="settings_refinement_search_hint">Search settings</string>
+    <string name="settings_refinement_search_empty">No matching settings. Try a different keyword.</string>
+    <string name="settings_refinement_search_clear">Clear search</string>
+    <string name="settings_refinement_group_all">All</string>
+    <string name="settings_refinement_group_count">%1$d items</string>
+    <string name="settings_refinement_section_jump">Jump to group</string>
+</resources>

@@ -9,6 +9,8 @@ import io.github.mangi.eta.data.model.McpToolDefinition
 import io.github.mangi.eta.data.repository.McpServerRepository
 import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
@@ -57,29 +59,55 @@ internal class McpRunSnapshot(
         /** 防止并发预览/run 同时 load() 时重复握手与互相覆盖刷新结果。 */
         private val loadMutex = Mutex()
 
-        suspend fun load(): McpRunSnapshot = loadMutex.withLock { loadUnlocked() }
+        suspend fun load(
+            checkCancelled: () -> Unit = {},
+            registerCancellation: (() -> Unit) -> AutoCloseable = { AutoCloseable {} },
+        ): McpRunSnapshot = loadMutex.withLock { loadUnlocked(checkCancelled, registerCancellation) }
 
-        private suspend fun loadUnlocked(): McpRunSnapshot {
+        private suspend fun loadUnlocked(
+            checkCancelled: () -> Unit,
+            registerCancellation: (() -> Unit) -> AutoCloseable,
+        ): McpRunSnapshot {
+            suspend fun checkActive() {
+                currentCoroutineContext().ensureActive()
+                checkCancelled()
+            }
+            checkActive()
             val projected = mutableListOf<McpRunTool>()
             val now = System.currentTimeMillis()
             val enabled = McpServerRepository.enabledServers()
             enabled.filter { McpSnapshotPolicy.needsRefresh(it, now) }.forEach { configured ->
-                runCatching { McpServerManager.refresh(configured.id) }
-                    .onFailure { failure ->
-                        if (failure is CancellationException) throw failure
-                        AndroidAgentLogger.warnThrottled("mcp_snapshot_refresh_failed") {
-                            "MCP refresh failed: id=${configured.id} type=${failure.javaClass.simpleName}"
-                        }
+                var binding: AutoCloseable? = null
+                try {
+                    checkActive()
+                    McpServerManager.refresh(configured.id, clientReady = { client ->
+                        // Register before discoverTools starts its first blocking call.
+                        binding = registerCancellation(client::close)
+                        checkCancelled()
+                    })
+                    checkActive()
+                } catch (failure: Throwable) {
+                    // A cancelled client can surface IOException instead of CancellationException.
+                    checkActive()
+                    if (failure is CancellationException) throw failure
+                    AndroidAgentLogger.warnThrottled("mcp_snapshot_refresh_failed") {
+                        "MCP refresh failed: id=${configured.id} type=${failure.javaClass.simpleName}"
                     }
+                } finally {
+                    binding?.close()
+                }
             }
             enabled.forEach { configured ->
+                checkActive()
                 if (projected.size >= MAX_RUN_TOOLS) return@forEach
                 // 即使刷新失败也重读当前配置；设置与令牌在同一边界冻结，避免旧地址配新令牌。
-                val source = runCatching { McpServerRepository.discoverySource(configured.id) }
-                    .getOrElse { failure ->
-                        if (failure is CancellationException) throw failure
-                        return@forEach
-                    }
+                val source = try {
+                    McpServerRepository.discoverySource(configured.id)
+                } catch (failure: Throwable) {
+                    checkActive()
+                    if (failure is CancellationException) throw failure
+                    return@forEach
+                }
                 val server = source.server
                 val bearerToken = source.bearerToken
                 server.activeTools.forEach { tool ->
@@ -93,6 +121,7 @@ internal class McpRunSnapshot(
                     )
                 }
             }
+            checkActive()
             return McpRunSnapshot(projected)
         }
 

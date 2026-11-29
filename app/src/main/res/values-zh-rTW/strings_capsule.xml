@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capsule_ready">詢問 Eta Ultra</string>
+    <string name="capsule_expand">展開助理選項</string>
+    <string name="capsule_copy_reply">複製回覆</string>
+    <string name="capsule_retry">重試上一個請求</string>
+    <string name="capsule_on">開啟</string>
+    <string name="capsule_off">關閉</string>
+    <string name="capsule_stop_reading">正在朗讀 · 點選停止</string>
+    <string name="capsule_close">關閉助理</string>
+    <string name="capsule_context_unavailable">系統未提供桌面內容，請重新喚起助理以取得內容</string>
+</resources>

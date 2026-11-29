@@ -59,7 +59,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -133,7 +132,20 @@ import io.github.mangi.eta.ui.components.LanguagePreference
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.navigation.AppRoute
-import io.github.mangi.eta.ui.settings.rememberSettingsSearchHaystacks
+import io.github.mangi.eta.ui.settings.SettingsDestination
+import io.github.mangi.eta.ui.settings.SettingsInlineTarget
+import io.github.mangi.eta.ui.settings.SettingsSearchModel
+import io.github.mangi.eta.ui.settings.settingsSearchResults
+import io.github.mangi.eta.ui.settings.rememberSettingsBrowserState
+import io.github.mangi.eta.ui.settings.searchSettingsEntries
+import io.github.mangi.eta.ui.settings.settingsSearchEntries
+import io.github.mangi.eta.ui.settings.settingsSectionTitle
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalResources
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -155,8 +167,18 @@ internal fun SettingsScreen(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
+    onNavigateDestination: (SettingsDestination) -> Unit,
+    destination: SettingsDestination? = null,
+    onDestinationConsumed: (SettingsDestination) -> Unit = {},
 ) {
-    SettingsPageContent(context = context, onNavigate = onNavigate, onBack = onBack)
+    SettingsPageContent(
+        context = context,
+        onNavigate = onNavigate,
+        onBack = onBack,
+        onNavigateDestination = onNavigateDestination,
+        destination = destination,
+        onDestinationConsumed = onDestinationConsumed,
+    )
 }
 
 @Composable
@@ -164,6 +186,9 @@ private fun SettingsPageContent(
     context: Context,
     onNavigate: (AppRoute) -> Unit,
     onBack: () -> Unit,
+    onNavigateDestination: (SettingsDestination) -> Unit,
+    destination: SettingsDestination?,
+    onDestinationConsumed: (SettingsDestination) -> Unit,
 ) {
     val coroutineScope = rememberCoroutineScope()
     val capabilities = rememberDeviceCapabilities()
@@ -277,53 +302,79 @@ private fun SettingsPageContent(
         DropdownItem(text = target.displayName(context))
     }
 
-    // 搜索和默认页面共用 SettingsSection 优先级；标题、别名及当前模型名称使用同一过滤口径。
-    // 匹配后只注册可见列表条目，避免空分组占位。
-    var settingsQuery by remember { mutableStateOf("") }
-    // 分组导航只改变可见范围；搜索始终跨全部分组命中。
-    var settingsCategory by rememberSaveable { mutableStateOf<String?>(null) }
-    val indexedHaystacks = rememberSettingsSearchHaystacks()
-    val searchHaystacks = indexedHaystacks + (
-        SettingsSection.MODELS_CONNECTIONS to listOfNotNull(
-            indexedHaystacks[SettingsSection.MODELS_CONNECTIONS],
-            selectedProvider?.name,
-            selectedModel?.displayName,
-        ).joinToString("\u0000")
+    val browser = rememberSettingsBrowserState()
+    val browserListState = rememberLazyListState()
+    val inlineListState = rememberLazyListState()
+    val searchResources = LocalResources.current
+    val searchModels = providers.flatMap { provider ->
+        provider.models.map { model ->
+            SettingsSearchModel(provider.id, provider.name, model.id, model.displayName)
+        }
+    }
+    val searchEntries = settingsSearchEntries(
+        models = searchModels,
+        selectedProviderId = selectedProviderId,
+        selectedModelId = selectedModelId,
+        betaBuild = io.github.mangi.eta.BuildConfig.BETA_BUILD,
+        frameworkConnected = prefs != null || hasConnectedFramework,
+        accessibilityProtectionSupported = AccessibilityProtectionClient.isSupported(),
     )
-    val matchedSections = visibleSettingsSections(settingsQuery, searchHaystacks)
-    val visibleSections = visibleSettingsSections(settingsQuery, searchHaystacks,
-        SettingsSection.entries.firstOrNull { it.name == settingsCategory })
-    val settingsNoHit = settingsQuery.isNotBlank() && visibleSections.isEmpty()
+    val results = searchSettingsEntries(browser.query, searchEntries, searchResources::getString)
+    val focusedSection = browser.focusedSection
+    val visibleSections = focusedSection?.let(::listOf) ?: visibleSettingsSections(
+        query = "",
+        searchHaystacks = emptyMap(),
+        selectedCategory = SettingsSection.entries.firstOrNull { it.name == browser.category },
+    )
+    val settingsNoHit = browser.query.isNotBlank() && results.isEmpty()
+    val navigateBack: () -> Unit = { if (!browser.backToResults()) onBack() }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(NavigationEventInfo.None),
+        isBackEnabled = focusedSection != null,
+        onBackCompleted = { browser.backToResults() },
+    )
+    LaunchedEffect(destination) {
+        destination?.takeIf { it.route == AppRoute.Settings }?.let {
+            if (browser.openInline(it)) {
+                inlineListState.scrollToItem(0)
+                onDestinationConsumed(it)
+            }
+        }
+    }
 
     // 设置页视觉沿用品牌造型；此入口保留为统一包装点。
     io.github.mangi.eta.ui.components.EtaSettingsTheme {
     MiuixScaffoldPage(
-        title = stringResource(R.string.ui_set_up_7debf9),
-        onBack = onBack,
+        title = focusedSection?.let { stringResource(settingsSectionTitle(it)) }
+            ?: stringResource(R.string.ui_set_up_7debf9),
+        onBack = navigateBack,
+        listState = if (focusedSection == null) browserListState else inlineListState,
     ) {
-
-            item(key = "settings_brand_hero") {
-                EtaBrandHeroCard()
-            }
-
-            item(key = "settings_search") {
-                SettingsSearchBar(
-                    query = settingsQuery,
-                    onQueryChange = { settingsQuery = it },
-                    emptyResult = settingsNoHit,
-                )
-            }
-
-            if (settingsQuery.isBlank()) {
-                item(key = "settings_section_nav") {
-                    SettingsSectionChips(
-                        sections = matchedSections,
-                        selected = settingsCategory,
-                        onSelect = { settingsCategory = it },
+            if (focusedSection == null) {
+                item(key = "settings_brand_hero") {
+                    EtaBrandHeroCard()
+                }
+                item(key = "settings_search") {
+                    SettingsSearchBar(
+                        query = browser.query,
+                        onQueryChange = { browser.query = it },
+                        emptyResult = settingsNoHit,
                     )
+                }
+                if (browser.query.isBlank()) {
+                    item(key = "settings_section_nav") {
+                        SettingsSectionChips(
+                            sections = SettingsSection.entries.toList(),
+                            selected = browser.category,
+                            onSelect = { browser.category = it },
+                        )
+                    }
                 }
             }
 
+            if (focusedSection == null && browser.query.isNotBlank()) {
+                settingsSearchResults(results, onNavigateDestination)
+            } else {
             settingsSections(visibleSections) {
                 section(SettingsSection.APPEARANCE_DATA) {
                     EtaPreferenceGroupTitle(stringResource(R.string.settings_priority_appearance_data))
@@ -340,7 +391,9 @@ private fun SettingsPageContent(
                         )
 
                         EtaPreferenceDivider()
-                        LanguagePreference(iconTint = EtaPreferenceColors.Blue)
+                        SettingsInlineTarget("appearance.language", browser.focusedSettingId) {
+                            LanguagePreference(iconTint = EtaPreferenceColors.Blue)
+                        }
 
                         EtaPreferenceDivider()
                         EtaArrowPreference(
@@ -399,14 +452,16 @@ private fun SettingsPageContent(
                         )
 
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
-                            key = Prefs.Keys.AGENT_THINKING_ENABLED,
-                            icon = Icons.Rounded.Psychology,
-                            iconTint = EtaPreferenceColors.Blue,
-                        )
+                        SettingsInlineTarget("models.thinking", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_deep_thinking_enabled_by_default_c032d6),
+                                key = Prefs.Keys.AGENT_THINKING_ENABLED,
+                                icon = Icons.Rounded.Psychology,
+                                iconTint = EtaPreferenceColors.Blue,
+                            )
+                        }
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = stringResource(R.string.route_github_account),
@@ -462,14 +517,16 @@ private fun SettingsPageContent(
                         )
 
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_enable_web_browsing_tools_8b6b03),
-                            key = Prefs.Keys.AGENT_BROWSER_TOOLS,
-                            icon = Icons.Rounded.Language,
-                            iconTint = EtaPreferenceColors.Blue,
-                        )
+                        SettingsInlineTarget("tools.browser", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_enable_web_browsing_tools_8b6b03),
+                                key = Prefs.Keys.AGENT_BROWSER_TOOLS,
+                                icon = Icons.Rounded.Language,
+                                iconTint = EtaPreferenceColors.Blue,
+                            )
+                        }
 
                         EtaPreferenceDivider()
                         EtaArrowPreference(
@@ -553,14 +610,16 @@ private fun SettingsPageContent(
                             onClick = { onNavigate(AppRoute.Memory) },
                         )
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.settings_auto_compaction),
-                            key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
-                            icon = Icons.Rounded.Layers,
-                            iconTint = EtaPreferenceColors.Blue,
-                        )
+                        SettingsInlineTarget("prompts.compaction", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.settings_auto_compaction),
+                                key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
+                                icon = Icons.Rounded.Layers,
+                                iconTint = EtaPreferenceColors.Blue,
+                            )
+                        }
                         EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = stringResource(R.string.prompt_studio_title),
@@ -589,161 +648,179 @@ private fun SettingsPageContent(
                 section(SettingsSection.PERMISSIONS_DEVICES) {
                     EtaPreferenceGroupTitle(stringResource(R.string.settings_priority_permissions_devices))
                     EtaPreferenceGroup {
-                        EtaArrowPreference(
-                            title = stringResource(R.string.ui_floating_window_permissions_076b77),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.Layers,
-                                    tint = EtaPreferenceColors.Blue,
-                                )
-                            },
-                            endActions = {
-                                Text(
-                                    text = stringResource(
-                                        if (overlayGranted) R.string.status_authorized else R.string.status_unauthorized,
-                                    ),
-                                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                    color = if (overlayGranted) {
-                                        MiuixTheme.colorScheme.onSurfaceVariantActions
-                                    } else {
-                                        MiuixTheme.colorScheme.error
-                                    },
-                                )
-                            },
-                            onClick = {
-                                if (!overlayGranted) {
-                                    runCatching {
-                                        context.startActivity(
-                                            android.content.Intent(
-                                                android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                android.net.Uri.parse("package:${context.packageName}"),
-                                            ),
-                                        )
-                                    }
-                                }
-                            },
-                        )
-
-                        EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.AccessibilityNew,
-                                    tint = EtaPreferenceColors.Blue,
-                                )
-                            },
-                            endActions = {
-                                val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
-                                Text(
-                                    text = stringResource(
-                                        if (enabled) R.string.status_enabled else R.string.status_disabled,
-                                    ),
-                                    fontSize = MiuixTheme.textStyles.body2.fontSize,
-                                    color = if (enabled) {
-                                        MiuixTheme.colorScheme.onSurfaceVariantActions
-                                    } else {
-                                        MiuixTheme.colorScheme.primary
-                                    },
-                                )
-                            },
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
-                                    )
-                                }
-                            },
-                        )
-                        if (AccessibilityProtectionClient.isSupported() && (prefs != null || hasConnectedFramework)) {
-                            EtaPreferenceDivider()
-                            EtaSwitchPreference(
-                                title = stringResource(R.string.ui_enforce_accessibility_55e838),
-                                checked = accessibilityProtectionEnabled,
-                                onCheckedChange = { enabled ->
-                                    if (accessibilityProtectionPending) {
-                                        return@EtaSwitchPreference
-                                    }
-                                    accessibilityProtectionPending = true
-                                    AccessibilityProtectionClient.setEnabled(
-                                        context = context,
-                                        enabled = enabled,
-                                    ) { result ->
-                                        accessibilityProtectionPending = false
-                                        accessibilityProtectionEnabled = result.enabled
-                                        accessibilityGranted = isAgentAccessibilityEnabled(context)
-                                        val failureMessage = when (result.status) {
-                                            AccessibilityProtectionClient.ControlStatus.APPLIED -> null
-                                            AccessibilityProtectionClient.ControlStatus.UNAVAILABLE ->
-                                                context.getString(R.string.accessibility_protection_unavailable)
-                                            AccessibilityProtectionClient.ControlStatus.REJECTED ->
-                                                context.getString(R.string.accessibility_protection_rejected)
-                                        }
-                                        if (failureMessage != null) {
-                                            Toast.makeText(
-                                                context.applicationContext,
-                                                failureMessage,
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                        }
-                                    }
-                                },
+                        SettingsInlineTarget("permissions.overlay", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.ui_floating_window_permissions_076b77),
                                 startAction = {
                                     EtaPreferenceIcon(
-                                        icon = Icons.Rounded.VerifiedUser,
+                                        icon = Icons.Rounded.Layers,
                                         tint = EtaPreferenceColors.Blue,
-                                        enabled = prefs != null && !accessibilityProtectionPending,
                                     )
                                 },
-                                enabled = prefs != null && !accessibilityProtectionPending,
+                                endActions = {
+                                    Text(
+                                        text = stringResource(
+                                            if (overlayGranted) R.string.status_authorized else R.string.status_unauthorized,
+                                        ),
+                                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                                        color = if (overlayGranted) {
+                                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                                        } else {
+                                            MiuixTheme.colorScheme.error
+                                        },
+                                    )
+                                },
+                                onClick = {
+                                    if (!overlayGranted) {
+                                        runCatching {
+                                            context.startActivity(
+                                                android.content.Intent(
+                                                    android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                                    android.net.Uri.parse("package:${context.packageName}"),
+                                                ),
+                                            )
+                                        }
+                                    }
+                                },
                             )
+                        }
+
+                        EtaPreferenceDivider()
+                        SettingsInlineTarget("permissions.accessibility", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.ui_accessibility_enhancement_tools_8fd257),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.AccessibilityNew,
+                                        tint = EtaPreferenceColors.Blue,
+                                    )
+                                },
+                                endActions = {
+                                    val enabled = accessibilityGranted || AgentAccessibilityService.isAvailable()
+                                    Text(
+                                        text = stringResource(
+                                            if (enabled) R.string.status_enabled else R.string.status_disabled,
+                                        ),
+                                        fontSize = MiuixTheme.textStyles.body2.fontSize,
+                                        color = if (enabled) {
+                                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                                        } else {
+                                            MiuixTheme.colorScheme.primary
+                                        },
+                                    )
+                                },
+                                onClick = {
+                                    runCatching {
+                                        context.startActivity(
+                                            android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                        if (AccessibilityProtectionClient.isSupported() && (prefs != null || hasConnectedFramework)) {
+                            EtaPreferenceDivider()
+                            SettingsInlineTarget("permissions.accessibility_protection", browser.focusedSettingId) {
+                                EtaSwitchPreference(
+                                    title = stringResource(R.string.ui_enforce_accessibility_55e838),
+                                    checked = accessibilityProtectionEnabled,
+                                    onCheckedChange = { enabled ->
+                                        if (accessibilityProtectionPending) {
+                                            return@EtaSwitchPreference
+                                        }
+                                        accessibilityProtectionPending = true
+                                        AccessibilityProtectionClient.setEnabled(
+                                            context = context,
+                                            enabled = enabled,
+                                        ) { result ->
+                                            accessibilityProtectionPending = false
+                                            accessibilityProtectionEnabled = result.enabled
+                                            accessibilityGranted = isAgentAccessibilityEnabled(context)
+                                            val failureMessage = when (result.status) {
+                                                AccessibilityProtectionClient.ControlStatus.APPLIED -> null
+                                                AccessibilityProtectionClient.ControlStatus.UNAVAILABLE ->
+                                                    context.getString(R.string.accessibility_protection_unavailable)
+                                                AccessibilityProtectionClient.ControlStatus.REJECTED ->
+                                                    context.getString(R.string.accessibility_protection_rejected)
+                                            }
+                                            if (failureMessage != null) {
+                                                Toast.makeText(
+                                                    context.applicationContext,
+                                                    failureMessage,
+                                                    Toast.LENGTH_SHORT,
+                                                ).show()
+                                            }
+                                        }
+                                    },
+                                    startAction = {
+                                        EtaPreferenceIcon(
+                                            icon = Icons.Rounded.VerifiedUser,
+                                            tint = EtaPreferenceColors.Blue,
+                                            enabled = prefs != null && !accessibilityProtectionPending,
+                                        )
+                                    },
+                                    enabled = prefs != null && !accessibilityProtectionPending,
+                                )
+                            }
                         }
 
                         // 流体云属于「通知可见性」范畴，跟权限放一起：常驻与降级是同一类开关。
                         EtaPreferenceDivider()
-                        FluidPinnedPref()
+                        SettingsInlineTarget("permissions.fluid_pinned", browser.focusedSettingId) {
+                            FluidPinnedPref()
+                        }
 
                         EtaPreferenceDivider()
-                        FluidDowngradePref()
+                        SettingsInlineTarget("permissions.fluid_downgrade", browser.focusedSettingId) {
+                            FluidDowngradePref()
+                        }
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_enable_device_direct_tools_e2d595),
-                            key = Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS,
-                            icon = Icons.Rounded.Smartphone,
-                            iconTint = EtaPreferenceColors.Green,
-                        )
+                        SettingsInlineTarget("permissions.device_tools", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_enable_device_direct_tools_e2d595),
+                                key = Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS,
+                                icon = Icons.Rounded.Smartphone,
+                                iconTint = EtaPreferenceColors.Green,
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_allow_reading_of_sensitive_device_information_feaec0),
-                            key = Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS,
-                            icon = Icons.Rounded.Visibility,
-                            iconTint = EtaPreferenceColors.Blue,
-                        )
+                        SettingsInlineTarget("permissions.sensitive_read", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_allow_reading_of_sensitive_device_information_feaec0),
+                                key = Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS,
+                                icon = Icons.Rounded.Visibility,
+                                iconTint = EtaPreferenceColors.Blue,
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_allow_sensitive_device_operation_3d42ea),
-                            key = Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS,
-                            icon = Icons.Rounded.GppMaybe,
-                            iconTint = EtaPreferenceColors.Orange,
-                        )
+                        SettingsInlineTarget("permissions.sensitive_action", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_allow_sensitive_device_operation_3d42ea),
+                                key = Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS,
+                                icon = Icons.Rounded.GppMaybe,
+                                iconTint = EtaPreferenceColors.Orange,
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        SwitchPref(
-                            context = context,
-                            prefs = agentPrefs,
-                            title = stringResource(R.string.ui_enable_terminal_file_tools_18bb43),
-                            key = Prefs.Keys.AGENT_TERMINAL_TOOLS,
-                            icon = Icons.Rounded.Terminal,
-                            iconTint = EtaPreferenceColors.Green,
-                        )
+                        SettingsInlineTarget("permissions.terminal", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_enable_terminal_file_tools_18bb43),
+                                key = Prefs.Keys.AGENT_TERMINAL_TOOLS,
+                                icon = Icons.Rounded.Terminal,
+                                iconTint = EtaPreferenceColors.Green,
+                            )
+                        }
 
                     }
                 }
@@ -757,81 +834,91 @@ private fun SettingsPageContent(
                             onClick = { onNavigate(AppRoute.SystemEnhance) },
                         )
                         EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.ui_eta_system_assistant_003e9b),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.SupportAgent,
-                                    tint = EtaPreferenceColors.Green,
-                                )
-                            },
-                            onClick = openAssistantSettings,
-                        )
+                        SettingsInlineTarget("system.assistant", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.ui_eta_system_assistant_003e9b),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.SupportAgent,
+                                        tint = EtaPreferenceColors.Green,
+                                    )
+                                },
+                                onClick = openAssistantSettings,
+                            )
+                        }
                         EtaPreferenceDivider()
                         if (prefs != null || hasConnectedFramework) {
                             EtaPreferenceDivider()
-                            EtaDropdownPreference(
-                                title = stringResource(R.string.ui_long_press_the_power_button_1958d0),
-                                items = powerAssistantItems,
-                                selectedIndex = powerAssistantTargets.indexOf(powerAssistantTarget),
-                                onSelectedIndexChange = { index ->
-                                    val target = powerAssistantTargets.getOrNull(index)
-                                        ?: return@EtaDropdownPreference
-                                    val targetPrefs = prefs ?: return@EtaDropdownPreference
-                                    if (putStringSync(
-                                            prefs = targetPrefs,
-                                            key = Prefs.Keys.POWER_KEY_ASSISTANT_TARGET,
-                                            value = target.persistedValue,
+                            SettingsInlineTarget("system.power", browser.focusedSettingId) {
+                                EtaDropdownPreference(
+                                    title = stringResource(R.string.ui_long_press_the_power_button_1958d0),
+                                    items = powerAssistantItems,
+                                    selectedIndex = powerAssistantTargets.indexOf(powerAssistantTarget),
+                                    onSelectedIndexChange = { index ->
+                                        val target = powerAssistantTargets.getOrNull(index)
+                                            ?: return@EtaDropdownPreference
+                                        val targetPrefs = prefs ?: return@EtaDropdownPreference
+                                        if (putStringSync(
+                                                prefs = targetPrefs,
+                                                key = Prefs.Keys.POWER_KEY_ASSISTANT_TARGET,
+                                                value = target.persistedValue,
+                                            )
+                                        ) {
+                                            powerAssistantTarget = target
+                                            enhancementHistory.recordCommittedTarget(target)
+                                        } else {
+                                            Toast.makeText(
+                                                context.applicationContext,
+                                                context.getString(R.string.settings_write_failed),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        }
+                                    },
+                                    startAction = {
+                                        EtaPreferenceIcon(
+                                            icon = Icons.Rounded.PowerSettingsNew,
+                                            tint = EtaPreferenceColors.Yellow,
+                                            enabled = prefs != null,
                                         )
-                                    ) {
-                                        powerAssistantTarget = target
-                                        enhancementHistory.recordCommittedTarget(target)
-                                    } else {
-                                        Toast.makeText(
-                                            context.applicationContext,
-                                            context.getString(R.string.settings_write_failed),
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    }
-                                },
-                                startAction = {
-                                    EtaPreferenceIcon(
-                                        icon = Icons.Rounded.PowerSettingsNew,
-                                        tint = EtaPreferenceColors.Yellow,
-                                        enabled = prefs != null,
-                                    )
-                                },
-                                enabled = prefs != null,
-                            )
+                                    },
+                                    enabled = prefs != null,
+                                )
+                            }
 
                             EtaPreferenceDivider()
-                            SwitchPref(
-                                context = context,
-                                prefs = prefs,
-                                title = stringResource(R.string.ui_automatically_set_default_assistant_f86963),
-                                key = Prefs.Keys.ASSISTANT_AUTO_CONFIG,
-                                icon = Icons.Rounded.Settings,
-                                iconTint = EtaPreferenceColors.Green,
-                            )
+                            SettingsInlineTarget("system.auto_assistant", browser.focusedSettingId) {
+                                SwitchPref(
+                                    context = context,
+                                    prefs = prefs,
+                                    title = stringResource(R.string.ui_automatically_set_default_assistant_f86963),
+                                    key = Prefs.Keys.ASSISTANT_AUTO_CONFIG,
+                                    icon = Icons.Rounded.Settings,
+                                    iconTint = EtaPreferenceColors.Green,
+                                )
+                            }
                             EtaPreferenceDivider()
-                            SwitchPref(
-                                context = context,
-                                prefs = prefs,
-                                title = stringResource(R.string.ui_enable_vendor_assistant_custom_models_c8e465),
-                                key = Prefs.Keys.AGENT_CUSTOM_MODEL,
-                                icon = Icons.Rounded.Cloud,
-                                iconTint = EtaPreferenceColors.Blue,
-                            )
+                            SettingsInlineTarget("system.vendor_models", browser.focusedSettingId) {
+                                SwitchPref(
+                                    context = context,
+                                    prefs = prefs,
+                                    title = stringResource(R.string.ui_enable_vendor_assistant_custom_models_c8e465),
+                                    key = Prefs.Keys.AGENT_CUSTOM_MODEL,
+                                    icon = Icons.Rounded.Cloud,
+                                    iconTint = EtaPreferenceColors.Blue,
+                                )
+                            }
                             EtaPreferenceDivider()
-                            SwitchPref(
-                                context = context,
-                                prefs = prefs,
-                                title = stringResource(R.string.ui_only_take_over_with_agent_prefix_d17556),
-                                summary = stringResource(R.string.ui_vendor_assistant_require_prefix_summary),
-                                key = Prefs.Keys.AGENT_REQUIRE_PREFIX,
-                                icon = Icons.Rounded.FilterAlt,
-                                iconTint = EtaPreferenceColors.Blue,
-                            )
+                            SettingsInlineTarget("system.prefix", browser.focusedSettingId) {
+                                SwitchPref(
+                                    context = context,
+                                    prefs = prefs,
+                                    title = stringResource(R.string.ui_only_take_over_with_agent_prefix_d17556),
+                                    summary = stringResource(R.string.ui_vendor_assistant_require_prefix_summary),
+                                    key = Prefs.Keys.AGENT_REQUIRE_PREFIX,
+                                    icon = Icons.Rounded.FilterAlt,
+                                    iconTint = EtaPreferenceColors.Blue,
+                                )
+                            }
                         }
                     }
                 }
@@ -854,16 +941,18 @@ private fun SettingsPageContent(
                         EtaPreferenceDivider()
                         if (io.github.mangi.eta.BuildConfig.BETA_BUILD) {
                         EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.settings_test_privacy_title),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.VerifiedUser,
-                                    tint = EtaPreferenceColors.Blue,
-                                )
-                            },
-                            onClick = { showTestConsent = true },
-                        )
+                        SettingsInlineTarget("diagnostics.privacy", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.settings_test_privacy_title),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.VerifiedUser,
+                                        tint = EtaPreferenceColors.Blue,
+                                    )
+                                },
+                                onClick = { showTestConsent = true },
+                            )
+                        }
                         }
 
                         EtaPreferenceDivider()
@@ -900,58 +989,67 @@ private fun SettingsPageContent(
                 section(SettingsSection.ABOUT_DOWNLOADS) {
                     EtaPreferenceGroupTitle(stringResource(R.string.settings_priority_about_downloads))
                     EtaPreferenceGroup {
-                        EtaArrowPreference(
-                            title = stringResource(R.string.about_group_title),
-                            summary = stringResource(R.string.about_group_summary),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.Groups,
-                                    tint = EtaPreferenceColors.Blue,
-                                )
-                            },
-                            onClick = { openUrl("$PROJECT_REPO_URL/releases/latest") },
-                        )
+                        SettingsInlineTarget("about.latest", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.about_group_title),
+                                summary = stringResource(R.string.about_group_summary),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.Groups,
+                                        tint = EtaPreferenceColors.Blue,
+                                    )
+                                },
+                                onClick = { openUrl("$PROJECT_REPO_URL/releases/latest") },
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.about_email_title),
-                            summary = stringResource(R.string.about_email_summary),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.Email,
-                                    tint = EtaPreferenceColors.Green,
-                                )
-                            },
-                            onClick = { openUrl("$PROJECT_REPO_URL/releases") },
-                        )
+                        SettingsInlineTarget("about.history", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.about_email_title),
+                                summary = stringResource(R.string.about_email_summary),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.Email,
+                                        tint = EtaPreferenceColors.Green,
+                                    )
+                                },
+                                onClick = { openUrl("$PROJECT_REPO_URL/releases") },
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.ui_about_feedback_title),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.BugReport,
-                                    tint = EtaPreferenceColors.Orange,
-                                )
-                            },
-                            onClick = { openUrl("$PROJECT_REPO_URL/issues") },
-                        )
+                        SettingsInlineTarget("about.feedback", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.ui_about_feedback_title),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.BugReport,
+                                        tint = EtaPreferenceColors.Orange,
+                                    )
+                                },
+                                onClick = { openUrl("$PROJECT_REPO_URL/issues") },
+                            )
+                        }
 
                         EtaPreferenceDivider()
-                        EtaArrowPreference(
-                            title = stringResource(R.string.ui_about_github_star_title),
-                            summary = stringResource(R.string.ui_about_github_star_hint),
-                            startAction = {
-                                EtaPreferenceIcon(
-                                    icon = Icons.Rounded.Code,
-                                    tint = EtaPreferenceColors.Blue,
-                                )
-                            },
-                            onClick = { openUrl(PROJECT_REPO_URL) },
-                        )
+                        SettingsInlineTarget("about.source", browser.focusedSettingId) {
+                            EtaArrowPreference(
+                                title = stringResource(R.string.ui_about_github_star_title),
+                                summary = stringResource(R.string.ui_about_github_star_hint),
+                                startAction = {
+                                    EtaPreferenceIcon(
+                                        icon = Icons.Rounded.Code,
+                                        tint = EtaPreferenceColors.Blue,
+                                    )
+                                },
+                                onClick = { openUrl(PROJECT_REPO_URL) },
+                            )
+                        }
 
                     }
                 }
+            }
             }
         }
 

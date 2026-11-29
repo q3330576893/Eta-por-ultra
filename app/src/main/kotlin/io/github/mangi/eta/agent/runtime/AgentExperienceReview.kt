@@ -158,6 +158,7 @@ internal object AgentExperienceReview {
 
                 AgentLocalTools(
                     context = appContext, logger = AndroidAgentLogger,
+                    modelConfig = config,
                     memoryToolsEnabled = {
                         runBlocking {
                             val s =

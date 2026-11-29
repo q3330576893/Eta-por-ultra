@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_priority_models_connections">模型與連線</string>
+    <string name="settings_priority_provider_title">模型服務供應商與模型管理</string>
+    <string name="settings_priority_provider_hint">設定服務供應商、管理模型與連線</string>
+    <string name="settings_priority_current_model">目前模型</string>
+    <string name="settings_priority_current_model_unset">尚未選擇，點選以設定預設模型</string>
+    <string name="settings_priority_current_model_provider">%1$s · %2$s</string>
+    <string name="settings_priority_assistant_voice">助理與語音</string>
+    <string name="settings_priority_voice_summary">辨識、播報、停頓後傳送與本機語音</string>
+    <string name="settings_priority_appearance_data">外觀與資料</string>
+    <string name="settings_priority_tools_extensions">工具與擴充功能</string>
+    <string name="settings_priority_prompts_memory">提示詞與記憶</string>
+    <string name="settings_priority_permissions_devices">權限與裝置</string>
+    <string name="settings_priority_system_integration">系統整合</string>
+    <string name="settings_priority_diagnostics">診斷與維護</string>
+    <string name="settings_priority_about_downloads">關於與下載</string>
+</resources>

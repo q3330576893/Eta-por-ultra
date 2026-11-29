@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
+import io.github.mangi.eta.agent.planning.TaskPlanSnapshot
 import io.github.mangi.eta.ui.app.AgentCommands
 import io.github.mangi.eta.ui.components.AgentChatBody
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
@@ -46,6 +47,12 @@ internal fun AgentHomeScreen(
     onOpenModelProviders: () -> Unit = {},
     isDrawerOpen: Boolean = false,
     modifier: Modifier = Modifier,
+    taskPlanSnapshot: TaskPlanSnapshot? = null,
+    taskPlanRunId: String? = null,
+    canLoadEarlierMessages: Boolean = false,
+    onLoadEarlierMessages: () -> Unit = {},
+    onCancelConversationLoading: (() -> Unit)? = null,
+    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
     // 审批卡按会话归属：切会话时告诉 Guard「现在看的是哪个」，别的会话的卡不在这里显示。
     LaunchedEffect(conversationKey) {
@@ -141,6 +148,12 @@ internal fun AgentHomeScreen(
             onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
             isDrawerOpen = isDrawerOpen,
             onOpenConversation = { key -> onAction(AgentHomeAction.OpenConversation(key)) },
+            taskPlanSnapshot = taskPlanSnapshot,
+            taskPlanRunId = taskPlanRunId,
+            canLoadEarlierMessages = canLoadEarlierMessages,
+            onLoadEarlierMessages = onLoadEarlierMessages,
+            onCancelConversationLoading = onCancelConversationLoading,
+            onResumeConversationIndexRepair = onResumeConversationIndexRepair,
             modifier = modifier,
         )
         }

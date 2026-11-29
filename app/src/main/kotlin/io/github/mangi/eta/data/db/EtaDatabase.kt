@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 
 /** 结构版本的唯一来源：@Database 与自检页共用，文案里不再写字面量。 */
-internal const val ETA_DB_SCHEMA_VERSION = 36
+internal const val ETA_DB_SCHEMA_VERSION = 38
 
 @Database(
     entities = [
@@ -87,6 +87,8 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_33_34,
                         MIGRATION_34_35,
                         MIGRATION_35_36,
+                        MIGRATION_36_37,
+                        MIGRATION_37_38,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -269,6 +271,16 @@ internal abstract class EtaDatabase : RoomDatabase() {
          */
         internal val MIGRATION_35_36 = Migration(35, 36) { database ->
             database.execSQL("ALTER TABLE provider_models DROP COLUMN request_hook_json")
+        }
+
+        /** 37：可空的条目级图像能力覆盖；旧条目为 null，保留原来源与未知状态。 */
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN vision_override INTEGER")
+        }
+
+        /** 38：视觉元数据来源独立于条目来源；旧条目保留 null，读取时兼容回退。 */
+        internal val MIGRATION_37_38 = Migration(37, 38) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN vision_metadata_source TEXT")
         }
 
         private fun createTextChunkCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {

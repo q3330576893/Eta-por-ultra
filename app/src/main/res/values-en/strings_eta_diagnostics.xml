@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Diagnostics &amp; logs: installed package identity / release verification (ETA11) -->
+    <string name="eta_diag_identity_title">Installed package identity</string>
+    <string name="eta_diag_identity_summary">Version and SHA-256 of the installed package. Reads only this app\'s own PackageInfo and base.apk; never reads signing keys, never touches the network</string>
+    <string name="eta_diag_identity_version">Version</string>
+    <string name="eta_diag_identity_version_code">versionCode</string>
+    <string name="eta_diag_identity_app_id">applicationId</string>
+    <string name="eta_diag_identity_sha">SHA-256 (base.apk)</string>
+    <string name="eta_diag_identity_sha_unavailable">Not available</string>
+    <string name="eta_diag_identity_build_debug">Debug build</string>
+    <string name="eta_diag_identity_build_release">Release build</string>
+    <string name="eta_diag_identity_copy">Copy</string>
+    <string name="eta_diag_identity_copy_sha">Copy SHA-256</string>
+    <string name="eta_diag_identity_copied">SHA-256 copied</string>
+    <string name="eta_diag_identity_copy_identity">Copy full identity</string>
+    <string name="eta_diag_identity_copied_identity">Package identity copied</string>
+
+    <string name="eta_diag_verify_title">Public release verification</string>
+    <string name="eta_diag_verify_summary">Paste the Eta-Ultra.apk SHA-256 published on the GitHub Release page to compare it with the installed package. The check runs on this device: no root required, nothing is uploaded</string>
+    <string name="eta_diag_verify_input_label">Public APK SHA-256</string>
+    <string name="eta_diag_verify_input_hint">64 hex characters</string>
+    <string name="eta_diag_verify_compare">Compare</string>
+    <string name="eta_diag_verify_clear">Clear</string>
+    <string name="eta_diag_verify_state_unverified">Not verified</string>
+    <string name="eta_diag_verify_state_match">Match: the installed package has the same SHA-256 as the public release</string>
+    <string name="eta_diag_verify_state_mismatch">Mismatch: the installed package differs from the entered public SHA-256</string>
+    <string name="eta_diag_verify_state_invalid">Invalid format: 64 hex characters (0–9, a–f) required</string>
+    <string name="eta_diag_verify_state_local_unavailable">base.apk cannot be read right now; try again later</string>
+    <string name="eta_diag_verify_open_release">Open GitHub Release page</string>
+    <string name="eta_diag_verify_open_release_summary">View the public Eta-Ultra.apk and SHA256SUMS in a browser</string>
+    <string name="eta_diag_verify_open_release_failed">Could not open a browser: %1$s</string>
+
+    <string name="eta_diag_network_title">Recent network diagnostics</string>
+    <string name="eta_diag_network_pending">The model network diagnostics (ETA10) interface is not wired yet. Once the protocol layer provides the DTO, this section will show the stage, host token and HTTP status of the most recent request</string>
+
+    <string name="eta_diag_identity_semantics_sha_row">%1$s: %2$s</string>
+</resources>

@@ -50,7 +50,14 @@ internal data class AgentMemoryContext(
     val coreBudgetChars: Int,
     /** 本会话钉住的 KB 引用；默认空，保持旧行为与旧测试兼容。 */
     val kbPins: List<AgentKbPin> = emptyList(),
+    /** Diagnostics describe the injected view only; the source document is never shortened. */
+    val sourceCoreChars: Int = coreContent.length,
+    val pinnedChars: Int = 0,
+    val pinnedIncludedChars: Int = 0,
+    val headingIndexTruncated: Boolean = false,
+    val usedFallbackCore: Boolean = false,
 ) {
+    val pinnedOverflow: Boolean get() = pinnedIncludedChars < pinnedChars
     companion object {
         val DISABLED = AgentMemoryContext(
             enabled = false,
@@ -80,26 +87,43 @@ internal object AgentMemoryContextBuilder {
         contextWindow: Int?,
     ): AgentMemoryContext {
         val coreBudget = coreBudgetChars(contextWindow)
-        // 钉住章节：标题带 ⛔ / 「硬约束」的段落无论写在哪都必须进注入，
-        // 否则文件一长就会滑出预算，规则等于没写（2026-10-26 踩过）。
-        val pinned = extractPinned(snapshot.content)
-        val core = listOf(pinned, extractCore(snapshot.content))
-            .filter { it.isNotBlank() }
-            .joinToString("\n\n")
-        val lines = snapshot.content.lineSequence().filter { it.isNotBlank() }.toList()
-        val pinnedHeadings = lines.filter { line -> PIN_HEADING.containsMatchIn(line) }
-        val headings = (pinnedHeadings + lines.filter { line -> HEADING.matches(line.trimEnd()) })
-            .distinct()
-            .joinToString("\n")
-            .take(MAX_HEADING_INDEX_CHARS)
+        val lines = snapshot.content.split('\n')
+        val pinnedLines = BooleanArray(lines.size)
+        lines.forEachIndexed { start, line ->
+            if (PIN_HEADING.containsMatchIn(line)) {
+                val level = headingLevel(line)
+                var end = start + 1
+                while (end < lines.size && (headingLevel(lines[end]) == 0 || headingLevel(lines[end]) > level)) end++
+                for (index in start until end) pinnedLines[index] = true
+            }
+        }
+        val coreStart = lines.indexOfFirst { it.trim() == CORE_HEADING }
+        val coreRange = if (coreStart < 0) {
+            0 until minOf(lines.size, CORE_FALLBACK_LINES)
+        } else {
+            val end = ((coreStart + 1) until lines.size)
+                .firstOrNull { headingLevel(lines[it]) == 1 } ?: lines.size
+            coreStart until end
+        }
+        val pinned = selectedLines(lines) { pinnedLines[it] }
+        val ordinaryCore = selectedLines(lines) { it in coreRange && !pinnedLines[it] }
+        val core = listOf(pinned, ordinaryCore).filter(String::isNotBlank).joinToString("\n\n")
+        val headings = (lines.filter { PIN_HEADING.containsMatchIn(it) } +
+            lines.filter { HEADING.matches(it.trimEnd()) }).distinct().joinToString("\n")
+        val injected = unicodePrefix(core, coreBudget)
         return AgentMemoryContext(
             enabled = true,
             revision = snapshot.revision,
             byteSize = snapshot.byteSize,
-            coreContent = core.take(coreBudget),
-            coreTruncated = core.length > coreBudget,
-            headingIndex = headings,
+            coreContent = injected,
+            coreTruncated = core.length > injected.length,
+            headingIndex = unicodePrefix(headings, MAX_HEADING_INDEX_CHARS),
             coreBudgetChars = coreBudget,
+            sourceCoreChars = core.length,
+            pinnedChars = pinned.length,
+            pinnedIncludedChars = minOf(pinned.length, injected.length),
+            headingIndexTruncated = headings.length > MAX_HEADING_INDEX_CHARS,
+            usedFallbackCore = coreStart < 0,
         )
     }
 
@@ -122,40 +146,28 @@ internal object AgentMemoryContextBuilder {
         return SettingsLayers.resolve(layered)
     }
 
-    /** 标题形如 `## ⛔ …` / `## 硬约束 …` 的段落整体抽取，永远进注入。 */
-    private fun extractPinned(content: String): String {
-        if (content.isEmpty()) return ""
-        val lines = content.split('\n')
-        val out = mutableListOf<String>()
-        var index = 0
-        while (index < lines.size) {
-            val line = lines[index]
-            if (PIN_HEADING.containsMatchIn(line)) {
-                val start = index
-                var end = index + 1
-                while (end < lines.size && !lines[end].startsWith("#")) end++
-                if (out.isNotEmpty()) out += ""
-                out += lines.subList(start, end)
-                index = end
-            } else {
-                index++
-            }
+    private fun selectedLines(lines: List<String>, include: (Int) -> Boolean): String {
+        val result = StringBuilder()
+        var previous = -2
+        lines.indices.filter(include).forEach { index ->
+            if (result.isNotEmpty()) result.append(if (index == previous + 1) "\n" else "\n\n")
+            result.append(lines[index])
+            previous = index
         }
-        return out.joinToString("\n").trim()
+        return result.toString().trim()
     }
 
-    private fun extractCore(content: String): String {
-        if (content.isEmpty()) return ""
-        val lines = content.split('\n')
-        val start = lines.indexOfFirst { it.trim() == CORE_HEADING }
-        // 旧文件没有「# 核心记忆」时曾经静默返回空串，等于核心记忆一条都不注入；
-        // 兜底取文件开头一段，并保证钉住章节已在 build() 里先行加入。
-        if (start < 0) return lines.take(CORE_FALLBACK_LINES).joinToString("\n")
-        val end = ((start + 1) until lines.size)
-            .firstOrNull { index -> lines[index].startsWith("# ") }
-            ?: lines.size
-        return lines.subList(start, end).joinToString("\n")
+    private fun headingLevel(line: String): Int =
+        ALL_HEADINGS.find(line)?.groupValues?.get(1)?.length ?: 0
+
+    /** Budgets count UTF-16 characters, matching runtime; never leave half a surrogate pair. */
+    private fun unicodePrefix(value: String, limit: Int): String {
+        var end = minOf(value.length, limit.coerceAtLeast(0))
+        if (end > 0 && end < value.length && value[end - 1].isHighSurrogate() && value[end].isLowSurrogate()) end--
+        return value.substring(0, end)
     }
+
+    private val ALL_HEADINGS = Regex("^(#{1,6})\\s+.+$")
 
     private val HEADING = Regex("^#{1,2}\\s+.+$")
     private const val CORE_HEADING = "# 核心记忆"

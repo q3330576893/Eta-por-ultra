@@ -76,7 +76,15 @@ class AgentConversationStoreTest {
                 )), mapOf("role" to "旅人", "ordinary" to "查看电量"), mapOf("role" to 1L, "ordinary" to 2L),
             )
             val restored = AgentConversationStore.load(context)
-            role = restored.conversationsById.getValue("role")
+            assertTrue("role" in restored.partiallyLoadedConversationIds)
+            assertTrue(restored.conversationsById.getValue("role").history.isEmpty())
+            assertTrue(restored.conversationsById.getValue("role").journal.isEmpty())
+            assertEquals(
+                role.messages.map { it.id },
+                restored.messageWindows.getValue("role").messages.map { it.id },
+            )
+            assertFalse(restored.messageWindows.getValue("role").hasMore)
+            role = checkNotNull(AgentConversationStore.loadConversation(context, "role"))
             assertEquals(binding, role.roleplay)
             assertEquals(listOf(original), role.journal)
             assertEquals("用户修订的回答", role.history.single().content)
@@ -172,7 +180,16 @@ class AgentConversationStoreTest {
         assertEquals("conv-1", snapshot.selectedConversationId)
         assertEquals("屏幕分析", snapshot.titles.getValue("conv-1"))
         assertEquals(1234L, snapshot.updatedAt.getValue("conv-1"))
-        val restored = snapshot.conversationsById.getValue("conv-1")
+        assertTrue("conv-1" in snapshot.partiallyLoadedConversationIds)
+        val startup = snapshot.conversationsById.getValue("conv-1")
+        assertEquals(conversation.messages, startup.messages)
+        assertTrue(startup.history.isEmpty())
+        assertTrue(startup.journal.isEmpty())
+        assertEquals(startup.messages, snapshot.messageWindows.getValue("conv-1").messages)
+        assertFalse(snapshot.messageWindows.getValue("conv-1").hasMore)
+        val restored = runBlocking {
+            checkNotNull(AgentConversationStore.loadConversation(context, "conv-1"))
+        }
         assertEquals("", restored.input)
         assertFalse(restored.isStreaming)
         assertTrue(restored.thinkingEnabled)
@@ -363,9 +380,17 @@ class AgentConversationStoreTest {
                 .conversationDao()
                 .contextCheckpoint("conv-large")!!
         }
-        val restored = AgentConversationStore.load(context)
-            .conversationsById
-            .getValue("conv-large")
+        val snapshot = AgentConversationStore.load(context)
+        val startup = snapshot.conversationsById.getValue("conv-large")
+        assertTrue("conv-large" in snapshot.partiallyLoadedConversationIds)
+        assertTrue(startup.history.isEmpty())
+        assertTrue(startup.journal.isEmpty())
+        assertEquals(listOf("user-large"), snapshot.messageWindows.getValue("conv-large").messages.map { it.id })
+        assertEquals(startup.messages, snapshot.messageWindows.getValue("conv-large").messages)
+        assertFalse(snapshot.messageWindows.getValue("conv-large").hasMore)
+        val restored = runBlocking {
+            checkNotNull(AgentConversationStore.loadConversation(context, "conv-large"))
+        }
 
         assertTrue(checkpoint.historyJson.length > 96_000)
         assertEquals(history, restored.history)
@@ -403,9 +428,17 @@ class AgentConversationStoreTest {
             )
         }
 
-        val restored = AgentConversationStore.load(context)
-            .conversationsById
-            .getValue("conv-legacy-large")
+        val snapshot = AgentConversationStore.load(context)
+        val startup = snapshot.conversationsById.getValue("conv-legacy-large")
+        assertTrue("conv-legacy-large" in snapshot.partiallyLoadedConversationIds)
+        assertTrue(startup.history.isEmpty())
+        assertTrue(startup.journal.isEmpty())
+        assertEquals(listOf("legacy-user"), snapshot.messageWindows.getValue("conv-legacy-large").messages.map { it.id })
+        assertEquals(startup.messages, snapshot.messageWindows.getValue("conv-legacy-large").messages)
+        assertFalse(snapshot.messageWindows.getValue("conv-legacy-large").hasMore)
+        val restored = runBlocking {
+            checkNotNull(AgentConversationStore.loadConversation(context, "conv-legacy-large"))
+        }
 
         assertEquals("从消息记录恢复", restored.history.single().content)
         assertEquals("从消息记录恢复", (restored.messages.single() as UserMessageUi).content)
@@ -446,13 +479,43 @@ class AgentConversationStoreTest {
             history = listOf(answer), journal = listOf(answer), input = "", isStreaming = false, thinkingEnabled = false,
         )
         AgentConversationStore.save(context, id, mapOf(id to old), mapOf(id to "小 V"), mapOf(id to 1L))
-        val restored = AgentConversationStore.load(context)
-        val chat = restored.conversationsById.getValue(id)
+        val startup = AgentConversationStore.load(context)
+        assertTrue(id in startup.partiallyLoadedConversationIds)
+        assertTrue(startup.conversationsById.getValue(id).history.isEmpty())
+        assertTrue(startup.conversationsById.getValue(id).journal.isEmpty())
+        assertEquals(
+            listOf("user-old-run", answer.messageId),
+            startup.messageWindows.getValue(id).messages.map { it.id },
+        )
+        assertFalse(startup.messageWindows.getValue(id).hasMore)
+        val loaded = checkNotNull(AgentConversationStore.loadConversationWithStatus(context, id))
+        val chat = loaded.state
         assertEquals(listOf("user", "assistant"), chat.history.map { it.role })
-        assertTrue(id in restored.unalignedConversationIds)
-        AgentConversationPersistence(restored).save(context, restored)
+        assertTrue(loaded.requiresRewrite)
+        val persistence = AgentConversationPersistence(startup)
+        persistence.markLoaded(
+            conversationId = id,
+            state = chat,
+            title = startup.titles.getValue(id),
+            updatedAt = startup.updatedAt.getValue(id),
+            requiresRewrite = loaded.requiresRewrite,
+        )
+        val restored = startup.copy(
+            conversationsById = startup.conversationsById + (id to chat),
+            partiallyLoadedConversationIds = startup.partiallyLoadedConversationIds - id,
+            messageWindows = startup.messageWindows - id,
+        )
+        assertFalse(id in restored.partiallyLoadedConversationIds)
+        assertFalse(id in restored.messageWindows)
+        assertEquals(listOf("assistant"), AgentConversationCodec.decodeTranscript(
+            EtaDatabase.get(context).conversationDao().contextCheckpoint(id)!!.historyJson).map { it.role })
+        persistence.save(context, restored)
         assertEquals(listOf("user", "assistant"), AgentConversationCodec.decodeTranscript(
             EtaDatabase.get(context).conversationDao().contextCheckpoint(id)!!.historyJson).map { it.role })
+        val saved = checkNotNull(AgentConversationStore.loadConversationWithStatus(context, id))
+        assertFalse(saved.requiresRewrite)
+        assertEquals(chat.history, saved.state.history)
+        assertEquals(chat.journal, saved.state.journal)
         assertEquals(40.0, (chat.messages.last() as AgentMessageUi).usage!!.averageTokensPerSecond!!, 0.001)
         val scope = CoroutineScope(SupervisorJob().apply { cancel() } + Dispatchers.Main)
         try {

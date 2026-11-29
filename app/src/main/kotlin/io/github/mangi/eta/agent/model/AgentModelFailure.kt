@@ -18,6 +18,8 @@ internal class AgentModelFailure(
     val retryable: Boolean,
     message: String,
     cause: Throwable? = null,
+    val phase: String = "provider.complete",
+    val attempts: Int = 1,
 ) : IllegalStateException(message.ifBlank { defaultModelFailureMessage(code) }, cause) {
 
     /**

@@ -3,6 +3,7 @@ package io.github.mangi.eta.data.repository
 import android.content.Context
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.db.ProviderModelEntity
 import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
@@ -10,7 +11,11 @@ import io.github.mangi.eta.data.model.ModelSource
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.agent.auth.ProviderAuthException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -248,6 +253,119 @@ class ModelRepositoryTest {
         val failure = runCatching { ModelRepository.syncRemoteCatalog(catalog, emptySet()) }.exceptionOrNull()
         assertTrue(failure is IllegalArgumentException)
         assertEquals(listOf("remote-one"), ModelRepository.modelsByProvider(PROVIDER_ID).map { it.id })
+    }
+
+    @Test
+    fun visionOverridesSurviveDatabaseCloseAndReloadWithoutChangingMetadata() = runBlocking {
+        addEmptyProvider()
+        listOf(null, false, true).forEachIndexed { index, override ->
+            ModelRepository.saveModel(
+                PROVIDER_ID,
+                Model(
+                    id = "vision-$index", modelId = "vision-$index", displayName = "Vision $index",
+                    attachment = true, visionOverride = override,
+                ),
+            )
+        }
+        EtaDatabase.closeForTests()
+
+        val restored = ModelRepository.modelsByProvider(PROVIDER_ID).associateBy { it.id }
+        listOf(null, false, true).forEachIndexed { index, override ->
+            val entry = restored.getValue("vision-$index")
+            assertEquals(override, entry.visionOverride)
+            assertEquals(override ?: true, entry.effectiveVision)
+            assertEquals(true, entry.attachment)
+            assertEquals(ModelSource.MANUAL, entry.visionCapabilitySource)
+        }
+    }
+
+    @Test
+    fun visionMetadataSourceRoundTripsThroughEntitiesIndependentlyOfEntryAndOverride() = runBlocking(Dispatchers.IO) {
+        addEmptyProvider()
+        val originals = (listOf(null) + ModelSource.entries).flatMapIndexed { index, metadataSource ->
+            listOf(null, false, true).mapIndexed { overrideIndex, override ->
+                Model(
+                    id = "provenance-$index-$overrideIndex",
+                    modelId = "provenance-$index-$overrideIndex",
+                    displayName = "Provenance $index $overrideIndex",
+                    attachment = true,
+                    source = ModelSource.MANUAL,
+                    visionMetadataSource = metadataSource,
+                    visionOverride = override,
+                )
+            }
+        }
+        originals.forEach { ModelRepository.saveModel(PROVIDER_ID, it) }
+        val entities = requireNotNull(EtaDatabase.get(context).providerDao().providerById(PROVIDER_ID))
+            .models.associateBy { it.id }
+        originals.forEach { original ->
+            val entity = entities.getValue(original.id)
+            assertEquals("manual", entity.source)
+            assertEquals(original.visionMetadataSource?.name?.lowercase(), entity.visionMetadataSource)
+            assertEquals(original.visionOverride, entity.visionOverride)
+        }
+        val entity = entities.values.first { it.visionMetadataSource == "remote" }
+        val encoded = Json.encodeToJsonElement(ProviderModelEntity.serializer(), entity)
+        assertEquals(entity, Json.decodeFromJsonElement(ProviderModelEntity.serializer(), encoded))
+        val legacy = Json.decodeFromJsonElement(
+            ProviderModelEntity.serializer(), JsonObject(encoded.jsonObject - "visionMetadataSource"),
+        )
+        assertEquals(null, legacy.visionMetadataSource)
+        assertEquals(entity.source, legacy.source)
+        assertEquals(entity.visionOverride, legacy.visionOverride)
+        EtaDatabase.closeForTests()
+
+        val restored = ModelRepository.modelsByProvider(PROVIDER_ID).associateBy { it.id }
+        originals.forEach { original ->
+            val model = restored.getValue(original.id)
+            assertEquals(ModelSource.MANUAL, model.source)
+            assertEquals(original.visionMetadataSource, model.visionMetadataSource)
+            assertEquals(original.visionOverride, model.visionOverride)
+            assertEquals(original.visionOverride ?: true, model.effectiveVision)
+            val expectedSource = if (original.visionOverride != null) ModelSource.MANUAL else {
+                original.visionMetadataSource ?: ModelSource.MANUAL
+            }
+            assertEquals(expectedSource, model.visionCapabilitySource)
+        }
+    }
+
+    @Test
+    fun remoteRefreshPreservesManualVisionOverrideAcrossDatabaseReload() = runBlocking {
+        ProviderRepository.addProvider(provider(models = listOf(
+            Model(
+                id = "vision-kept", modelId = "vision-kept", displayName = "Vision",
+                attachment = true, source = ModelSource.MANUAL, visionOverride = false,
+            ),
+        )))
+        val result = ModelRepository.syncRemoteModels(
+            PROVIDER_ID,
+            listOf(Model(
+                id = "remote-id", modelId = "vision-kept", displayName = "Refreshed",
+                inputModalities = listOf("text", "image"), attachment = true, source = ModelSource.REMOTE,
+            )),
+            adoptedModelIds = emptySet(),
+        )
+        assertTrue(result.applied)
+        EtaDatabase.closeForTests()
+
+        val restored = ModelRepository.modelsByProvider(PROVIDER_ID).single()
+        assertEquals("vision-kept", restored.id)
+        assertEquals(false, restored.visionOverride)
+        assertEquals(false, restored.effectiveVision)
+        assertEquals(ModelSource.MANUAL, restored.visionCapabilitySource)
+        assertEquals(ModelSource.MANUAL, restored.source)
+        assertEquals(ModelSource.REMOTE, restored.visionMetadataSource)
+        assertEquals(listOf("text", "image"), restored.inputModalities)
+
+        ModelRepository.saveModel(PROVIDER_ID, restored.copy(visionOverride = null))
+        EtaDatabase.closeForTests()
+        val reset = ModelRepository.modelsByProvider(PROVIDER_ID).single()
+        assertEquals("vision-kept", reset.id)
+        assertEquals(null, reset.visionOverride)
+        assertEquals(true, reset.effectiveVision)
+        assertEquals(ModelSource.MANUAL, reset.source)
+        assertEquals(ModelSource.REMOTE, reset.visionMetadataSource)
+        assertEquals(ModelSource.REMOTE, reset.visionCapabilitySource)
     }
 
     private suspend fun addEmptyProvider() {

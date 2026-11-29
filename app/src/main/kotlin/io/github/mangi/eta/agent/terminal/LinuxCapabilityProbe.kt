@@ -11,6 +11,11 @@ internal data class LinuxCapabilityItem(
     val title: String,
     val purpose: String,
     val ready: Boolean,
+    val evidence: LinuxCapabilityEvidence = LinuxCapabilityEvidence.STATIC_FILES_ONLY,
+    val diagnostic: LinuxCapabilityDiagnostic = LinuxCapabilityDiagnostic.ENVIRONMENT_NOT_READY,
+    val installedEvidence: Boolean = false,
+    val missingCommands: List<String> = emptyList(),
+    val missingDependencies: List<String> = emptyList(),
 )
 
 /**
@@ -32,9 +37,12 @@ internal object LinuxCapabilityProbe {
         val commands: List<String>,
         /** true 表示列表里的命令必须全部存在；false 表示任一存在即可。 */
         val requireAll: Boolean = false,
-    )
+        val dependencies: List<String> = emptyList(),
+    ) {
+        val check: LinuxCapabilityCheck
+            get() = LinuxCapabilityCheck(key, commands, requireAll, dependencies)
+    }
 
-    private const val OUTPUT_PREFIX = "eta-cap:"
     private const val PROBE_TIMEOUT_SECONDS = 20L
 
     private val capabilities = listOf(
@@ -73,19 +81,15 @@ internal object LinuxCapabilityProbe {
             key = "node",
             title = "Node.js / npm",
             purpose = "JS 工具链与 npm 包",
-            commands = listOf("node"),
+            commands = listOf("node", "npm"),
+            requireAll = true,
         ),
         Capability(
             key = "ssh",
             title = "SSH",
             purpose = "连接服务器、传文件",
             commands = listOf("ssh", "scp"),
-        ),
-        Capability(
-            key = "kimi",
-            title = "Kimi Code",
-            purpose = "命令行 AI 编程助手",
-            commands = listOf("kimi"),
+            requireAll = true,
         ),
         Capability(
             key = "java",
@@ -99,6 +103,7 @@ internal object LinuxCapabilityProbe {
             purpose = "jadx 反编译、apktool 解包、smali / baksmali",
             commands = listOf("jadx", "apktool"),
             requireAll = true,
+            dependencies = listOf("java"),
         ),
         Capability(
             key = "net",
@@ -110,69 +115,66 @@ internal object LinuxCapabilityProbe {
 
     suspend fun probe(context: Context, distribution: LinuxDistribution): List<LinuxCapabilityItem> {
         val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
-        if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
-            return staticProbe(rootfs)
+        return probe(rootfs) { command ->
+            withContext(Dispatchers.IO) {
+                InstallerShellRunner.run(
+                    command = command,
+                    timeoutSeconds = PROBE_TIMEOUT_SECONDS,
+                    environment = distribution.terminalEnvironment,
+                    linuxRootfsPath = rootfs.absolutePath,
+                )
+            }
         }
-        val observed = probeInBackend(distribution, rootfs) ?: return staticProbe(rootfs)
+    }
+
+    /** Injectable execution boundary; neither tests nor diagnostics ever use the Android host PATH. */
+    internal suspend fun probe(
+        rootfs: File,
+        execute: suspend (String) -> InstallerCommandResult,
+    ): List<LinuxCapabilityItem> {
+        if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath)) {
+            return staticProbe(rootfs, LinuxCapabilityDiagnostic.ENVIRONMENT_NOT_READY)
+        }
+        val checks = capabilities.map { it.check }
+        val result = execute(LinuxCapabilityProtocol.script(checks))
+        val failure = when {
+            result.exitCode == -2 -> LinuxCapabilityDiagnostic.PROBE_TIMEOUT
+            result.exitCode == -1 -> LinuxCapabilityDiagnostic.PROBE_START_FAILED
+            result.exitCode != 0 -> LinuxCapabilityDiagnostic.PROBE_FAILED
+            result.outputTruncated -> LinuxCapabilityDiagnostic.PROBE_INVALID_RESPONSE
+            else -> null
+        }
+        if (failure != null) return staticProbe(rootfs, failure)
+        val observed = LinuxCapabilityProtocol.parse(result.output, checks)
+            ?: return staticProbe(rootfs, LinuxCapabilityDiagnostic.PROBE_INVALID_RESPONSE)
         return capabilities.map { capability ->
+            val verdict = LinuxCapabilityProtocol.evaluate(capability.check, observed)
             LinuxCapabilityItem(
                 key = capability.key,
                 title = capability.title,
                 purpose = capability.purpose,
-                ready = observed[capability.key] == true,
+                ready = verdict.ready,
+                evidence = LinuxCapabilityEvidence.BACKEND_COMMAND_CHECK,
+                diagnostic = when {
+                    verdict.missingCommands.isNotEmpty() -> LinuxCapabilityDiagnostic.MISSING_COMMAND
+                    verdict.missingDependencies.isNotEmpty() -> LinuxCapabilityDiagnostic.MISSING_DEPENDENCY
+                    else -> LinuxCapabilityDiagnostic.READY
+                },
+                installedEvidence = verdict.missingCommands.isEmpty(),
+                missingCommands = verdict.missingCommands,
+                missingDependencies = verdict.missingDependencies,
             )
         }
-    }
-
-    /** 在目标 Linux 环境里批量执行 `command -v`；整体失败返回 null，由调用方回退静态判定。 */
-    private suspend fun probeInBackend(
-        distribution: LinuxDistribution,
-        rootfs: File,
-    ): Map<String, Boolean>? {
-        val script = buildString {
-            appendLine("export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:\$PATH")
-            capabilities.forEach { capability ->
-                appendLine(if (capability.requireAll) "eta_ok=1" else "eta_ok=0")
-                capability.commands.forEach { command ->
-                    appendLine(
-                        if (capability.requireAll) {
-                            "command -v $command >/dev/null 2>&1 || eta_ok=0"
-                        } else {
-                            "command -v $command >/dev/null 2>&1 && eta_ok=1"
-                        },
-                    )
-                }
-                appendLine("printf '$OUTPUT_PREFIX${capability.key}=%s\\n' \"\$eta_ok\"")
-            }
-            appendLine("exit 0")
-        }
-        val result = withContext(Dispatchers.IO) {
-            InstallerShellRunner.run(
-                command = script,
-                timeoutSeconds = PROBE_TIMEOUT_SECONDS,
-                environment = distribution.terminalEnvironment,
-                linuxRootfsPath = rootfs.absolutePath,
-            )
-        }
-        if (result.exitCode != 0) return null
-        val observed = result.output.lineSequence()
-            .mapNotNull { line ->
-                val trimmed = line.trim()
-                if (!trimmed.startsWith(OUTPUT_PREFIX)) return@mapNotNull null
-                val body = trimmed.removePrefix(OUTPUT_PREFIX)
-                val key = body.substringBefore('=', "")
-                if (key.isEmpty()) return@mapNotNull null
-                key to (body.substringAfter('=', "").trim() == "1")
-            }
-            .toMap()
-        return observed.takeIf { it.size == capabilities.size }
     }
 
     /**
      * 静态回退：只看真实文件与目录。
      * 不要在这里判 `/bin/sh`、`/usr/local/bin/node` 这类符号链接，App 进程 stat 不到。
      */
-    private fun staticProbe(rootfs: File): List<LinuxCapabilityItem> {
+    private fun staticProbe(
+        rootfs: File,
+        diagnostic: LinuxCapabilityDiagnostic,
+    ): List<LinuxCapabilityItem> {
         fun file(vararg relative: String): Boolean = relative.any { File(rootfs, it).isFile }
         fun dir(vararg relative: String): Boolean = relative.any { File(rootfs, it).isDirectory }
 
@@ -187,7 +189,6 @@ internal object LinuxCapabilityProbe {
             // Node 归档落在 opt/eta/node/<version>，usr/local/bin/node 只是链接。
             "node" to (dir("opt/eta/node") || file("usr/bin/node")),
             "ssh" to file("usr/bin/ssh", "bin/ssh", "usr/bin/scp", "bin/scp"),
-            "kimi" to file("usr/local/lib/node_modules/@moonshot-ai/kimi-code/dist/main.mjs"),
             "java" to (
                 file("opt/eta/apk-analysis/current/bin/java") ||
                     dir("usr/lib/jvm")
@@ -203,7 +204,10 @@ internal object LinuxCapabilityProbe {
                 key = capability.key,
                 title = capability.title,
                 purpose = capability.purpose,
-                ready = ready[capability.key] == true,
+                ready = false,
+                evidence = LinuxCapabilityEvidence.STATIC_FILES_ONLY,
+                diagnostic = diagnostic,
+                installedEvidence = ready[capability.key] == true,
             )
         }
     }

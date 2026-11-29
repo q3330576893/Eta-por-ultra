@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="weather_settings_title">天氣預報</string>
+    <string name="weather_settings_entry_summary">設定常用地點，並在詢問天氣時使用目前位置</string>
+    <string name="weather_settings_group_location">常用地點</string>
+    <string name="weather_settings_current_city_none">尚未選擇地點</string>
+    <string name="weather_settings_coordinates">座標：%1$s，%2$s</string>
+    <string name="weather_settings_updated_at">更新於 %1$s</string>
+    <string name="weather_settings_change_city">變更地點</string>
+    <string name="weather_settings_change_city_summary">輸入省、市、區縣或鄉鎮，搜尋並選擇精確地點</string>
+    <string name="weather_settings_search_hint">輸入省市區縣鄉鎮名稱</string>
+    <string name="weather_settings_search">搜尋</string>
+    <string name="weather_settings_searching">正在搜尋地點…</string>
+    <string name="weather_settings_search_empty">找不到此地點，請補充省、市、區縣後重試</string>
+    <string name="weather_settings_search_too_short">請輸入至少 2 個字元</string>
+    <string name="weather_settings_search_failed">搜尋失敗：網路逾時或服務暫時無法使用，請稍後重試</string>
+    <string name="weather_settings_location_unavailable">定位無法使用：請開啟系統定位，或到窗邊／戶外重試；也可先選擇常用地點</string>
+    <string name="weather_settings_rate_limited">地點服務請求過於頻繁，請稍後再試</string>
+    <string name="weather_settings_coordinates_input">輸入座標（緯度，經度）</string>
+    <string name="weather_settings_coordinates_save">儲存座標地點</string>
+    <string name="weather_settings_coordinates_invalid">座標無效，請輸入緯度 -90～90、經度 -180～180</string>
+    <string name="weather_settings_current_location_refreshing">正在取得目前位置…</string>
+    <string name="weather_settings_current_location_ready">已取得目前位置：%1$s</string>
+    <string name="weather_settings_group_preference">天氣查詢偏好</string>
+    <string name="weather_settings_use_current_location">詢問天氣時使用目前位置</string>
+    <string name="weather_settings_use_current_location_summary">開啟後，直接詢問天氣即可依目前位置取得預報；未授予定位權限或定位無法使用時，可改用常用地點</string>
+    <string name="weather_settings_location_permission_title">尚未授予定位權限</string>
+    <string name="weather_settings_location_permission_summary">需要「僅在使用應用程式時允許」的定位權限，才能依目前位置查詢天氣。請在系統設定中開啟後返回。</string>
+    <string name="weather_settings_open_app_details">前往應用程式設定</string>
+    <string name="weather_settings_group_actions">操作</string>
+    <string name="weather_settings_refresh">手動重新整理</string>
+    <string name="weather_settings_refresh_done">已記錄此次重新整理時間</string>
+    <string name="weather_settings_switch_on">已開啟</string>
+    <string name="weather_settings_switch_off">已關閉</string>
+</resources>

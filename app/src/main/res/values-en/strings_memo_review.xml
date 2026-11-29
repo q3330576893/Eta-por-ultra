@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="review_saved">Candidate saved to memory</string>
+    <string name="review_discarded">Candidate discarded</string>
+    <string name="review_expired">This review has already been processed or has expired</string>
+    <string name="review_failed">Processing failed. The candidate has been kept. Try again or choose Skip.</string>
+    <string name="review_working">Processing…</string>
+</resources>

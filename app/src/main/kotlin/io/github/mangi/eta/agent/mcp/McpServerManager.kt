@@ -4,6 +4,9 @@ import io.github.mangi.eta.data.model.McpProtocolMode
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.repository.McpDiscoveredCatalog
 import io.github.mangi.eta.data.repository.McpDiscoveryIdentity
+import io.github.mangi.eta.data.repository.McpDiscoverySource
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import io.github.mangi.eta.data.repository.McpServerRepository
 import java.net.URI
 
@@ -61,8 +64,17 @@ internal object McpServerManager {
         bearerToken: String?,
         allowEmptyCatalog: Boolean = false,
         discoveryIdentity: McpDiscoveryIdentity = McpServerRepository.discoveryIdentity(server, bearerToken),
+        observer: McpDiscoveryObserver? = null,
+        clientReady: (McpHttpClient) -> Unit = {},
     ): McpServerSetting {
-        val discovery = McpHttpClient(server, bearerToken).use { client -> client.discoverTools() }
+        observer?.stage(McpHealthStage.ENDPOINT, McpHealthStatus.RUNNING)
+        val client = try {
+            McpHttpClient(server, bearerToken, observer = observer)
+        } catch (failure: Throwable) {
+            observer?.stage(McpHealthStage.ENDPOINT, McpHealthStatus.FAILED)
+            throw failure
+        }
+        val discovery = client.use { clientReady(it); it.discoverTools() }
         val availableNames = discovery.tools.mapTo(mutableSetOf()) { it.name }
         val refreshedAt = System.currentTimeMillis()
         val refreshed = server.copy(
@@ -91,14 +103,24 @@ internal object McpServerManager {
      * 失败时不写库、不降级：调用方拿到异常后可以继续使用已持久化的目录，
      * 这样「刷新失败」不会顺带把工具与勾选清空。
      */
-    suspend fun refresh(serverId: String, allowEmptyCatalog: Boolean = false): McpServerSetting {
-        val source = McpServerRepository.discoverySource(serverId)
+    suspend fun refresh(
+        serverId: String,
+        allowEmptyCatalog: Boolean = false,
+        observer: McpDiscoveryObserver? = null,
+        clientReady: (McpHttpClient) -> Unit = {},
+        capturedSource: McpDiscoverySource? = null,
+    ): McpServerSetting {
+        val source = capturedSource ?: McpServerRepository.discoverySource(serverId)
+        require(source.server.id == serverId)
         val refreshed = discover(
             server = source.server,
             bearerToken = source.bearerToken,
             allowEmptyCatalog = allowEmptyCatalog,
             discoveryIdentity = source.identity,
+            observer = observer,
+            clientReady = clientReady,
         )
+        currentCoroutineContext().ensureActive()
         return McpServerRepository.updateDiscoveredCatalog(source.identity, refreshed.catalog())
     }
 

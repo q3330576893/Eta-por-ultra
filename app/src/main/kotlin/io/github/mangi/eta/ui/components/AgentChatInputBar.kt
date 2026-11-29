@@ -57,11 +57,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -211,14 +213,18 @@ internal fun AgentChatInputBar(
         animationSpec = tween(durationMillis = EtaDesign.Motion.MEDIUM_MS, easing = EtaDesign.Motion.Standard),
         label = "input_focus_glow",
     )
+    val trackedDraftKey = draftKey ?: AgentInputDrafts.PENDING_IMAGE_DRAFT_KEY.takeIf { pendingImages.isNotEmpty() }
+    val currentInputResetToken by rememberUpdatedState(inputResetToken)
     val textFieldState = rememberTextFieldState(
-        initialText = input.ifEmpty { draftKey?.let(AgentInputDrafts::get).orEmpty() },
+        initialText = input.ifEmpty { trackedDraftKey?.let(AgentInputDrafts::get).orEmpty() },
     )
     // 命令面板只看本地输入：把每个字符推回业务状态会拖着聊天舞台重组，这里用派生状态解耦。
     LaunchedEffect(inputResetToken) {
         if (inputResetToken > 0) textFieldState.clearText()
     }
     val typedText by remember { derivedStateOf { textFieldState.text.toString() } }
+    val editingAtConsumption by rememberUpdatedState(isEditingMessage)
+    val acceptedEditExit = remember(textFieldState) { booleanArrayOf(false) }
     val commandMatches = remember(typedText, commands) { filterAgentCommands(typedText, commands) }
     val prefixEntries = remember(commandMatches) { commandPaletteEntries(commandMatches) }
     val paletteEntries = pinnedPalette?.entries ?: prefixEntries
@@ -266,14 +272,37 @@ internal fun AgentChatInputBar(
         }
     }
     val draftContext = LocalContext.current
-    if (draftKey != null) {
-        // 只记录到草稿仓库，不把每个字符推回业务状态，聊天舞台不会被拖着重组成。
-        // 同时落盘一份：内存草稿活不过进程回收，切会话/重启后就贴不回来了。
-        LaunchedEffect(textFieldState, draftKey) {
+    if (trackedDraftKey != null) {
+        DisposableEffect(textFieldState, trackedDraftKey, inputResetToken) {
+            val boundResetToken = inputResetToken
+            val editor = AgentInputDrafts.registerEditor(
+                key = trackedDraftKey,
+                persist = { text ->
+                    if (draftKey != null) ChatDraftStore.save(draftContext, draftKey, text)
+                },
+                consumeText = { expectedText ->
+                    if (textFieldState.text.toString() != expectedText) {
+                        false
+                    } else {
+                        textFieldState.clearText()
+                        if (editingAtConsumption) acceptedEditExit[0] = true
+                        true
+                    }
+                },
+                // Acceptance can remove the image/key before its clearing effect runs.
+                // The retiring binding must flush an accepted draft as empty.
+                readText = {
+                    if (currentInputResetToken != boundResetToken) "" else textFieldState.text.toString()
+                },
+            )
+            onDispose { editor.close() }
+        }
+        // Keep typing local, including a new conversation awaiting image admission.
+        LaunchedEffect(textFieldState, trackedDraftKey) {
             snapshotFlow { textFieldState.text.toString() }
                 .collect { text ->
-                    AgentInputDrafts.set(draftKey, text)
-                    ChatDraftStore.save(draftContext, draftKey, text)
+                    AgentInputDrafts.set(trackedDraftKey, text)
+                    if (draftKey != null) ChatDraftStore.save(draftContext, draftKey, text)
                 }
         }
     }
@@ -323,9 +352,14 @@ internal fun AgentChatInputBar(
         // 编辑态与排队消息撤回由外部业务状态驱动；普通输入只保留在本地，避免每个字符把聊天舞台
         // 的消息流、滚动和 Markdown 一起带入重组。
         val versionChanged = inputSyncVersion != syncedVersion
-        if (isEditingMessage || wasEditingMessage || versionChanged) {
+        // 图片编辑已在接受时同步消费；退出编辑的旧 effect 不再覆盖其后输入的新草稿。
+        // 取消编辑没有消费标记，仍恢复 previousInput；显式版本更新仍优先。
+        val consumedEditExit = wasEditingMessage && !isEditingMessage &&
+            acceptedEditExit[0] && !versionChanged
+        if ((isEditingMessage || wasEditingMessage || versionChanged) && !consumedEditExit) {
             textFieldState.setTextAndPlaceCursorAtEnd(input)
         }
+        if (!isEditingMessage) acceptedEditExit[0] = false
         if (isEditingMessage || (versionChanged && input.isNotEmpty())) {
             focusRequester.requestFocus()
             keyboard?.show()
@@ -508,6 +542,18 @@ internal fun AgentChatInputBar(
             } else {
                 onSubmit(text)
             }
+        }
+
+        fun submitLocalDraft(submit: (String) -> Unit) {
+            val submittedText = textFieldState.text.toString()
+            if (pendingImages.isNotEmpty()) {
+                // Admission may suspend: publish the click snapshot without clearing visible text.
+                AgentInputDrafts.set(draftKey ?: AgentInputDrafts.PENDING_IMAGE_DRAFT_KEY, submittedText)
+                if (draftKey != null) ChatDraftStore.save(draftContext, draftKey, submittedText)
+            } else {
+                textFieldState.clearText()
+            }
+            submit(submittedText)
         }
 
         Box(
@@ -799,17 +845,13 @@ internal fun AgentChatInputBar(
                                         onClick = {
                                             if (canSend) {
                                                 dictation.cancel()
-                                                val submittedText = textFieldState.text.toString()
-                                                textFieldState.clearText()
-                                                submitToTarget(submittedText)
+                                                submitLocalDraft(::submitToTarget)
                                             }
                                         },
                                         onLongClick = {
                                             if (canSend) {
                                                 dictation.cancel()
-                                                val submittedText = textFieldState.text.toString()
-                                                textFieldState.clearText()
-                                                onQueueMessage(submittedText)
+                                                submitLocalDraft(onQueueMessage)
                                             }
                                         },
                                     ),
@@ -835,9 +877,7 @@ internal fun AgentChatInputBar(
                                 onClick = {
                                     if (canSend) {
                                         dictation.cancel()
-                                        val submittedText = textFieldState.text.toString()
-                                        textFieldState.clearText()
-                                        submitToTarget(submittedText)
+                                        submitLocalDraft(::submitToTarget)
                                     }
                                 },
                                 enabled = canSend,

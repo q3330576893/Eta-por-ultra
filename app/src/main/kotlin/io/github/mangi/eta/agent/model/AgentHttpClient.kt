@@ -32,6 +32,14 @@ internal object AgentHttpClient {
     fun modelClient(purpose: ProviderRequestPurpose): OkHttpClient =
         if (purpose == ProviderRequestPurpose.COMPACTION) compactionClient else modelClient
 
+    fun modelClient(purpose: ProviderRequestPurpose, callTimeoutMs: Long?): OkHttpClient {
+        val base = modelClient(purpose)
+        val requested = callTimeoutMs?.coerceAtLeast(1L) ?: return base
+        val existing = base.callTimeoutMillis.toLong()
+        val timeout = if (existing > 0L) minOf(existing, requested) else requested
+        return base.newBuilder().callTimeout(timeout, TimeUnit.MILLISECONDS).build()
+    }
+
     val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)

@@ -110,6 +110,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         Thread(runnable, "EtaAssistantRuntimeCancel")
     }
     private val runtimeClient = AgentRuntimeClient(this, AndroidAgentLogger)
+    internal var resultConsumer = EtaOverlayResultConsumer(
+        resolve = { runId, owner ->
+            runInterruptible(Dispatchers.IO) { runtimeClient.resolveCompletedResult(runId, owner) }
+        },
+        acknowledge = { runId -> runInterruptible(Dispatchers.IO) { runtimeClient.ackResult(runId) } },
+    )
     private val runMessageProjector = AgentRunMessageProjector()
     private val eventCoalescer = AgentRunEventCoalescer()
     private var deltaFlushJob: Job? = null
@@ -177,8 +183,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             },
         ))
     }
-    private val conversationKey = "eta_assistant_${UUID.randomUUID()}"
+    private var conversationKey = "eta_assistant_${UUID.randomUUID()}"
     private var conversationHistory = emptyList<AgentModelClient.ConversationMessage>()
+    private val runOwnership = EtaOverlayRunOwnership()
+    private val entryPreferences by lazy { getSharedPreferences("eta_assistant_entry", Context.MODE_PRIVATE) }
 
     private var windowManager: WindowManager? = null
     private var windowView: ComposeView? = null
@@ -191,7 +199,17 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var backInvokedCallback: OnBackInvokedCallback? = null
     private var runJob: Job? = null
     private var dismissalJob: Job? = null
-    private var activeRunId: String? = null
+    private var activeRunOwnerPayload: String? = null
+    private var committedRunResult: AgentRuntimeWire.RunResult? = null
+    private var activeRunId: String?
+        get() = runOwnership.runId
+        set(value) {
+            if (value != runOwnership.runId) {
+                activeRunOwnerPayload = null
+                committedRunResult = null
+            }
+            runOwnership.bind(value)
+        }
     private var entryGeneration = 0L
     private var presentedEntryGeneration = -1L
     private var entryInputPending = false
@@ -230,6 +248,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     override fun onCreate() {
         super.onCreate()
         activeService = this
+        restorePresentation()
         registerReceiver(screenOffReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_OFF), Context.RECEIVER_NOT_EXPORTED)
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
@@ -295,8 +314,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         runCatching { unregisterReceiver(screenOffReceiver) }
         EtaAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
-        cancelCurrentRun()
-        removeWindow()
+        rememberPresentation()
+        // Runtime owns the run. Cancel only this observer; run(..., cancelOnInterrupt=false)
+        // and attachRun both detach without sending a stop request.
+        runOwnership.detach(
+            detachObserver = { runJob?.cancel(); runJob = null },
+            releaseSurface = { cancelQuickAction(); removeWindow() },
+        )
         scope.cancel()
         cancellationExecutor.shutdown()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
@@ -313,8 +337,22 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             stopSelf()
             return
         }
+        runOwnership.show()
         dismissalJob?.cancel()
         dismissalJob = null
+        if (activeRunId != null || uiState.messages.isNotEmpty() || quickJob?.isActive == true || quickResult != null) {
+            EtaAssistantScreenContexts.release(screenContextId)
+            hiddenForForegroundOperation = false
+            handoffInProgress = false
+            handoffExitRequested = false
+            presentedEntryGeneration = -1L
+            entryInputPending = activeRunId == null && quickJob?.isActive != true
+            entryEntranceComplete = false
+            entryContentReady = false
+            presentEntry(++entryGeneration)
+            if (activeRunId != null && runJob?.isActive != true) reattachRun(checkNotNull(activeRunId))
+            return
+        }
         useScreenContext = false
         EtaAssistantScreenContexts.setEnabled(false)
         contextRefreshJob?.cancel()
@@ -562,7 +600,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                         onSubmit = ::submitInput,
                         onStop = ::stopCurrentRun,
                         onClose = ::dismissAndStop,
-                        canOpenConversation = activeRunId == null &&
+                        canOpenConversation = activeRunId != null ||
                             uiState.messages.any { message ->
                                 message is AgentMessageUi && message.content.isNotBlank()
                             },
@@ -807,6 +845,18 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         inputText = ""
         activeRunId = UUID.randomUUID().toString()
         val runId = activeRunId ?: return
+        // Keep the exact ownership token, including its original title/prompt, across detach/reopen.
+        val handoff = AgentRuntimeWire.EntryHandoff(
+            id = "$conversationKey:$runId",
+            source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
+            payload = AgentExternalArchivePayload(
+                userText = normalized,
+                conversationKey = conversationKey,
+                title = normalized.take(40),
+            ).toJson(),
+            dismissEntrySurfaceOnForegroundOperation = true,
+        )
+        activeRunOwnerPayload = handoff.payload
         duplex.setAssistantBusy(true)
         uiState = uiState.copy(
             phase = EtaVoicePhase.PROCESSING,
@@ -817,6 +867,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             ),
         )
         updateSoftInput(visible = false)
+        rememberPresentation()
         runJob = scope.launch {
           try {
             val speechConfig = if (fromSpeech) SpeechSettingsRepository.settings() else null
@@ -824,11 +875,6 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             val screen = if (useScreenContext && capture === entryScreenContext) captured else EtaAssistantScreenContext.Snapshot()
             val runImages = listOfNotNull(screen.image)
             val config = AgentModelClient.loadConfig()
-            val payload = AgentExternalArchivePayload(
-                userText = normalized,
-                conversationKey = conversationKey,
-                title = normalized.take(40),
-            )
             val result = runInterruptible(Dispatchers.IO) { runtimeClient.run(
                 request = AgentRuntimeWire.RunRequest(
                     runId = runId,
@@ -837,60 +883,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     config = config.copy(supportsSearchSuggestions = true),
                     images = runImages,
                     history = conversationHistory,
-                    handoff = AgentRuntimeWire.EntryHandoff(
-                        id = "$conversationKey:$runId",
-                        source = AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE,
-                        payload = payload.toJson(),
-                        dismissEntrySurfaceOnForegroundOperation = true,
-                    ),
+                    handoff = handoff,
                 ),
                 onEvent = { event -> handleRuntimeEvent(runId, event) },
+                cancelOnInterrupt = false,
             ) }
-            val shouldStopAfterResult = withContext(Dispatchers.Main.immediate) {
-                if (activeRunId != runId) return@withContext false
-                flushPendingDelta(runId)
-                activeRunId = null
-                runJob = null
-                duplex.setAssistantBusy(false)
-                if (result.contextSnapshot != null) {
-                    conversationHistory = result.contextSnapshot.messages
-                } else if (result.ok) {
-                    conversationHistory = conversationHistory +
-                        AgentModelClient.buildUserHistoryMessage(normalized, runImages) + result.transcript
-                }
-                if (result.ok) {
-                    uiState = uiState.copy(
-                        phase = EtaVoicePhase.READY,
-                        status = EtaVoiceStatus.Completed,
-                        messages = finishRunMessages(runId, result),
-                    )
-                } else {
-                    uiState = uiState.copy(
-                        phase = EtaVoicePhase.ERROR,
-                        status = EtaVoiceStatus.Failed(result.error),
-                        messages = finishRunMessages(runId, result),
-                    )
-                }
-                // 熄屏不再拦掉自动播报：配合"熄屏继续朗读"，耳机里也能听完这一轮回答。
-                if (!hiddenForForegroundOperation && windowView?.isShown == true && result.ok &&
-                    speechConfig != null && (speechConfig.autoSpeak || continuousActive) && speechConfig.tts != TtsProvider.NONE) {
-                    val messageId = uiState.messages.filterIsInstance<AgentMessageUi>().lastOrNull()?.id ?: runId
-                    playback.speak(messageId, result.content, settings = speechConfig)
-                }
-                if (!hiddenForForegroundOperation) {
-                    updateSoftInput(visible = false)
-                }
-                hiddenForForegroundOperation
-            }
-            runtimeClient.ackResult(runId)
-            if (shouldStopAfterResult) {
-                withContext(Dispatchers.Main.immediate) {
-                    if (activeRunId == null) {
-                        removeWindow()
-                        stopSelf()
-                    }
-                }
-            }
+            consumeRunResult(runId, result, normalized, runImages, speechConfig)
           } catch (cancelled: CancellationException) {
             throw cancelled
           } catch (error: Exception) {
@@ -910,9 +908,79 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
     }
 
+    internal suspend fun consumeRunResult(
+        runId: String,
+        result: AgentRuntimeWire.RunResult?,
+        prompt: String = "",
+        images: List<AgentModelClient.ModelImage> = emptyList(),
+        speechConfig: SpeechSettings? = null,
+    ) {
+        val owner = withContext(Dispatchers.Main.immediate) {
+            activeRunOwnerPayload.takeIf { activeRunId == runId }
+        }
+        val outcome = resultConsumer.consume(
+            runId = runId,
+            contextOwner = owner,
+            result = result,
+            isCurrent = {
+                withContext(Dispatchers.Main.immediate) { activeRunId == runId && activeService === this@EtaAssistantOverlayService }
+            },
+            commit = { full ->
+                withContext(Dispatchers.Main.immediate) {
+                    if (activeRunId != runId || activeService !== this@EtaAssistantOverlayService) return@withContext false
+                    if (committedRunResult?.runId != runId) {
+                        flushPendingDelta(runId)
+                        val originalPrompt = prompt.ifBlank { AgentExternalArchivePayload.from(owner.orEmpty())?.userText.orEmpty() }
+                        val history = full.contextSnapshot?.messages ?: if (full.ok && originalPrompt.isNotBlank()) {
+                            conversationHistory + AgentModelClient.buildUserHistoryMessage(originalPrompt, images) + full.transcript
+                        } else conversationHistory
+                        val state = uiState.copy(
+                            phase = if (full.ok) EtaVoicePhase.READY else EtaVoicePhase.ERROR,
+                            status = if (full.ok) EtaVoiceStatus.Completed else EtaVoiceStatus.Failed(full.error),
+                            messages = finishRunMessages(runId, full),
+                        )
+                        conversationHistory = history
+                        uiState = state
+                        committedRunResult = full
+                    }
+                    // Retain both committed state and the pointer before the destructive outbox ACK.
+                    rememberPresentation()
+                    true
+                }
+            },
+        )
+        withContext(Dispatchers.Main.immediate) {
+            if (activeRunId != runId || activeService !== this@EtaAssistantOverlayService) return@withContext
+            runJob = null
+            if (outcome == EtaOverlayResultConsumer.Outcome.ACKNOWLEDGED) {
+                val full = checkNotNull(committedRunResult)
+                clearRunPointer(runId)
+                activeRunId = null
+                duplex.setAssistantBusy(false)
+                rememberPresentation()
+                if (!hiddenForForegroundOperation && windowView?.isShown == true && full.ok &&
+                    speechConfig != null && (speechConfig.autoSpeak || continuousActive) && speechConfig.tts != TtsProvider.NONE) {
+                    val messageId = uiState.messages.filterIsInstance<AgentMessageUi>().lastOrNull()?.id ?: runId
+                    playback.speak(messageId, full.content, settings = speechConfig)
+                }
+                if (!hiddenForForegroundOperation) updateSoftInput(visible = false)
+                else stopSelf()
+            } else if (outcome != EtaOverlayResultConsumer.Outcome.STALE) {
+                if (committedRunResult?.runId != runId) {
+                    uiState = uiState.copy(phase = EtaVoicePhase.ERROR,
+                        status = EtaVoiceStatus.Failed(getString(R.string.eta_runtime_reconnect_run)))
+                }
+                // A failed state commit must not escape into the start-failure cleanup path.
+                runCatching { rememberPresentation() }.onFailure { error ->
+                    AndroidAgentLogger.warn("Assistant result retention failed: ${error.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
     private fun handleRuntimeEvent(runId: String, event: AgentEvent) {
         scope.launch(Dispatchers.Main.immediate) {
-            if (activeRunId != runId) return@launch
+            if (activeRunId != runId || committedRunResult?.runId == runId) return@launch
             if (AgentOverlayVisibilityPolicy.shouldDismissEntrySurfaceFor(event)) {
                 hideForForegroundOperation()
             }
@@ -1049,8 +1117,77 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     private fun requestRuntimeCancellation(runId: String) {
-        runCatching {
-            cancellationExecutor.execute { runtimeClient.cancelRun(runId) }
+        clearRunPointer(runId)
+        runOwnership.cancelOnce(runId) {
+            runCatching {
+                cancellationExecutor.execute { runtimeClient.cancelRun(runId) }
+            }
+        }
+    }
+
+    private fun restorePresentation() {
+        retainedPresentation?.let { saved ->
+            conversationKey = saved.conversationKey
+            conversationHistory = saved.history
+            uiState = saved.state
+            activeRunId = saved.runId
+            activeRunOwnerPayload = saved.ownerPayload
+            committedRunResult = saved.committedResult
+            lastSubmittedPrompt = saved.prompt
+        }
+        entryPreferences.getString("run_id", null)?.takeIf(String::isNotBlank)?.let { runId ->
+            activeRunId = runId
+            activeRunOwnerPayload = entryPreferences.getString("run_owner", null)
+            conversationKey = entryPreferences.getString("conversation_key", conversationKey) ?: conversationKey
+        }
+    }
+
+    private fun rememberPresentation() {
+        if (activeService !== this) return
+        retainedPresentation = RetainedPresentation(conversationKey, activeRunId, conversationHistory, uiState,
+            lastSubmittedPrompt, activeRunOwnerPayload, committedRunResult)
+        if (activeRunId != null) {
+            entryPreferences.edit().putString("run_id", activeRunId)
+                .putString("conversation_key", conversationKey)
+                .putString("run_owner", activeRunOwnerPayload).apply()
+        }
+    }
+
+    private fun clearRunPointer(runId: String) {
+        if (entryPreferences.getString("run_id", null) == runId) {
+            entryPreferences.edit().remove("run_id").remove("conversation_key").remove("run_owner").apply()
+        }
+    }
+
+    private fun reattachRun(runId: String) {
+        val committed = committedRunResult?.takeIf { it.runId == runId }
+        if (committed == null) uiState = uiState.copy(phase = EtaVoicePhase.PROCESSING, status = EtaVoiceStatus.Reasoning)
+        runJob = scope.launch {
+            if (committed != null) {
+                consumeRunResult(runId, committed)
+                return@launch
+            }
+            val outcome = runInterruptible(Dispatchers.IO) {
+                runtimeClient.attachRun(runId,
+                    onReplay = { events ->
+                        scope.launch(Dispatchers.Main.immediate) {
+                            if (activeRunId != runId) return@launch
+                            eventCoalescer.flush(runId)
+                            runMessageProjector.clearRun(runId)
+                            uiState = uiState.copy(phase = EtaVoicePhase.PROCESSING, status = EtaVoiceStatus.Reasoning,
+                                messages = uiState.messages.filterIsInstance<UserMessageUi>())
+                            events.forEach { event -> uiState = projectRuntimeEvent(runId, event, uiState) }
+                        }
+                    },
+                    onEvent = { event -> handleRuntimeEvent(runId, event) },
+                )
+            }
+            when (outcome) {
+                is AgentRuntimeClient.AttachOutcome.Completed -> consumeRunResult(runId, outcome.result)
+                // A missing in-memory session can still have a durable, owned outbox result.
+                AgentRuntimeClient.AttachOutcome.NotActive,
+                AgentRuntimeClient.AttachOutcome.Unavailable -> consumeRunResult(runId, null)
+            }
         }
     }
 
@@ -1068,6 +1205,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     private fun hideForForegroundOperation(onComplete: ((Boolean) -> Unit)? = null) {
+        runOwnership.hide()
         hiddenForForegroundOperation = true
         EtaVoiceInteractionSession.requestHideForForegroundOperation(this)
         removeWindow(onComplete)
@@ -1152,17 +1290,19 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         entryGeneration++
         EtaAssistantScreenContexts.release(entryScreenContext?.id)
         entryScreenContext = null
-        cancelCurrentRun()
+        runOwnership.hide()
+        hiddenForForegroundOperation = true
+        rememberPresentation()
         handoffExitRequested = true
         dismissalJob = scope.launch(Dispatchers.Main.immediate) {
             delay(HANDOFF_EXIT_DURATION_MS)
             removeWindow()
-            stopSelf()
+            if (activeRunId == null && quickJob?.isActive != true) stopSelf()
         }
     }
 
     private fun openConversation() {
-        if (handoffInProgress || activeRunId != null || uiState.messages.isEmpty()) return
+        if (handoffInProgress || uiState.messages.isEmpty() && activeRunId == null) return
         handoffInProgress = true
         AndroidAgentLogger.info("Eta assistant handoff requested")
         updateSoftInput(visible = false)
@@ -1245,6 +1385,16 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         private const val SYNTHETIC_RUNTIME_FAILED = "eta_status:runtime_failed"
         private const val FOREGROUND_DISMISS_TIMEOUT_MS = 2_000L
         private val mainHandler = Handler(Looper.getMainLooper())
+        private data class RetainedPresentation(
+            val conversationKey: String,
+            val runId: String?,
+            val history: List<AgentModelClient.ConversationMessage>,
+            val state: EtaVoiceUiState,
+            val prompt: String?,
+            val ownerPayload: String?,
+            val committedResult: AgentRuntimeWire.RunResult?,
+        )
+        private var retainedPresentation: RetainedPresentation? = null
 
         @Volatile
         private var activeService: EtaAssistantOverlayService? = null
@@ -1311,5 +1461,37 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     .setAction(ACTION_HANDOFF_READY),
             )
         }
+    }
+}
+
+/** Presentation/observer ownership is independent from the Runtime run's lifetime. */
+internal class EtaOverlayRunOwnership {
+    @Volatile var runId: String? = null
+        private set
+    @Volatile var visible: Boolean = false
+        private set
+    private var lastBoundRunId: String? = null
+    private val cancelled = mutableSetOf<String>()
+    private var detached = false
+
+    @Synchronized fun bind(value: String?) {
+        runId = value
+        if (value != null) lastBoundRunId = value
+    }
+
+    @Synchronized fun show() { visible = true }
+    @Synchronized fun hide() { visible = false }
+
+    @Synchronized fun cancelOnce(expectedRunId: String, cancel: () -> Unit): Boolean {
+        if (expectedRunId != lastBoundRunId || !cancelled.add(expectedRunId)) return false
+        cancel()
+        return true
+    }
+
+    @Synchronized fun detach(detachObserver: () -> Unit, releaseSurface: () -> Unit) {
+        if (detached) return
+        detached = true
+        visible = false
+        try { detachObserver() } finally { releaseSurface() }
     }
 }

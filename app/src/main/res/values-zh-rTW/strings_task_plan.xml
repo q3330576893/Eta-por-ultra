@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_task_plan_title">任務計畫</string>
+    <string name="tool_get_plan_title">讀取任務計畫</string>
+    <string name="tool_get_plan_summary">讀取目前執行中的計畫、版本與實際工具回執</string>
+    <string name="tool_update_plan_title">更新任務計畫</string>
+    <string name="tool_update_plan_summary">儲存實際步驟，最多一項進行中；完成時須關聯成功的工具回執</string>
+</resources>

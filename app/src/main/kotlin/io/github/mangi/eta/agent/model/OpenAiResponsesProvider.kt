@@ -57,7 +57,7 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
         runController.throwIfCancelled()
         onEvent(ProviderEvent.RequestStarted)
         return AuthorizedProviderHttp.execute(
-            client = AgentHttpClient.modelClient(request.purpose),
+            client = AgentHttpClient.modelClient(request.purpose, request.callTimeoutMs),
             providerId = config.providerId,
             authMode = config.authMode,
             request = httpRequest,
@@ -350,7 +350,22 @@ internal object OpenAiResponsesProvider : AgentProviderClient {
 
         if (!sawEvent) throw AgentModelFailure.incompleteStream("模型接口未返回 SSE data chunk")
         val finalResponse = terminal ?: throw AgentModelFailure.incompleteStream("模型接口 Responses SSE 流缺少合法终止事件")
-        if (terminalType == "response.failed") throwResponseFailure(finalResponse)
+        if (terminalType == "response.failed") {
+            // hosted 调用可能只出现在失败终态中；先交付执行证据，让重试层阻止副作用重放。
+            val failedOutput = finalResponse.optJSONArray("output") ?: JSONArray()
+            for (index in 0 until failedOutput.length()) {
+                val item = failedOutput.optJSONObject(index) ?: continue
+                val name = item.optString("type").hostedToolDisplayName() ?: continue
+                val itemId = item.optString("id").ifBlank { "item_$index" }
+                when (item.optString("status")) {
+                    "completed" -> finishHostedTool(itemId, name, success = true)
+                    "failed", "incomplete" -> finishHostedTool(itemId, name, success = false)
+                    // 未明确结束也可能已执行；只记录开始，不把未知结果标为成功。
+                    else -> startHostedTool(itemId, name)
+                }
+            }
+            throwResponseFailure(finalResponse)
+        }
 
         val terminalOutput = finalResponse.optJSONArray("output")
         val hasTerminalOutput = terminalOutput != null && terminalOutput.length() > 0

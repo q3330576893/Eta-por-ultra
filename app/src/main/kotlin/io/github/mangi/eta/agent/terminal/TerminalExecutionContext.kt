@@ -35,7 +35,7 @@ internal data class TerminalExecutionContext(
     val linuxCommonToolsReady: Boolean
         get() = AlpineEnvironmentPaths.commonToolsReady(linuxRootfsPath)
 
-    /** 已安装的可选组件（python/node/ssh/kimi/apk_analysis 等）。 */
+    /** 已安装的可选组件（python/node/ssh/apk_analysis 等）。 */
     val linuxInstalledProfiles: List<String>
         get() {
             if (!linuxReady || linuxRootfsPath.isNullOrBlank()) return emptyList()
