@@ -100,5 +100,12 @@ class ReleaseDeliveryTest(unittest.TestCase):
             update_panel(path, "new")
 
 
+    def test_base_version_entry_covers_run_numbered_builds(self):
+        text = "<!-- eta-release:3.5.7:start -->Covers every 3.5.7 run.<!-- eta-release:3.5.7:end -->"
+        self.assertEqual("Covers every 3.5.7 run.", select_release_notes(text, "3.5.7.4"))
+        with self.assertRaises(ValueError):
+            select_release_notes(text, "3.5.8.1")
+
+
 if __name__ == "__main__":
     unittest.main()

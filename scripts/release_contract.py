@@ -26,9 +26,7 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def select_release_notes(text: str, version: str) -> str:
-    if not re.fullmatch(r"\d+(?:\.\d+){2,3}", version):
-        raise ValueError("Release version must have three or four numeric components")
+def _release_note_body(text: str, version: str) -> str:
     start = f"<!-- eta-release:{version}:start -->"
     end = f"<!-- eta-release:{version}:end -->"
     if text.count(start) != 1 or text.count(end) != 1:
@@ -44,6 +42,23 @@ def select_release_notes(text: str, version: str) -> str:
     if match:
         raise ValueError(f"Current release entry contains a development-only assertion: {match.group(0)}")
     return body
+
+
+def select_release_notes(text: str, version: str) -> str:
+    if not re.fullmatch(r"\d+(?:\.\d+){2,3}", version):
+        raise ValueError("Release version must have three or four numeric components")
+    # CI builds append the workflow run number, so an entry keyed by the base
+    # version (3.5.7) covers every 3.5.7.N run without a pre-written marker.
+    candidates = [version]
+    if version.count(".") == 3:
+        candidates.append(version.rsplit(".", 1)[0])
+    first_error = None
+    for candidate in candidates:
+        try:
+            return _release_note_body(text, candidate)
+        except ValueError as error:
+            first_error = first_error or error
+    raise first_error
 
 
 def read_panel(text: str) -> str:

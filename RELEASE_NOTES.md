@@ -13,7 +13,7 @@
 - English: Release v3.5.6.29 identifies source aea88cc1ea3efe6aaba2097e9f5596b22b1dd586 and versionCode 2026112129, with 34 connector configurations and separate China/overseas discovery pages. Verify the fixed APK and metadata together.
 <!-- eta-release:3.5.6.29:end -->
 
-<!-- eta-release:3.5.7.1:start -->
+<!-- eta-release:3.5.7:start -->
 ### v3.5.7.1
 
 - 设置 → 关于新增「本版更新」：逐条列出这一版能点到的变化，每条都可直达对应页面。
@@ -23,7 +23,7 @@
 - 设置搜索可直接跳到具体条目并高亮；图片按模型视觉能力路由，纯文字任务不再多传图片。
 - 2026-11-28 的调研与 24 张工单随源码发布：`docs/research/eta-improvement-20261128/`，含工单库与逐条落地对照表。
 - English: Settings → About now ships a "What's new" list with direct entries plus an installed-build identity line (version, versionCode, build type, source commit, signer fingerprint). Lingscreen takeover failures are reported with a reason, the floating window keeps its edge/fraction anchor, MCP cards show connection stages, diagnostics show the real proxy/PAC/VPN route, settings search jumps to the matched control, and images are routed by model vision capability. The 2026-11-28 research and its 24 work orders ship under `docs/research/eta-improvement-20261128/`.
-<!-- eta-release:3.5.7.1:end -->
+<!-- eta-release:3.5.7:end -->
 
 ## 未发布草稿 — ETA 2026-11-28
 
