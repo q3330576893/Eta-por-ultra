@@ -11,6 +11,7 @@
 - 共用主题表面、玻璃效果、配色、卡片、按钮、间距、文字层级及相关界面文案一并恢复；移除本轮新增的 Taste 专用组件与资源。
 - 保留 v3.5.8.35 已有功能、运行逻辑、认证和权限配置；应用源码与资源目录逐文件恢复到该正式版对应提交。
 - 使用递增的版本号与 versionCode，并沿用原应用 ID 和正式签名，供已安装 3.5.9 的用户覆盖升级。
+- 模型序列化回归测试使用固定时间戳，消除跨毫秒运行时的偶发断言失败；应用实现保持上版不变。
 - English: Revert all Taste UI changes from 3.5.9 and restore the MCP, model/provider, chat, settings and About interfaces from v3.5.8.35, including shared surfaces, controls and copy. Existing features and runtime behavior are preserved. A higher version code and the existing application ID and release certificate support in-place upgrades.
 <!-- eta-release:3.5.10:end -->
 

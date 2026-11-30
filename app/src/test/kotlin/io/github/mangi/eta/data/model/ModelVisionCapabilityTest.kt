@@ -138,6 +138,8 @@ class ModelVisionCapabilityTest {
     @Test
     fun overrideRoundTripsWithoutSerializingComputedProperties() {
         val original = unknown.copy(
+            // Runtime defaults are reevaluated during serialization; keep this fixture independent of the clock.
+            createdAt = 1_700_000_000_000L,
             attachment = true,
             source = ModelSource.MANUAL,
             visionMetadataSource = ModelSource.REMOTE,
