@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Visibility
@@ -58,6 +59,8 @@ internal fun ProviderConnectionFields(
     val accountMode = providerAccountAuthMode(provider)
 
     Column(modifier = Modifier.padding(16.dp)) {
+        ProviderFieldHeading(stringResource(R.string.eta_taste_provider_identity_title))
+        Spacer(Modifier.height(12.dp))
         TextField(
             value = draft.name,
             onValueChange = { onDraftChange(draft.copy(name = it)) },
@@ -70,8 +73,8 @@ internal fun ProviderConnectionFields(
     if (accountMode != null) {
         EtaPreferenceDivider(hasLeading = false)
         EtaWindowSpinnerPreference(
-            title = "认证方式",
-            items = listOf(DropdownItem(text = "API Key"), DropdownItem(text = "账号登录")),
+            title = stringResource(R.string.eta_taste_provider_auth_title),
+            items = listOf(DropdownItem(text = "API Key"), DropdownItem(text = stringResource(R.string.eta_taste_provider_account_login))),
             selectedIndex = if (oauth) 1 else 0,
             enabled = enabled,
             onSelectedIndexChange = { index ->
@@ -99,16 +102,18 @@ internal fun ProviderConnectionFields(
             ProviderAuthModes.isBorrowedVendor(draft.authMode) -> null
             draft.baseUrl.isBlank() -> null
             !draft.baseUrl.startsWith("http://") && !draft.baseUrl.startsWith("https://") ->
-                "地址要以 http:// 或 https:// 开头"
+                stringResource(R.string.eta_taste_provider_url_error)
             else -> null
         }
         val apiKeyError = when {
             draft.apiKey.isBlank() -> null
-            draft.apiKey.any { it.isWhitespace() } -> "Key 里有空格或换行，检查是否复制完整"
-            draft.apiKey.length < 8 -> "Key 太短，可能没复制全"
+            draft.apiKey.any { it.isWhitespace() } -> stringResource(R.string.eta_taste_provider_key_whitespace)
+            draft.apiKey.length < 8 -> stringResource(R.string.eta_taste_provider_key_short)
             else -> null
         }
         Column(modifier = Modifier.padding(16.dp)) {
+            ProviderFieldHeading(stringResource(R.string.eta_taste_provider_service_title))
+            Spacer(Modifier.height(12.dp))
             TextField(
                 value = draft.baseUrl,
                 onValueChange = { onDraftChange(draft.copy(baseUrl = it)) },
@@ -130,7 +135,7 @@ internal fun ProviderConnectionFields(
                 enabled = enabled,
                 visualTransformation = if (apiKeyVisible) VisualTransformation.None else PasswordVisualTransformation(),
                 trailingIcon = {
-                    IconButton(onClick = { apiKeyVisible = !apiKeyVisible }) {
+                    IconButton(onClick = { apiKeyVisible = !apiKeyVisible }, modifier = Modifier.size(48.dp)) {
                         Icon(
                             imageVector = if (apiKeyVisible) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                             contentDescription = context.getString(if (apiKeyVisible) R.string.page_hide_bb0e7e else R.string.page_show_71b677),

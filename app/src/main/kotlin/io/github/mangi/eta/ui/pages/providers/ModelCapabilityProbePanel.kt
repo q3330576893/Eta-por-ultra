@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.ModelCapabilityProbeKind
 import io.github.mangi.eta.agent.model.ModelCapabilityProbeStatus
@@ -81,21 +84,21 @@ internal fun ModelCapabilityProbePanel(
         model.modelId.trim() == draftApiModelId && provider.authMode == ProviderAuthModes.API_KEY
     val canRun = enabled && exactSavedTarget && fingerprint != null && selected.isNotEmpty() && !running
     Column(modifier.fillMaxWidth().testTag("model_capability_probe"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.capability_probe_title), style = MiuixTheme.textStyles.body1)
-        Text(stringResource(R.string.capability_probe_target, provider.name, model?.displayName.orEmpty(), draftApiModelId), style = MiuixTheme.textStyles.footnote2)
-        Text(stringResource(R.string.capability_probe_hint), style = MiuixTheme.textStyles.footnote2)
+        ProviderFieldHeading(stringResource(R.string.capability_probe_title))
+        Text(stringResource(R.string.capability_probe_target, provider.name, model?.displayName.orEmpty(), draftApiModelId), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
+        Text(stringResource(R.string.capability_probe_hint), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             EtaChoiceChip(stringResource(R.string.capability_probe_text), textSelected, { textSelected = !textSelected }, enabled = !running)
             EtaChoiceChip(stringResource(R.string.capability_probe_image), imageSelected, { imageSelected = !imageSelected }, enabled = !running)
             EtaChoiceChip(stringResource(R.string.capability_probe_tool), toolSelected, { toolSelected = !toolSelected }, enabled = !running)
         }
-        Text(stringResource(R.string.capability_probe_count, selected.size), style = MiuixTheme.textStyles.footnote2)
-        if (!exactSavedTarget) Text(stringResource(R.string.capability_probe_saved_target_required), style = MiuixTheme.textStyles.footnote2)
+        Text(stringResource(R.string.capability_probe_count, selected.size), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
+        if (!exactSavedTarget) Text(stringResource(R.string.capability_probe_saved_target_required), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
         if (running) {
-            Text(stringResource(R.string.capability_probe_progress, completed, selected.size), style = MiuixTheme.textStyles.footnote2)
-            EtaTextButton(stringResource(R.string.capability_probe_cancel), onClick = { controller?.cancel() })
+            Text(stringResource(R.string.capability_probe_progress, completed, selected.size), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
+            EtaTextButton(stringResource(R.string.capability_probe_cancel), modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp), onClick = { controller?.cancel() })
         } else {
-            EtaTextButton(stringResource(R.string.capability_probe_start), enabled = canRun, onClick = {
+            EtaTextButton(stringResource(R.string.capability_probe_start), modifier = Modifier.fillMaxWidth().sizeIn(minHeight = 48.dp), enabled = canRun, onClick = {
                 val expected = fingerprint ?: return@EtaTextButton
                 val active = AgentRunController()
                 controller = active
@@ -118,8 +121,12 @@ internal fun ModelCapabilityProbePanel(
                 }
             })
         }
-        if (localFailure) Text(stringResource(R.string.capability_probe_failed), style = MiuixTheme.textStyles.footnote2, color = StatusError)
-        ModelCapabilityProbeRepository.visibleResults(record, fingerprint).forEach { result ->
+        if (localFailure) Text(stringResource(R.string.capability_probe_failed), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp), color = StatusError)
+        val visibleResults = ModelCapabilityProbeRepository.visibleResults(record, fingerprint)
+        if (visibleResults.isNotEmpty()) {
+            ProviderFieldHeading(stringResource(R.string.eta_taste_provider_probe_results), Modifier.padding(top = 8.dp))
+        }
+        visibleResults.forEach { result ->
             val kind = stringResource(when (result.kind) {
                 ModelCapabilityProbeKind.TEXT -> R.string.capability_probe_text
                 ModelCapabilityProbeKind.IMAGE -> R.string.capability_probe_image
@@ -139,7 +146,7 @@ internal fun ModelCapabilityProbePanel(
             })
             Text(stringResource(R.string.capability_probe_result, kind, status, result.protocol,
                 DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM).format(Date(result.testedAtEpochMs)), result.elapsedMs),
-                style = MiuixTheme.textStyles.footnote2,
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
                 color = if (result.status == ModelCapabilityProbeStatus.VERIFIED) StatusSuccess else MiuixTheme.colorScheme.onSurfaceVariantSummary)
         }
     }

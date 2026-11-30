@@ -127,19 +127,21 @@ internal fun EtaPreferenceRow(
                 .padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 12.dp),
             content = {
                 if (startAction != null) Column { startAction() }
-                Column {
+                Column(Modifier.fillMaxWidth()) {
                     if (titleContent != null) {
                         titleContent()
                     } else {
                         if (title != null) Text(
                             text = title,
-                            style = if (glass) MiuixTheme.textStyles.body1.copy(fontSize = 16.sp) else MiuixTheme.textStyles.body1,
+                            modifier = Modifier.fillMaxWidth(),
+                            style = MiuixTheme.textStyles.body1.copy(fontSize = 16.sp),
                             fontWeight = FontWeight.Medium,
                             color = if (enabled) titleColor.color else titleColor.disabledColor,
                         )
                         if (summary != null) Text(
                             text = summary,
-                            style = if (glass) MiuixTheme.textStyles.body2.copy(fontSize = 13.sp, lineHeight = 19.sp) else MiuixTheme.textStyles.body2,
+                            modifier = Modifier.fillMaxWidth().padding(top = EtaDesign.Space.XS),
+                            style = MiuixTheme.textStyles.body2.copy(fontSize = 14.sp, lineHeight = 21.sp),
                             maxLines = summaryMaxLines,
                             overflow = TextOverflow.Ellipsis,
                             color = if (enabled) summaryColor.color else summaryColor.disabledColor,

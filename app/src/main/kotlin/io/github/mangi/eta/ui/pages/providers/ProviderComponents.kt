@@ -19,7 +19,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.ui.components.EtaPreferenceColors
@@ -51,6 +54,17 @@ internal fun ProviderSection(
             content()
         }
     }
+}
+
+/** Flat, accessible subheading for related fields inside a provider section. */
+@Composable
+internal fun ProviderFieldHeading(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = MiuixTheme.textStyles.headline1,
+        color = MiuixTheme.colorScheme.onSurface,
+        modifier = modifier.semantics { heading() },
+    )
 }
 
 /** 厂商品牌原色图标；资源已经包含适合圆形裁剪的背景与安全区。 */
@@ -134,10 +148,10 @@ internal fun TagChip(
     }
     Text(
         text = text,
-        style = MiuixTheme.textStyles.footnote2,
+        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
         color = foreground,
         modifier = Modifier
-            .background(background, RoundedCornerShape(6.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp),
+            .background(background, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     )
 }

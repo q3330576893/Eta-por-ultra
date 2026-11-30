@@ -369,7 +369,7 @@ private fun AgentTopBar(
 private val TopBarMenuIconSize = io.github.mangi.eta.ui.components.EtaDesign.Size.IconSm
 
 /**
- * 溢出菜单项图标统一视觉：渐变底小圆角方块托底，所有菜单项图标风格一致。
+ * 溢出菜单项图标使用当前主题的低对比强调色，保持一致的对齐和点击行为。
  * 仅用 [drawBehind] 在图标背后绘制底色，不改变传入的 [content] 与点击行为。
  */
 @Composable
@@ -377,12 +377,13 @@ private fun EtaMenuIconChrome(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    val menuTint = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.primary
     Box(
         modifier = modifier
             .size(26.dp)
             .drawBehind {
                 drawRoundRect(
-                    brush = etaBrandBrush(),
+                    brush = etaBrandBrush(menuTint),
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(8.dp.toPx()),
                     alpha = EtaDesign.Brand.GlowAlpha * 0.7f,
                 )

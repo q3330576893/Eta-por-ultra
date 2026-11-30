@@ -67,6 +67,21 @@ internal data class VersionHighlight(
  */
 internal val VERSION_HIGHLIGHTS: List<VersionHighlight> = listOf(
     VersionHighlight(
+        R.string.eta_taste_about_mcp_title,
+        R.string.eta_taste_about_mcp_summary,
+        AppRoute.McpServers,
+    ),
+    VersionHighlight(
+        R.string.eta_taste_about_models_title,
+        R.string.eta_taste_about_models_summary,
+        AppRoute.ModelProviders,
+    ),
+    VersionHighlight(
+        R.string.eta_taste_about_theme_title,
+        R.string.eta_taste_about_theme_summary,
+        AppRoute.Settings,
+    ),
+    VersionHighlight(
         R.string.eta_about_highlight_input_ack_title,
         R.string.eta_about_highlight_input_ack_summary,
         AppRoute.VirtualScreen,

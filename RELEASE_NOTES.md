@@ -1,8 +1,22 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.8
+## 本次发布摘要 — v3.5.9
 
-本区记录 3.5.8 系列的功能变化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。本地自动验收与设备待测范围见 `docs/research/eta-improvement-20261128/实施验收记录.md`。正文由 `scripts/release_metadata.py` 按精确版本标记选取；历史条目保留在下方，不参与本次发布。发布流水线校验版本号、正文与打包产物三者一致。
+本区记录 3.5.9 系列的界面变化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。设计与原生验证范围见 `docs/design/20261130-native-ui.md` 和 `docs/design/20261130-native-ui-validation.md`。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.9:start -->
+### v3.5.9
+
+- 全应用采用统一的原生视觉基础：中性表面、单一主题强调色、清楚的文字层级和一致的卡片间距；保留动态取色、手动强调色、深色、纯黑、模糊开关与系统字体缩放。
+- MCP 首页先展示已有连接，再提供地区发现与自定义入口；连接摘要区分启用状态、工具授权数量与历史目录记录，不把历史握手当作实时在线状态。
+- MCP 添加与详情按服务地址、认证、连接检查、工具授权和高级配置组织。健康面板区分当前主操作与复制等次要操作，批量工具按钮可换行，保留凭据更新、写权限确认及删除确认。
+- 提供商和模型页面重排身份信息与操作；窄屏或大字体时操作另起一行，完整显示名称与模型 ID，能力标签自然换行。
+- 模型能力继续区分未知、支持与不支持，并单独展示来源；目录差异采用旧值／新值分行，保留显式勾选、真实探针、取消和撤销。
+- 聊天消息操作、输入工具及逐条回执统一触控尺寸；回执正文自然换行，状态、原消息和操作分层，三种发送模式与子智能体定向语义保持一致。
+- English: 3.5.9 refines the native interface across settings, MCP, model management and chat with neutral surfaces, the chosen accent, clearer hierarchy, larger touch targets and layouts that adapt to narrow screens and larger fonts. Existing connection, permission, import, receipt and runtime semantics are retained.
+<!-- eta-release:3.5.9:end -->
+
+## 历史发布
 
 <!-- eta-release:3.5.8:start -->
 ### v3.5.8
@@ -20,8 +34,6 @@
 - 新增 `scripts/check_release_consistency.py`、构建产物保留策略与文本编码守卫，发布说明与安装包身份可离线核对。
 - English: 3.5.8 makes the screen-awake toggle persist, splits voice-window hide from stop, adds a configurable retry budget, shows non-fabricated plan progress, pages large conversations from the tail, labels catalog capability sources, adds in-place repair paths, and gates every release on notes/version/asset consistency.
 <!-- eta-release:3.5.8:end -->
-
-## 历史发布
 
 <!-- eta-release:3.5.6.29:start -->
 ### v3.5.6.29

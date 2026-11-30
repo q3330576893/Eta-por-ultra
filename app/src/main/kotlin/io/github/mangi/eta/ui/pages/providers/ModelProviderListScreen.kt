@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -22,7 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
@@ -93,42 +94,6 @@ internal fun ModelProviderListScreen(
             )
         }
 
-        item(key = "create_section") {
-            ProviderSection(title = stringResource(R.string.ui_add_new_provider_74df54)) {
-                EtaArrowPreference(
-                    title = "从目录添加",
-                    summary = "浏览可用提供商并选择模型",
-                    startAction = { EtaPreferenceIcon(Icons.Rounded.Storefront, tint = EtaPreferenceColors.Blue) },
-                    onClick = { onNavigate(AppRoute.CommunityCatalog) },
-                )
-                EtaPreferenceDivider()
-                EtaArrowPreference(
-                    title = stringResource(R.string.ui_added_openai_compatible_6bd471),
-                    summary = stringResource(R.string.ui_support_chatgpt_deepseek_kimi_glm_qwen_etc_b31d02),
-                    startAction = {
-                        ProviderBrandIcon(ProviderSourceTypes.OPENAI)
-                    },
-                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.OpenAiCompatible)) },
-                )
-                EtaPreferenceDivider()
-                EtaArrowPreference(
-                    title = stringResource(R.string.ui_new_anthropic_db6098),
-                    summary = stringResource(R.string.ui_support_anthropic_claude_official_or_compatible_api_de3f80),
-                    startAction = {
-                        ProviderBrandIcon(ProviderSourceTypes.ANTHROPIC)
-                    },
-                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.Anthropic)) },
-                )
-                EtaPreferenceDivider()
-                EtaArrowPreference(
-                    title = stringResource(R.string.ui_new_gemini),
-                    summary = "使用 API Key 连接原生 Interactions API",
-                    startAction = { ProviderBrandIcon(ProviderSourceTypes.GEMINI) },
-                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.Gemini)) },
-                )
-            }
-        }
-
         item(key = "list_section") {
             ProviderSection(title = pluralStringResource(R.plurals.provider_configured_count, filteredProviders.size, filteredProviders.size)) {
                 if (filteredProviders.isEmpty()) {
@@ -167,6 +132,42 @@ internal fun ModelProviderListScreen(
                         )
                     }
                 }
+            }
+        }
+
+        item(key = "create_section") {
+            ProviderSection(title = stringResource(R.string.ui_add_new_provider_74df54)) {
+                EtaArrowPreference(
+                    title = stringResource(R.string.eta_taste_provider_catalog_title),
+                    summary = stringResource(R.string.eta_taste_provider_catalog_summary),
+                    startAction = { EtaPreferenceIcon(Icons.Rounded.Storefront, tint = EtaPreferenceColors.Blue) },
+                    onClick = { onNavigate(AppRoute.CommunityCatalog) },
+                )
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = stringResource(R.string.ui_added_openai_compatible_6bd471),
+                    summary = stringResource(R.string.ui_support_chatgpt_deepseek_kimi_glm_qwen_etc_b31d02),
+                    startAction = {
+                        ProviderBrandIcon(ProviderSourceTypes.OPENAI)
+                    },
+                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.OpenAiCompatible)) },
+                )
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = stringResource(R.string.ui_new_anthropic_db6098),
+                    summary = stringResource(R.string.ui_support_anthropic_claude_official_or_compatible_api_de3f80),
+                    startAction = {
+                        ProviderBrandIcon(ProviderSourceTypes.ANTHROPIC)
+                    },
+                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.Anthropic)) },
+                )
+                EtaPreferenceDivider()
+                EtaArrowPreference(
+                    title = stringResource(R.string.ui_new_gemini),
+                    summary = stringResource(R.string.eta_taste_provider_gemini_summary),
+                    startAction = { ProviderBrandIcon(ProviderSourceTypes.GEMINI) },
+                    onClick = { onNavigate(AppRoute.ModelProviderNew(NewProviderType.Gemini)) },
+                )
             }
         }
     }
@@ -218,15 +219,11 @@ private fun ProviderListItem(
                 text = provider.name,
                 style = MiuixTheme.textStyles.headline1,
                 color = MiuixTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = provider.baseUrl,
                 style = MiuixTheme.textStyles.body2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
             )
             Text(
@@ -235,21 +232,21 @@ private fun ProviderListItem(
                     pluralStringResource(R.plurals.provider_models_count, provider.models.size, provider.models.size),
                     stringResource(R.string.ui_built_in_09ceea).takeIf { provider.isBuiltIn },
                 ).joinToString(" · "),
-                style = MiuixTheme.textStyles.footnote1,
+                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(top = 6.dp),
             )
             if (!provider.isEnabled) {
                 Text(
                     text = stringResource(R.string.ui_disabled_0fe5a9),
-                    style = MiuixTheme.textStyles.footnote1,
+                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
         },
         endActions = {
-            IconButton(onClick = onSelect) {
+            IconButton(onClick = onSelect, modifier = Modifier.size(48.dp)) {
                 Icon(
                     imageVector = if (isSelected) Icons.Rounded.Check else Icons.Rounded.RadioButtonUnchecked,
                     contentDescription = if (isSelected) {

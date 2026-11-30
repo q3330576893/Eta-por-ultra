@@ -24,9 +24,17 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Switch
-import top.yukonga.miuix.kmp.basic.TextButton
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextAlign
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonColors
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButtonColors
 import top.yukonga.miuix.kmp.layout.DialogDefaults
 import top.yukonga.miuix.kmp.overlay.OverlayDialog
@@ -34,7 +42,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 internal object EtaControlDefaults {
-    val ButtonCornerRadius = EtaDesign.Radius.LG
+    val ButtonCornerRadius = EtaDesign.Radius.MD
     val ButtonMinHeight = EtaDesign.Size.ButtonMinHeight
     val ButtonPadding = PaddingValues(horizontal = EtaDesign.Space.LG, vertical = 10.dp)
     val DialogInsideMargin = DpSize(24.dp, 24.dp)
@@ -56,14 +64,27 @@ internal fun EtaTextButton(
     interactionSource: MutableInteractionSource? = null,
     indication: Indication? = LocalIndication.current,
 ) {
-    val glass = LocalSettingsGlassActive.current
-    TextButton(
-        text = text, onClick = onClick, modifier = modifier, enabled = enabled,
-        cornerRadius = if (glass) 24.dp else cornerRadius,
-        minWidth = minWidth, minHeight = if (glass && minHeight < 44.dp) 44.dp else minHeight,
-        colors = colors, insideMargin = insideMargin, textStyle = textStyle,
+    val nativeColors = remember(colors) {
+        ButtonColors(colors.color, colors.disabledColor, colors.textColor, colors.disabledTextColor)
+    }
+    Button(
+        onClick = onClick, modifier = modifier, enabled = enabled,
+        cornerRadius = cornerRadius,
+        minWidth = minWidth, minHeight = maxOf(EtaDesign.Size.ButtonMinHeight, minHeight),
+        colors = nativeColors, insideMargin = insideMargin,
         interactionSource = interactionSource, indication = indication,
-    )
+    ) {
+        // A constrained intrinsic width keeps the label and its paragraph aligned at large font scales.
+        Text(
+            text = text,
+            modifier = Modifier.width(IntrinsicSize.Max),
+            style = textStyle ?: MiuixTheme.textStyles.button,
+            color = if (enabled) colors.textColor else colors.disabledTextColor,
+            textAlign = TextAlign.Center,
+            softWrap = true,
+            maxLines = Int.MAX_VALUE,
+        )
+    }
 }
 
 @Composable
@@ -79,10 +100,10 @@ internal fun EtaWindowDialog(
     EtaPreferenceTheme {
         WindowDialog(
             show = show, title = title, summary = summary,
-            modifier = if (LocalSettingsGlassActive.current) modifier.border(1.dp, etaSettingsGlassPalette().outline, RoundedCornerShape(28.dp)) else modifier,
+            modifier = if (LocalSettingsGlassActive.current) modifier.border(0.5.dp, etaSettingsGlassPalette().outline, RoundedCornerShape(EtaDesign.Radius.XL)) else modifier,
             backgroundColor = if (LocalSettingsGlassActive.current) etaSettingsGlassPalette().fallbackSurface else MiuixTheme.colorScheme.surfaceContainer,
             onDismissRequest = onDismissRequest, onDismissFinished = onDismissFinished,
-            cornerRadius = if (LocalSettingsGlassActive.current) 28.dp else DialogDefaults.CornerRadius,
+            cornerRadius = EtaDesign.Radius.XL,
             insideMargin = EtaControlDefaults.DialogInsideMargin,
             outsideMargin = EtaControlDefaults.DialogOutsideMargin,
             maxWidth = DialogDefaults.MaxWidth,
@@ -104,10 +125,10 @@ internal fun EtaOverlayDialog(
     EtaPreferenceTheme {
         OverlayDialog(
             show = show, title = title, summary = summary,
-            modifier = if (LocalSettingsGlassActive.current) modifier.border(1.dp, etaSettingsGlassPalette().outline, RoundedCornerShape(28.dp)) else modifier,
+            modifier = if (LocalSettingsGlassActive.current) modifier.border(0.5.dp, etaSettingsGlassPalette().outline, RoundedCornerShape(EtaDesign.Radius.XL)) else modifier,
             backgroundColor = if (LocalSettingsGlassActive.current) etaSettingsGlassPalette().fallbackSurface else MiuixTheme.colorScheme.surfaceContainer,
             onDismissRequest = onDismissRequest, onDismissFinished = onDismissFinished,
-            cornerRadius = if (LocalSettingsGlassActive.current) 28.dp else DialogDefaults.CornerRadius,
+            cornerRadius = EtaDesign.Radius.XL,
             insideMargin = EtaControlDefaults.DialogInsideMargin,
             outsideMargin = EtaControlDefaults.DialogOutsideMargin,
             maxWidth = DialogDefaults.MaxWidth,
@@ -130,7 +151,7 @@ internal fun EtaSwitch(
         val colors = MiuixTheme.colorScheme
         val track = if (checked) colors.primary else colors.onSurfaceVariantSummary.copy(alpha = 0.26f)
         Canvas(
-            modifier.size(51.dp, 44.dp).then(
+            modifier.size(51.dp, 48.dp).then(
                 if (onCheckedChange != null) Modifier.toggleable(
                     value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange,
                 ) else Modifier,
@@ -154,12 +175,12 @@ internal fun EtaSwitch(
     checked = checked, onCheckedChange = onCheckedChange, enabled = enabled,
     modifier = modifier.layout { measurable, constraints ->
         val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val width = 44.dp.roundToPx()
-        val height = 24.dp.roundToPx()
+        val width = constraints.constrainWidth(48.dp.roundToPx())
+        val height = constraints.constrainHeight(48.dp.roundToPx())
         layout(width, height) {
             placeable.placeWithLayer((width - placeable.width) / 2, (height - placeable.height) / 2) {
-                scaleX = width.toFloat() / placeable.width
-                scaleY = height.toFloat() / placeable.height
+                scaleX = 44.dp.toPx() / placeable.width.coerceAtLeast(1)
+                scaleY = 24.dp.toPx() / placeable.height.coerceAtLeast(1)
             }
         }
     },

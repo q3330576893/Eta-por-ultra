@@ -22,7 +22,14 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
-These features are new or improved in the **3.5.8 series**. The release pipeline updates the download panel with the signed build version, source commit and checksum. See the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) for the implementation scope and remaining device checks.
+The **3.5.9 series** refines the native interface across MCP, model management, chat and settings. The release pipeline updates the download panel with the signed build version, source commit and checksum.
+
+- Neutral surfaces and the chosen accent unify cards, controls and text while retaining dynamic colors, dark mode, pure black and blur preferences.
+- MCP puts saved connections first and orders setup, authentication, checks and tool access around the task. Historical catalogs remain distinct from live connection state.
+- Model names, IDs and capability labels wrap naturally. Actions move below the details on narrow screens or with larger fonts; imports show old and new values separately.
+- Primary chat and settings actions use consistent touch targets, and receipts separate the original message, status and available actions.
+
+See the [native design brief](docs/design/20261130-native-ui.md) and [UI validation record](docs/design/20261130-native-ui-validation.md) for scope and evidence. The core 3.5.8 features below are retained; the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) records their implementation and remaining device checks.
 
 - Chat offers explicit queue, append-to-current-run, and stop-then-prioritize actions. Supplement receipts distinguish received from added to context, support withdrawal before application, and retain the same message ID when delivery is uncertain.
 - Large conversations load the latest 200 messages first and page backward. Checkpoint recovery folds changes in the background while preserving drafts and concurrent run updates.

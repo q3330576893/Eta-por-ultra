@@ -10,21 +10,20 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Eta Ultra 统一设计语言（3.5.1 全量 UI 改版地基）。
+ * Eta 原生设计基础：安静的表面、清楚的层级与一致的触控尺寸。
  *
- * 所有共享组件从这里取圆角、间距、动效与层级数值，避免各页面各写一套导致视觉漂移。
- * 参考 Material 3 Expressive 的柔和圆角、清晰节奏与有意图的动效，同时保持与既有
- * Miuix 组件（Card / Preference / Button）的兼容。
+ * 共用组件与页面使用同一组数值。界面颜色优先读取 Miuix 语义色，保留用户动态配色、
+ * 明暗主题和缩放；此处品牌色仅供无法读取组合环境的静态绘制使用。
  */
 internal object EtaDesign {
 
-    /** 圆角梯度：越大越靠近"表达型"胶囊。 */
+    /** 卡片与控件使用相邻的圆角层级；胶囊只用于状态和紧凑选择。 */
     object Radius {
         val XS: Dp = 8.dp
         val SM: Dp = 12.dp
         val MD: Dp = 16.dp
-        val LG: Dp = 24.dp
-        val XL: Dp = 28.dp
+        val LG: Dp = 20.dp
+        val XL: Dp = 24.dp
         val Capsule: Dp = 50.dp
     }
 
@@ -56,8 +55,8 @@ internal object EtaDesign {
         val IconSm: Dp = 20.dp
         val Icon: Dp = 24.dp
         val IconLg: Dp = 32.dp
-        val RowMinHeight: Dp = 52.dp
-        val ButtonMinHeight: Dp = 44.dp
+        val RowMinHeight: Dp = 56.dp
+        val ButtonMinHeight: Dp = 48.dp
         val CardMinHeight: Dp = 136.dp
         val DividerThickness: Dp = 0.33.dp
     }
@@ -69,21 +68,15 @@ internal object EtaDesign {
         val GroupBottom = Space.LG
     }
 
-    /**
-     * Eta 品牌视觉（3.5.2 大改版）：从"跟随系统"升级为有辨识度的品牌语言。
-     * 主色是一组靛蓝→品红的电光渐变，配合发光与玻璃层，让界面一眼可辨。
-     */
+    /** 静态品牌色保持同一蓝色家族；旧属性兼容现有绘制调用。 */
     object Brand {
-        val Indigo = Color(0xFF5B5BF6)
-        val Violet = Color(0xFF8B5CF6)
-        val Magenta = Color(0xFFEC4899)
-        val Cyan = Color(0xFF22D3EE)
-        /** 主渐变色标（用于按钮、头像环、品牌头图、波形）。 */
-        val Gradient = listOf(Indigo, Violet, Magenta)
-        /** 冷静渐变（用于次要强调、图表、系统反馈）。 */
+        val Indigo = Color(0xFF3482FF)
+        val Violet = Indigo
+        val Magenta = Indigo
+        val Cyan = Color(0xFF78AAFF)
+        val Gradient = listOf(Indigo, Indigo)
         val CoolGradient = listOf(Cyan, Indigo)
-        /** 发光/高亮只有低透明度，避免刺眼。 */
-        const val GlowAlpha = 0.35f
-        const val GlassAlpha = 0.72f
+        const val GlowAlpha = 0.08f
+        const val GlassAlpha = 0.94f
     }
 }

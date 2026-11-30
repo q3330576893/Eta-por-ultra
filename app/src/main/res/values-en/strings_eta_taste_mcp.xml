@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_taste_mcp_server_enabled">Enabled</string>
+    <string name="eta_taste_mcp_server_disabled">Disabled</string>
+    <string name="eta_taste_mcp_server_not_verified">No successful handshake recorded · Open to test the endpoint</string>
+    <string name="eta_taste_mcp_server_empty_catalog">Empty catalog saved · The server returned no tools</string>
+    <string name="eta_taste_mcp_server_saved_catalog">Tool catalog saved · Run a test to check the current connection</string>
+    <string name="eta_taste_mcp_manage_connection">View status and tool access</string>
+    <string name="eta_taste_mcp_service_section">1 · Service endpoint</string>
+    <string name="eta_taste_mcp_auth_section">2 · Authentication</string>
+    <string name="eta_taste_mcp_verify_section">3 · Test and save</string>
+    <string name="eta_taste_mcp_verify_hint">Eta connects to this endpoint and reads its tool catalog before saving. If the connection fails, your entries stay here for correction and retry.</string>
+    <string name="eta_taste_mcp_connect_and_save">Connect and save</string>
+    <string name="eta_taste_mcp_tools_section">Tool access</string>
+    <string name="eta_taste_mcp_tools_hint">Enable the tools you need. Tools without a read-only declaration require confirmation before access is granted.</string>
+    <string name="eta_taste_mcp_enable_read_only">Enable read-only (%1$d)</string>
+    <string name="eta_taste_mcp_enable_writable">Enable writable (%1$d)</string>
+    <string name="eta_taste_mcp_clear_selection">Disable all tools</string>
+    <string name="eta_taste_mcp_github_preset">GitHub essentials</string>
+    <string name="eta_taste_mcp_advanced_section">Credentials and protocol</string>
+    <string name="eta_taste_mcp_diagnostics_section">Diagnostics</string>
+    <string name="eta_taste_mcp_group_repository">Repositories and files</string>
+    <string name="eta_taste_mcp_group_search">Search</string>
+    <string name="eta_taste_mcp_no_handshake_tools_hint">No successful handshake has been recorded. Check the MCP endpoint and gateway settings, then test the connection or refresh the tool catalog.</string>
+</resources>
