@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_t20_catalog_counts">Add %1$d · Update %2$d · Offline %3$d</string>
+    <string name="eta_t20_catalog_apply_selection">Apply %1$d selected changes</string>
+    <string name="eta_t20_catalog_added">Add</string>
+    <string name="eta_t20_catalog_updated">Update</string>
+    <string name="eta_t20_catalog_offline">Offline</string>
+    <string name="eta_t20_catalog_offline_hint">Selecting this disables the entry while retaining its settings. You can undo it.</string>
+    <string name="eta_t20_catalog_undo">Undo last catalog import</string>
+    <string name="eta_t20_catalog_undo_hint">Restore values replaced by this import. Later edits to these entries prevent undo.</string>
+    <string name="eta_t20_catalog_undone">Configuration restored to its state before import</string>
+    <string name="eta_t20_catalog_undo_changed">These models changed after import. Keep the current settings or edit them manually.</string>
+    <string name="eta_t20_catalog_applied">Applied %1$d selected changes. Undo is available.</string>
+    <string name="eta_t20_field_name">Name</string>
+    <string name="eta_t20_field_owner">Owner</string>
+    <string name="eta_t20_field_context">Context window</string>
+    <string name="eta_t20_field_input">Input modalities</string>
+    <string name="eta_t20_field_output">Output modalities</string>
+    <string name="eta_t20_field_vision">Images</string>
+    <string name="eta_t20_field_tools">Tool calls</string>
+    <string name="eta_t20_field_reasoning">Reasoning</string>
+    <string name="eta_t20_field_reasoning_options">Reasoning options</string>
+    <string name="eta_t20_field_structured">Structured output</string>
+    <string name="eta_t20_field_temperature">Temperature</string>
+    <string name="eta_t20_unknown">Unknown</string>
+    <string name="eta_t20_supported">Supported</string>
+    <string name="eta_t20_unsupported">Unsupported</string>
+    <string name="eta_t20_provenance_title">Capabilities and sources</string>
+    <string name="eta_t20_provenance_row">%1$s: %2$s · %3$s</string>
+    <string name="eta_t20_source_measured">Verified by a probe</string>
+    <string name="eta_t20_source_manual">Manual setting</string>
+    <string name="eta_t20_source_server">Server catalog</string>
+    <string name="eta_t20_source_official">Built-in official catalog</string>
+    <string name="eta_t20_source_inferred">Inferred</string>
+    <string name="eta_t20_source_unknown">Source not declared</string>
+</resources>

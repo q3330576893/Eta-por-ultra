@@ -10,6 +10,9 @@ internal object ModelRetryPolicyStore {
     private const val KEY_MAX = "model_retry_max_delay_ms"
     private const val KEY_BUDGET = "model_retry_total_budget_ms"
 
+    /** 关闭开关（默认开）。与次数分开存：数值输入保留，关掉后一次 run 仍只请求一次。 */
+    private const val KEY_ENABLED = "model_retry_enabled"
+
     fun load(): ModelRetryPolicy = load(Prefs.localAgentPreferences())
 
     fun save(policy: ModelRetryPolicy): Boolean = save(policy, Prefs.localAgentPreferences())
@@ -22,6 +25,7 @@ internal object ModelRetryPolicyStore {
             baseDelayMs = preferences.getLong(KEY_BASE, defaults.baseDelayMs),
             maxDelayMs = preferences.getLong(KEY_MAX, defaults.maxDelayMs),
             totalBudgetMs = preferences.getLong(KEY_BUDGET, defaults.totalBudgetMs),
+            enabled = preferences.getBoolean(KEY_ENABLED, defaults.enabled),
         ).normalized()
     }.getOrElse { ModelRetryPolicy() }
 
@@ -32,6 +36,7 @@ internal object ModelRetryPolicyStore {
             ?.putLong(KEY_BASE, normalized.baseDelayMs)
             ?.putLong(KEY_MAX, normalized.maxDelayMs)
             ?.putLong(KEY_BUDGET, normalized.totalBudgetMs)
+            ?.putBoolean(KEY_ENABLED, normalized.enabled)
             ?.commit() ?: false
     }.getOrDefault(false)
 }

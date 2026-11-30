@@ -84,14 +84,16 @@ class AgentTaskPlanProjectionTest {
     }
 
     @Test
-    fun snapshotEvidenceWithoutCurrentRunMessageDoesNotUpgradeCompletion() {
+    fun persistedCurrentRunReceiptRetainsVerifiedProgressOutsideTailWindowWithoutInventingAMessageId() {
         val claimed = snapshot(steps = listOf(step("first", TaskPlanStatus.COMPLETED, listOf("receipt"))))
             .copy(evidence = listOf(TaskPlanEvidence("receipt", "read_file", 1L)))
 
         val model = project(claimed)
 
-        assertEquals(TaskPlanStatus.IN_PROGRESS, model.steps.single().status)
-        assertTrue(model.steps.single().evidence.isEmpty())
+        assertEquals(TaskPlanStatus.COMPLETED, model.steps.single().status)
+        assertEquals(100, model.progressPercent)
+        assertEquals(listOf("read_file"), model.steps.single().evidence)
+        assertNull(model.steps.single().evidenceRefs.single().messageId)
     }
 
     @Test
@@ -206,7 +208,7 @@ class AgentTaskPlanProjectionTest {
             assertEquals(status, model.steps.single().status)
             assertEquals(TaskPlanStatus.BLOCKED, model.overall)
             assertEquals(0, model.completedCount)
-            assertEquals("", model.steps.single().note)
+            assertEquals("Verified result", model.steps.single().note)
         }
     }
 
@@ -215,9 +217,10 @@ class AgentTaskPlanProjectionTest {
         val model = project(snapshot(steps = listOf(step("first", TaskPlanStatus.CANCELLED))))
 
         assertEquals(TaskPlanStatus.CANCELLED, model.steps.single().status)
+        assertEquals(TaskPlanStatus.CANCELLED, model.overall)
         assertEquals(0, model.completedCount)
         assertEquals(0, model.progressPercent)
-        assertEquals("", model.steps.single().note)
+        assertEquals("Verified result", model.steps.single().note)
         assertTrue(model.steps.single().evidence.isEmpty())
     }
 
@@ -230,6 +233,36 @@ class AgentTaskPlanProjectionTest {
         assertEquals("s".repeat(160) + "…", model.steps.single().title)
         assertEquals("n".repeat(240) + "…", model.steps.single().note)
         assertEquals(listOf("t".repeat(200) + "…"), model.steps.single().evidence)
+    }
+
+    @Test
+    fun historicalReceiptsNeverVerifyTheCurrentRun() {
+        val current = snapshot(steps = listOf(step("first", TaskPlanStatus.COMPLETED, listOf("receipt"))))
+        val history = io.github.mangi.eta.agent.planning.TaskPlanHistory(
+            originalRunId = "previous-run", continuationRevision = 2L, capturedAt = 1L, reason = "continuation",
+            plan = current.plan?.copy(runId = "previous-run"),
+            receiptRefs = listOf(TaskPlanEvidence("receipt", "old_tool", 1L)),
+        )
+        val result = project(current.copy(previousPlan = history))
+        assertEquals(0, result.completedCount)
+        assertEquals("previous-run", result.previousPlan?.originalRunId)
+        assertTrue(result.steps.single().evidenceRefs.isEmpty())
+    }
+
+    @Test
+    fun visibleNonSuccessDoesNotBecomeVerifiedFromAConflictingPersistedReceipt() {
+        val current = snapshot(steps = listOf(step("first", TaskPlanStatus.COMPLETED, listOf("receipt"))))
+            .copy(evidence = listOf(TaskPlanEvidence("receipt", "read_file", 1L)))
+        val result = project(current, listOf(tool("receipt", status = ToolActivityStatusUi.Failed)))
+        assertEquals(0, result.completedCount)
+        assertTrue(result.steps.single().evidenceRefs.isEmpty())
+    }
+
+    @Test
+    fun evidenceNavigationUsesOnlyAnExistingMatchedMessageIdentity() {
+        val current = snapshot(steps = listOf(step("first", TaskPlanStatus.COMPLETED, listOf("receipt"))))
+        val success = tool("receipt")
+        assertEquals(success.id, project(current, listOf(success)).steps.single().evidenceRefs.single().messageId)
     }
 
     private fun project(

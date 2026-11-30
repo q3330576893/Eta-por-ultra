@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="eta_t18_live_source">目前執行 %1$s · 修訂 %2$d</string><string name="eta_t18_live_load_receipt">載入更早的回執</string><string name="eta_t18_live_outside_window">回執在目前視窗外，已驗證進度保留</string><string name="eta_t18_live_history">上次計畫（唯讀）</string><string name="eta_t18_live_history_readonly">歷史步驟與回執不計入本輪驗收，也不會重新執行。</string></resources>

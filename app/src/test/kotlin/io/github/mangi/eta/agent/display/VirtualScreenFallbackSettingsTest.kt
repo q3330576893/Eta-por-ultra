@@ -50,4 +50,26 @@ class VirtualScreenFallbackSettingsTest {
             SettingsDataStore.updateSettings { original }
         }
     }
+
+    @Test
+    fun keepScreenOnPersistsAcrossRestartAndKeepsOtherSettings() = runBlocking {
+        assertTrue(Settings().virtualScreenKeepScreenOn)
+        SettingsDataStore.init(RuntimeEnvironment.getApplication())
+        val original = SettingsDataStore.settings()
+        try {
+            SettingsDataStore.updateSettings { it.copy(virtualScreenKeepScreenOn = false) }
+            assertFalse(SettingsDataStore.settings().virtualScreenKeepScreenOn)
+            assertEquals(
+                original,
+                SettingsDataStore.settings().copy(virtualScreenKeepScreenOn = original.virtualScreenKeepScreenOn)
+            )
+            SettingsDataStore.updateSettings { it.copy(virtualScreenKeepScreenOn = true) }
+            assertTrue(SettingsDataStore.settings().virtualScreenKeepScreenOn)
+            // 再走一次只改别的字段的更新，确认不会被默认值覆盖回 true/false。
+            SettingsDataStore.updateSettings { it.copy(virtualScreenIdleTimeoutMinutes = 30) }
+            assertTrue(SettingsDataStore.settings().virtualScreenKeepScreenOn)
+        } finally {
+            SettingsDataStore.updateSettings { original }
+        }
+    }
 }

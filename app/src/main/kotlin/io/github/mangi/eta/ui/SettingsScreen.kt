@@ -52,7 +52,7 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -241,11 +241,11 @@ private fun SettingsPageContent(
     }
 
     // Provider / Model 选中状态展示
-    val providers by ProviderRepository.providersFlow().collectAsState(initial = emptyList())
+    val providers by ProviderRepository.providersFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val selectedProviderId by RuntimeConfigRepository.selectedProviderIdFlow()
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     val selectedModelId by RuntimeConfigRepository.selectedModelIdFlow()
-        .collectAsState(initial = null)
+        .collectAsStateWithLifecycle(initialValue = null)
     val selectedProvider = remember(providers, selectedProviderId) {
         providers.find { it.id == selectedProviderId && it.isEnabled }
     }
@@ -1086,7 +1086,7 @@ private fun SettingsPageContent(
 private fun FluidPinnedPref() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by SettingsDataStore.settingsFlow().collectAsState(initial = null)
+    val settings by SettingsDataStore.settingsFlow().collectAsStateWithLifecycle(initialValue = null)
     val current = settings ?: return
     EtaSwitchPreference(
         title = stringResource(R.string.lingscreen_fluid_pinned),
@@ -1118,7 +1118,7 @@ private fun FluidPinnedPref() {
 private fun FluidDowngradePref() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val settings by SettingsDataStore.settingsFlow().collectAsState(initial = null)
+    val settings by SettingsDataStore.settingsFlow().collectAsStateWithLifecycle(initialValue = null)
     val current = settings ?: return
     EtaSwitchPreference(
         title = stringResource(R.string.lingscreen_fluid_downgrade),

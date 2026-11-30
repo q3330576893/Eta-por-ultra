@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ETA-18 计划进度投影：状态卡上的当前步 / 计数 / 阻塞原因 / 最近历史。 -->
+    <string name="eta_t18_progress_ratio">已完成 %1$d/%2$d</string>
+    <string name="eta_t18_progress_count">已完成 %1$d 步</string>
+    <string name="eta_t18_blocked">受阻：%1$s</string>
+    <string name="eta_t18_all_done">全部步骤已完成</string>
+    <string name="eta_t18_history_title">最近进展</string>
+    <string name="eta_t18_history_expand">展开</string>
+    <string name="eta_t18_history_collapse">收起</string>
+    <string name="eta_t18_history_empty">还没有已完成的步骤</string>
+    <string name="eta_t18_history_truncated">仅显示最近 %1$d 条，共 %2$d 条</string>
+    <string name="eta_t18_history_open">查看该步骤的证据</string>
+</resources>

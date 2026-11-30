@@ -39,7 +39,8 @@ internal object VirtualScreenWakeLock {
 
     @Synchronized
     fun release() {
-        owners.sync(false)
+        // 整机级收尾：连 session 归属一起清掉，避免退出后 sync(true) 把锁又拉起来（ETA-04）。
+        owners.clear()
         releaseLock()
     }
 

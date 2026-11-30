@@ -85,7 +85,7 @@ class AgentChatInputAdmissionTest {
     }
 
     @Test
-    fun streamingSendAndLongPressQueueBothRetainTheImageDraft() {
+    fun streamingDefaultAndLongPressQueueBothRetainTheImageDraft() {
         val key = "image-queue-${UUID.randomUUID()}"
         val submitted = mutableListOf<String>()
         val queued = mutableListOf<String>()
@@ -93,12 +93,13 @@ class AgentChatInputAdmissionTest {
             inputBar(key, "Keep this image draft", true, true, 0L, submitted::add, queued::add)
         }.use { host ->
             host.performSemanticsClick(sendButton(host))
-            assertEquals(listOf("Keep this image draft"), submitted)
+            assertTrue(submitted.isEmpty())
+            assertEquals(listOf("Keep this image draft"), queued)
             assertEquals("Keep this image draft", visibleText(host))
             val send = sendButton(host)
             assertTrue(send.config[SemanticsActions.OnLongClick].action?.invoke() == true)
             host.advance(20)
-            assertEquals(listOf("Keep this image draft"), queued)
+            assertEquals(listOf("Keep this image draft", "Keep this image draft"), queued)
             assertEquals("Keep this image draft", visibleText(host))
         }
         AgentInputDrafts.set(key, "")

@@ -202,18 +202,20 @@ internal fun ModelRetryPolicyPanel(
     val scope = rememberCoroutineScope()
     var loaded by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    // 只加载一次：数值输入框不编辑「关闭开关」，保存时把开关原样带回去，
+    // 否则单独关掉自动重试后再改数字，会被默认值静默重新打开。
+    val savedPolicy = remember { ModelRetryPolicyStore.load().normalized() }
 
     // Load once per dialog open; a saved policy from another entry point is reflected on reopen.
     if (!loaded) {
-        val saved = remember { ModelRetryPolicyStore.load().normalized() }
         if (state.raw == RetryRawInput()) {
-            state.raw = saved.toRawInput()
+            state.raw = savedPolicy.toRawInput()
         }
         loaded = true
     }
 
     val validation = remember(state.raw) { validateRetryInput(state.raw) }
-    val effective = (validation as? RetryValidationResult.Valid)?.policy
+    val effective = (validation as? RetryValidationResult.Valid)?.policy?.copy(enabled = savedPolicy.enabled)
     val errorFor: @Composable (RetryField) -> String? = { field ->
         (validation as? RetryValidationResult.Invalid)?.errors?.firstOrNull { it.field == field }?.let { problem ->
             retryValidationMessage(problem)
@@ -267,7 +269,7 @@ internal fun ModelRetryPolicyPanel(
             Text(
                 text = stringResource(
                     R.string.model_settings_retry_effective,
-                    effective.maxAttempts,
+                    effective.effectiveMaxAttempts,
                     formatRetryDuration(effective.baseDelayMs),
                     formatRetryDuration(effective.maxDelayMs),
                     formatRetryDuration(effective.totalBudgetMs),
@@ -324,7 +326,7 @@ internal fun ModelRetryPolicyPanel(
                         saving = true
                         state.status = RetrySaveStatus.NONE
                         try {
-                            val stored = ModelRetryPolicyStore.save(policy)
+                            val stored = ModelRetryPolicyStore.save(policy.copy(enabled = savedPolicy.enabled))
                             if (!stored) {
                                 state.status = RetrySaveStatus.SAVE_FAILED
                             } else {

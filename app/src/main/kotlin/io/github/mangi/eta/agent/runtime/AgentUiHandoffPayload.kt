@@ -14,12 +14,13 @@ internal data class AgentUiHandoffPayload(
         get() = (listOfNotNull(promptSupplement?.index) + supplements.map { it.index }).maxOrNull() ?: 0
 
     fun promptMessageId(runId: String): String =
-        promptSupplement?.let { "user-$runId-supplement-${it.index}" } ?: "user-$runId"
+        promptSupplement?.let { it.messageId.ifBlank { "user-$runId-supplement-${it.index}" } } ?: "user-$runId"
 
     data class Supplement(
         val index: Int,
         val text: String,
         val createdAt: Long,
+        val messageId: String = "",
     )
 
     fun toJson(): String =
@@ -77,6 +78,7 @@ internal data class AgentUiHandoffPayload(
                 index = optInt("index", defaultIndex),
                 text = text,
                 createdAt = optLong("createdAt"),
+                messageId = optString("messageId"),
             )
         }
     }
@@ -86,4 +88,5 @@ internal data class AgentUiHandoffPayload(
             .put("index", index)
             .put("text", text)
             .put("createdAt", createdAt)
+            .put("messageId", messageId)
 }

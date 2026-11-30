@@ -30,6 +30,22 @@ import org.junit.Test
  */
 class AgentChatRenderProjectionsTest {
 
+    @Test
+    fun prependingIntoTheHeadWorkGroupPreservesItsKeyAcrossSubsequentStreamingUpdates() {
+        fun tool(id: String) = ToolActivityMessageUi(id, "read_file", ToolActivityStatusUi.Success, "")
+        val first = tool("loaded-first")
+        val tail = tool("loaded-tail")
+        val initial = projectTimelineEntries(listOf(first, tail), null)
+        val key = initial.single().key
+        val older = tool("older")
+        val prepended = projectTimelineEntries(listOf(older, first, tail), initial)
+        assertEquals(key, prepended.single().key)
+        assertSame(first, (prepended.single() as AgentTimelineEntry.WorkProcess).messages[1])
+        val streamed = projectTimelineEntries(listOf(older, first, tail, tool("new-tail")), prepended)
+        assertEquals(key, streamed.single().key)
+        assertSame(streamed, projectTimelineEntries((streamed.single() as AgentTimelineEntry.WorkProcess).messages, streamed))
+    }
+
     // ── collapsedPreview ─────────────────────────────────────────────
 
     @Test

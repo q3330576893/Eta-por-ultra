@@ -59,6 +59,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.isActive
@@ -82,6 +84,8 @@ internal object VirtualScreenFloatWindow {
     private val wm: WindowManager?
         get() = context?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
+    // Only visible-window work belongs here; process-level recovery observers keep their own scope.
+    private var windowScope: CoroutineScope? = null
     private var rootView: FrameLayout? = null
     private var borderDrawable: GradientDrawable? = null
     private var surfaceView: VirtualScreenSurfaceView? = null
@@ -118,6 +122,7 @@ internal object VirtualScreenFloatWindow {
     private var lastTouchY = 0f
     private val touchMoveInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private var touchPump: kotlinx.coroutines.channels.Channel<JSONObject>? = null
+    private var touchPumpJob: Job? = null
     private var lp: WindowManager.LayoutParams? = null
 
     private var info: VirtualDisplayInfo? = null
@@ -237,7 +242,7 @@ internal object VirtualScreenFloatWindow {
         }
     }
 
-    private lateinit var scaleDetector: ScaleGestureDetector
+    private var scaleDetector: ScaleGestureDetector? = null
     private var curWidthDp = 0
     private var curHeightDp = 0
     private val minWidthDp = 72
@@ -437,12 +442,14 @@ internal object VirtualScreenFloatWindow {
 
     private fun show(next: VirtualDisplayInfo, settings: Settings) {
         if (!canOverlay()) { requestOverlayPermission(); return }
+        val ctx = context ?: return
+        val manager = wm ?: return
         hide()
+        windowScope = CoroutineScope(SupervisorJob(scope.coroutineContext[Job]) + Dispatchers.Main.immediate)
         // 浮窗展开可见 = 人眼在看：25fps / q80。hide() 里已先释放，这里重新申请。
         VirtualScreenSession.setWatchProfile("float", VirtualScreenSession.WatchProfile.FLOAT)
         info = next
         lastFrameId = 0
-        val ctx = context ?: return
         val d = ctx.resources.displayMetrics.density
         fun dp(v: Float) = (v * d).roundToInt()
 
@@ -523,7 +530,11 @@ internal object VirtualScreenFloatWindow {
         // 入口改为顶部状态栏 + 长按白边框，避免再留下点不动的装饰。
 
         // 实机键盘桥：隐形编辑区只负责向系统申请真机输入法，提交的文字再回灌灵屏。
-        val imeSink = ImeSinkView(ctx, { text -> forwardText(text) }, { code -> forwardKey(code) }).apply {
+        val imeSink = ImeSinkView(
+            ctx,
+            { text -> if (rootView === root) forwardText(text) },
+            { code -> if (rootView === root) forwardKey(code) },
+        ).apply {
             alpha = 0f
             isFocusable = true
             isFocusableInTouchMode = true
@@ -541,7 +552,7 @@ internal object VirtualScreenFloatWindow {
                     VscrDiag.line("键盘桥 可见=" + v)
                 }
                 // eta14：键盘升降改变可见区，锚点重投影；insets 原样返回不拦截。
-                root.post { repositionToAnchor("ime") }
+                root.post { if (rootView === root) repositionToAnchor("ime") }
                 insets
             }
         }
@@ -566,13 +577,14 @@ internal object VirtualScreenFloatWindow {
             }
         }
 
-        runCatching { wm?.addView(root, p) }.onFailure { info = null; return }
-        surface.setDisplayInfo(next)
-        root.post { surface.setDisplayInfo(next) }
         rootView = root; surfaceView = surface; triggerBar = trigger; lp = p
+        runCatching { manager.addView(root, p) }.onFailure { hide(); return }
+        surface.setDisplayInfo(next)
+        root.post { if (rootView === root) surface.setDisplayInfo(next) }
         root.postDelayed(dotsHatSync, 200L)
         // eta14：addView 后环境/测量齐了，第一次按锚点（或迁移 legacy 像素）定位。
         root.post {
+            if (rootView !== root) return@post
             updatePlacementEnvironment()
             repositionToAnchor("show")
         }
@@ -589,6 +601,19 @@ internal object VirtualScreenFloatWindow {
     }
 
     private fun hide() {
+        val oldRoot = rootView
+        oldRoot?.removeCallbacks(pendingTakeover)
+        oldRoot?.removeCallbacks(longPress)
+        oldRoot?.removeCallbacks(sinkRunnable)
+        oldRoot?.removeCallbacks(dotsHatSync)
+        closeImeBridge()
+        imeBridgeOn = false
+        imeVisible = false
+        imeReassertAt = 0L
+        imeSinkView?.clearFocus()
+        imeSinkView = null
+        windowScope?.cancel()
+        windowScope = null
         frameJob?.cancel(); frameJob = null
         surfaceView?.clearFrame()
         rootView?.let { runCatching { wm?.removeView(it) } }
@@ -602,13 +627,14 @@ internal object VirtualScreenFloatWindow {
         info = null; lastFrameId = 0; collapsed = false; frameAspect = 0f
         stopTouchPump()
         stopTiltWatcher()
-        rootView?.removeCallbacks(pendingTakeover)
+        borderDrawable = null
+        scaleDetector = null
         // 浮窗退场：释放观看档。接管页在前台时会自己持有接管档，互不覆盖。
         VirtualScreenSession.setWatchProfile("float", null)
     }
 
     private fun startFrameLoop() {
-        frameJob = scope.launch {
+        frameJob = windowScope?.launch {
             while (isActive) {
                 // 拉帧节奏跟随出帧档位：浮窗 25fps / 收起 5fps / 接管对齐屏幕刷新率 / 读屏 5fps。
                 // 以前按用户帧率设置算再钳到 66ms，会把 25fps 档硬压成 15fps。
@@ -675,12 +701,15 @@ internal object VirtualScreenFloatWindow {
     private data class Frame(val bitmap: Bitmap, val id: Long)
 
     private fun startTouchPump() {
+        stopTouchPump()
+        val visibleScope = windowScope ?: return
+        val ctx = context ?: return
+        val session = info?.sessionId ?: return
         val ch = kotlinx.coroutines.channels.Channel<JSONObject>(kotlinx.coroutines.channels.Channel.UNLIMITED)
         touchPump = ch
-        scope.launch(Dispatchers.IO) {
+        touchPumpJob = visibleScope.launch(Dispatchers.IO) {
             for (msg in ch) {
-                val ctx = context ?: continue
-                val session = info?.sessionId ?: continue
+                ensureActive()
                 val outcome = runCatching { VirtualScreenSession.inputForViewer(ctx, session, msg) }
                 if (msg.optString("phase") == "move") touchMoveInFlight.set(false)
                 if (msg.optString("phase") == "down") {
@@ -692,8 +721,10 @@ internal object VirtualScreenFloatWindow {
     }
 
     private fun stopTouchPump() {
-        touchPump?.close()
+        touchPump?.cancel()
         touchPump = null
+        touchPumpJob?.cancel()
+        touchPumpJob = null
         touchStreamActive = false
         touchMoveInFlight.set(false)
     }
@@ -1168,8 +1199,9 @@ internal object VirtualScreenFloatWindow {
         val now = SystemClock.elapsedRealtime()
         if (now - imeReassertAt < 800L) return
         imeReassertAt = now
-        rootView?.postDelayed({
-            if (collapsed || !imeBridgeOn) return@postDelayed
+        val root = rootView ?: return
+        root.postDelayed({
+            if (rootView !== root || collapsed || !imeBridgeOn) return@postDelayed
             if (imeVisible) return@postDelayed
             VscrDiag.line("键盘桥 补弹 可见=false")
             // 补弹前仍要走一遍“灵屏是否真要键盘”的核对，否则用过一次键盘后，
@@ -1198,6 +1230,7 @@ internal object VirtualScreenFloatWindow {
         if (clean) runCatching { imm?.hideSoftInputFromWindow(sink.windowToken, 0) }
         var shown = false
         sink.postDelayed({
+            if (imeSinkView !== sink || !imeBridgeOn) return@postDelayed
             sink.requestFocus()
             shown = runCatching {
                 imm?.showSoftInput(sink, InputMethodManager.SHOW_IMPLICIT) == true
@@ -1205,6 +1238,7 @@ internal object VirtualScreenFloatWindow {
             VscrDiag.line("键盘桥 申请1 ok=" + shown)
         }, 120L)
         sink.postDelayed({
+            if (imeSinkView !== sink || !imeBridgeOn) return@postDelayed
             if (!shown) {
                 runCatching { imm?.restartInput(sink) }
                 sink.clearFocus()
@@ -1216,12 +1250,14 @@ internal object VirtualScreenFloatWindow {
             }
         }, 480L)
         sink.postDelayed({
+            if (imeSinkView !== sink || !imeBridgeOn) return@postDelayed
             if (!shown) {
                 runCatching { imm?.toggleSoftInput(InputMethodManager.SHOW_IMPLICIT, 0) }
                 VscrDiag.line("键盘桥 兜底 toggle")
             }
         }, 900L)
         sink.postDelayed({
+            if (imeSinkView !== sink || !imeBridgeOn) return@postDelayed
             VscrDiag.line(
                 "键盘桥 自检 accepting=" + (imm?.isAcceptingText == true) +
                     " active=" + (imm?.isActive(sink) == true) +
@@ -1260,10 +1296,12 @@ internal object VirtualScreenFloatWindow {
         if (imeBridgeOn && imeVisible) return
         val session = info?.sessionId ?: return
         val ctx = context ?: return
-        rootView?.postDelayed({
-            if (collapsed) return@postDelayed
+        val root = rootView ?: return
+        val visibleScope = windowScope ?: return
+        root.postDelayed({
+            if (rootView !== root || collapsed) return@postDelayed
             if (imeBridgeOn && imeVisible) return@postDelayed
-            scope.launch(Dispatchers.IO) {
+            visibleScope.launch(Dispatchers.IO) {
                 val json = runCatching {
                     val res = VirtualScreenSession.inputForViewer(
                         ctx, session, JSONObject().put("action", "ime"),
@@ -1273,6 +1311,7 @@ internal object VirtualScreenFloatWindow {
                 val requested = json?.optString("displayRequested") == "true"
                 val shown = json?.optString("inputShown") == "true"
                 withContext(Dispatchers.Main) {
+                    if (rootView !== root) return@withContext
                     if (shown || imeVisible) {
                         VscrDiag.line("键盘桥 跳过：系统键盘已在")
                     } else {
@@ -1292,7 +1331,7 @@ internal object VirtualScreenFloatWindow {
         val session = info?.sessionId ?: return
         val ctx = context ?: return
         VscrDiag.line("键盘桥 提交=" + text.length + "字")
-        scope.launch(Dispatchers.IO) {
+        windowScope?.launch(Dispatchers.IO) {
             runCatching {
                 VirtualScreenSession.inputForViewer(
                     ctx, session, JSONObject().put("action", "text").put("text", text),
@@ -1309,7 +1348,7 @@ internal object VirtualScreenFloatWindow {
             KeyEvent.KEYCODE_ENTER -> "ENTER"
             else -> return
         }
-        scope.launch(Dispatchers.IO) {
+        windowScope?.launch(Dispatchers.IO) {
             runCatching {
                 VirtualScreenSession.inputForViewer(
                     ctx, session, JSONObject().put("action", "key").put("button", button),
@@ -1412,7 +1451,7 @@ internal object VirtualScreenFloatWindow {
         )
         dashboardView = view
         dashboardJob?.cancel()
-        dashboardJob = scope.launch {
+        dashboardJob = windowScope?.launch {
             combine(store.state, VirtualScreenSession.state, dashboardExpanded) { s, v, e -> Triple(s, v, e) }
                 .collect { (dash, vs, isExpanded) ->
                     val target = vs.display ?: display
@@ -1730,8 +1769,9 @@ internal object VirtualScreenFloatWindow {
         if (frameAspect > 0f && abs(frameAspect - aspect) / aspect < 0.005f) return
         frameAspect = aspect
         VscrDiag.line("帧尺寸 " + width + "x" + height + " 帧比例=" + String.format("%.4f", aspect))
-        rootView?.post {
-            if (collapsed) return@post
+        val root = rootView ?: return
+        root.post {
+            if (rootView !== root || collapsed) return@post
             val innerShort = if (innerShortDp > 0f) innerShortDp
             else (if (aspect >= 1f) curHeightDp else curWidthDp) - BORDER_DP * 2f
             setFromInnerShort(innerShort, aspect)

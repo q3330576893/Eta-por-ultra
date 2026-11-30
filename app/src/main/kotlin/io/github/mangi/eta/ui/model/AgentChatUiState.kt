@@ -105,6 +105,8 @@ internal data class AgentChatUiState(
     val pendingImages: List<PendingImageUi> = emptyList(),
     val pendingFileReferences: List<PendingFileReferenceUi> = emptyList(),
     val queuedMessages: List<QueuedMessageUi> = emptyList(),
+    /** Transient delivery receipts; never model history or proof of task completion. */
+    val sendDeliveries: List<AgentSendDeliveryUi> = emptyList(),
     val inputSyncVersion: Int = 0,
     val appliedRuntimeRunIds: List<String> = emptyList(),
     val messageEdit: MessageEditUiState? = null,
@@ -379,6 +381,7 @@ internal data class QueuedMessageUi(
     val pendingImages: List<PendingImageUi> = emptyList(),
     val pendingFileReferences: List<PendingFileReferenceUi> = emptyList(),
     val immediateInterrupt: Boolean = false,
+    val intent: AgentSendIntent = if (immediateInterrupt) AgentSendIntent.STOP_AND_SEND_NOW else AgentSendIntent.WAIT_FOR_CURRENT_RUN,
 )
 
 @Immutable

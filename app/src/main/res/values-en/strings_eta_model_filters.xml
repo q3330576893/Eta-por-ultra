@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_model_filters_search_hint">Search name / ID or tool:yes</string>
+    <string name="eta_model_filters_search_help">Capabilities: vision, reasoning, tool, structured (structured output). Use :yes (supported), :no (unsupported), or :unknown for each. Combine a name and filters with spaces, e.g. qwen vision:yes tool:yes; all conditions must match. Unknown is distinct from unsupported; other values are searched as ordinary text.</string>
+</resources>

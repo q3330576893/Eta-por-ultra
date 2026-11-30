@@ -25,6 +25,33 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
     private val steeringMessages = ArrayDeque<String>()
     private var acceptingSteering = true
     @Volatile
+    private var supplementConsumer: ((Boolean, (String, String, Int) -> Unit) -> Boolean)? = null
+    @Volatile
+    private var pendingSupplement: (() -> Boolean)? = null
+    @Volatile
+    private var onSupplementCancel: (() -> Unit)? = null
+
+    /** Runtime sessions install only supplement hooks; standalone/subagent controllers keep their queue. */
+    fun installSupplementHooks(
+        consume: (Boolean, (String, String, Int) -> Unit) -> Boolean,
+        hasPending: () -> Boolean,
+        onCancel: () -> Unit,
+    ) {
+        supplementConsumer = consume
+        pendingSupplement = hasPending
+        onSupplementCancel = onCancel
+    }
+
+    fun consumeSteeringMessage(
+        sealIfEmpty: Boolean = false,
+        append: (text: String, messageId: String, index: Int) -> Unit,
+    ): Boolean {
+        supplementConsumer?.let { return it(sealIfEmpty, append) }
+        val text = (if (sealIfEmpty) pollSteeringOrSeal() else pollSteeringMessage()) ?: return false
+        append(text, "", 0)
+        return true
+    }
+    @Volatile
     private var paused = false
 
     fun cancel() {
@@ -35,6 +62,7 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
             paused = false
             pauseCondition.signalAll()
         }
+        onSupplementCancel?.invoke()
         resources.forEach { resource ->
             runCatching { resource.cancel() }
         }
@@ -69,7 +97,7 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
         }
 
     val hasPendingSteering: Boolean
-        get() = lock.withLock { steeringMessages.isNotEmpty() }
+        get() = pendingSupplement?.invoke() == true || lock.withLock { steeringMessages.isNotEmpty() }
 
     /**
      * 暂停执行：后续 [throwIfCancelled] 调用会阻塞挂起，直到 [resume] 或 [cancel]。

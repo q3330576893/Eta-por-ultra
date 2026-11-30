@@ -9,6 +9,7 @@ import android.os.Message
 import android.os.Messenger
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.core.safeLogType
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -151,17 +152,83 @@ internal class AgentRuntimeClient(
         }
     }
 
-    /** 运行中插话：steering 通道，在下一个 turn 注入，不取消当前请求或工具批次。 */
-    fun steerRun(text: String, conversationId: String = "") {
-        val trimmed = text.trim()
-        if (trimmed.isEmpty()) return
-        withRuntimeMessenger(Unit) { serviceMessenger ->
-            val msg = Message.obtain(null, AgentRuntimeWire.MSG_STEER)
-            msg.data = android.os.Bundle().apply {
-                putString(AgentRuntimeWire.KEY_PROMPT, trimmed)
-                putString(AgentRuntimeWire.KEY_CONVERSATION_ID, conversationId)
+    /** Call on IO. Keep the same messageId after an uncertain transport result. */
+    fun steerRun(
+        text: String,
+        conversationId: String = "",
+        messageId: String = UUID.randomUUID().toString(),
+        expectedRunId: String = "",
+    ): AgentSupplementReceipt = supplementCommand(
+        AgentRuntimeWire.MSG_STEER, messageId, conversationId, expectedRunId, text,
+    )
+
+    fun withdrawSupplement(
+        messageId: String,
+        conversationId: String = "",
+        expectedRunId: String = "",
+    ): AgentSupplementReceipt = supplementCommand(
+        AgentRuntimeWire.MSG_WITHDRAW_SUPPLEMENT, messageId, conversationId, expectedRunId,
+    )
+
+    fun querySupplement(
+        messageId: String,
+        conversationId: String = "",
+        expectedRunId: String = "",
+    ): AgentSupplementReceipt = supplementCommand(
+        AgentRuntimeWire.MSG_QUERY_SUPPLEMENT, messageId, conversationId, expectedRunId,
+    )
+
+    private fun supplementCommand(
+        what: Int,
+        messageId: String,
+        conversationId: String,
+        expectedRunId: String,
+        text: String = "",
+    ): AgentSupplementReceipt {
+        fun unconfirmed(reason: String) = AgentSupplementReceipt(
+            messageId, conversationId, expectedRunId, AgentSupplementStatus.UNCONFIRMED,
+            reasonCode = reason,
+        )
+        // The acknowledgement Handler runs on Main; never wait on that same looper.
+        if (Looper.myLooper() == Looper.getMainLooper()) return unconfirmed("CALL_REQUIRES_IO")
+        val latch = CountDownLatch(1)
+        val result = AtomicReference<AgentSupplementReceipt?>()
+        val reply = Messenger(object : Handler(Looper.getMainLooper()) {
+            override fun handleMessage(message: Message) {
+                if (message.what != AgentRuntimeWire.MSG_SUPPLEMENT_RECEIPT) return
+                val receipt = AgentRuntimeWire.supplementReceiptFromBundle(message.data)
+                if (receipt.messageId != messageId) return
+                result.compareAndSet(null, receipt)
+                latch.countDown()
             }
-            serviceMessenger.send(msg)
+        })
+        val lease = try {
+            AgentRuntimeConnection.acquire(context, logger)
+        } catch (_: Throwable) {
+            return unconfirmed("CONNECTION_UNAVAILABLE")
+        } ?: return unconfirmed("CONNECTION_UNAVAILABLE")
+        val deathRecipient = IBinder.DeathRecipient {
+            result.compareAndSet(null, unconfirmed("CONNECTION_LOST"))
+            latch.countDown()
+        }
+        try {
+            lease.binder.linkToDeath(deathRecipient, 0)
+            val request = Message.obtain(null, what).apply {
+                replyTo = reply
+                data = AgentRuntimeWire.supplementRequestBundle(messageId, conversationId, expectedRunId, text)
+            }
+            AgentWireText.send(lease.messenger, request)
+            if (!latch.await(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) return unconfirmed("TIMEOUT")
+            return result.get() ?: unconfirmed("MISSING_RECEIPT")
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            return unconfirmed("INTERRUPTED")
+        } catch (throwable: Throwable) {
+            logger.warn("Agent supplement transport failed: type=${throwable.safeLogType()}")
+            return unconfirmed("TRANSPORT_ERROR")
+        } finally {
+            runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }
+            lease.close()
         }
     }
 

@@ -46,7 +46,7 @@ internal object AgentMessageQueueReducer {
             .filterNot { it.id == id }
             .map { it.copy(immediateInterrupt = false) }
         return if (state.isStreaming && !state.isCompacting) {
-            val promoted = target.copy(immediateInterrupt = true)
+            val promoted = target.copy(immediateInterrupt = true, intent = io.github.mangi.eta.ui.model.AgentSendIntent.STOP_AND_SEND_NOW)
             state.copy(queuedMessages = listOf(promoted) + rest) to promoted
         } else {
             state.copy(queuedMessages = rest) to target.copy(immediateInterrupt = false)

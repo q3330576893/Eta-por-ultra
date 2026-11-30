@@ -57,6 +57,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
 import io.github.mangi.eta.agent.runtime.AgentEvent
+import io.github.mangi.eta.agent.runtime.AgentSupplementStatus
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
 import io.github.mangi.eta.agent.quickactions.DailyIntent
 import io.github.mangi.eta.agent.quickactions.QuickActionsExecutor
@@ -110,6 +111,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         Thread(runnable, "EtaAssistantRuntimeCancel")
     }
     private val runtimeClient = AgentRuntimeClient(this, AndroidAgentLogger)
+    // Transport boundaries are replaceable in service lifecycle tests; ownership stays in this service.
+    internal var startRuntimeRun: (AgentRuntimeWire.RunRequest, (AgentEvent) -> Unit) -> AgentRuntimeWire.RunResult =
+        { request, onEvent -> runtimeClient.run(request, cancelOnInterrupt = false, onEvent = onEvent) }
+    internal var attachRuntimeRun: (String, ((List<AgentEvent>) -> Unit)?, (AgentEvent) -> Unit) -> AgentRuntimeClient.AttachOutcome =
+        runtimeClient::attachRun
+    internal var cancelRuntimeRun: (String) -> Unit = runtimeClient::cancelRun
     internal var resultConsumer = EtaOverlayResultConsumer(
         resolve = { runId, owner ->
             runInterruptible(Dispatchers.IO) { runtimeClient.resolveCompletedResult(runId, owner) }
@@ -187,6 +194,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var conversationHistory = emptyList<AgentModelClient.ConversationMessage>()
     private val runOwnership = EtaOverlayRunOwnership()
     private val entryPreferences by lazy { getSharedPreferences("eta_assistant_entry", Context.MODE_PRIVATE) }
+    // ETA-05：窗口表面与 run 归属分开。「隐藏」只动表面，「停止」才结束 run。
+    private var voiceOverlayState = VoiceOverlayState()
+    private val backgroundNotice by lazy { VoiceOverlayBackgroundNotice(this) }
 
     private var windowManager: WindowManager? = null
     private var windowView: ComposeView? = null
@@ -198,6 +208,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private var backInvokedDispatcher: OnBackInvokedDispatcher? = null
     private var backInvokedCallback: OnBackInvokedCallback? = null
     private var runJob: Job? = null
+    private var observerGeneration = 0L
+    private var observerCanDetach = false
     private var dismissalJob: Job? = null
     private var activeRunOwnerPayload: String? = null
     private var committedRunResult: AgentRuntimeWire.RunResult? = null
@@ -288,6 +300,12 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // PendingIntents are tied to their original target, never to whichever run is current later.
+        val noticeTarget = intent?.getStringExtra(EXTRA_NOTICE_TARGET)
+        if (noticeTarget != null && noticeTarget != backgroundNoticeTarget()) {
+            if (activeRunId == null && quickJob?.isActive != true && windowView == null) stopSelf(startId)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             AssistantSpeechForeground.ACTION_STOP -> { cancelSpeech(); playback.stop() }
             ACTION_SHOW -> {
@@ -299,6 +317,14 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 } else showEntry(intent.getStringExtra(EXTRA_SCREEN_CONTEXT_ID))
             }
             ACTION_HANDOFF_READY -> finishHandoff()
+            // ETA-05：通知里的「停止」走与窗口「停止」完全相同的语义，重复投递不会再取消一次。
+            ACTION_STOP -> {
+                dispatchVoiceOverlayAction(VoiceOverlayAction.STOP)
+                if (activeRunId == null && quickJob?.isActive != true && windowView == null &&
+                    dismissalJob?.isActive != true) {
+                    stopSelf()
+                }
+            }
             else -> Unit
         }
         return START_NOT_STICKY
@@ -308,6 +334,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     override fun onDestroy() {
         entryGeneration++
+        // Runtime survives this observer. Keep a run-bound route to its progress/result after destroy.
+        // Process-local quick actions have no Runtime identity and are cancelled below, without retry.
+        if (activeRunId != null) backgroundNotice.show(activeRunId) else backgroundNotice.clear()
         contextRefreshJob?.cancel()
         EtaAssistantScreenContexts.setEnabled(false)
         EtaVoiceInteractionService.blockAutomaticContext()
@@ -318,7 +347,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         // Runtime owns the run. Cancel only this observer; run(..., cancelOnInterrupt=false)
         // and attachRun both detach without sending a stop request.
         runOwnership.detach(
-            detachObserver = { runJob?.cancel(); runJob = null },
+            detachObserver = ::detachRunObserver,
             releaseSurface = { cancelQuickAction(); removeWindow() },
         )
         scope.cancel()
@@ -338,6 +367,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             return
         }
         runOwnership.show()
+        backgroundNotice.clear()
         dismissalJob?.cancel()
         dismissalJob = null
         if (activeRunId != null || uiState.messages.isNotEmpty() || quickJob?.isActive == true || quickResult != null) {
@@ -350,9 +380,16 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             entryEntranceComplete = false
             entryContentReady = false
             presentEntry(++entryGeneration)
+            // ETA-05：回来时按同一个 runId 接回（REOPEN 会给出 RestoreRun），并收起后台提示。
+            val reveal = voiceOverlayState.reduce(VoiceOverlayAction.REOPEN, activeRunId)
+            voiceOverlayState = reveal.state
+            reveal.effects.forEach(::executeVoiceOverlayEffect)
             if (activeRunId != null && runJob?.isActive != true) reattachRun(checkNotNull(activeRunId))
             return
         }
+        val reveal = voiceOverlayState.reduce(VoiceOverlayAction.REOPEN, activeRunId)
+        voiceOverlayState = reveal.state
+        reveal.effects.forEach(::executeVoiceOverlayEffect)
         useScreenContext = false
         EtaAssistantScreenContexts.setEnabled(false)
         contextRefreshJob?.cancel()
@@ -598,8 +635,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                         onInputChange = { inputText = it },
                         onSuggestionClick = ::submitPrompt,
                         onSubmit = ::submitInput,
+                        // 输入栏的停止只结束当前 run，窗口保留以便继续输入。
                         onStop = ::stopCurrentRun,
-                        onClose = ::dismissAndStop,
+                        // ETA-05：标题栏「停止」= 结束 run 并收窗；「隐藏」= 只收窗，run 继续。
+                        onStopAndDismiss = ::stopVoiceOverlayRun,
+                        onClose = ::hideVoiceOverlay,
                         canOpenConversation = activeRunId != null ||
                             uiState.messages.any { message ->
                                 message is AgentMessageUi && message.content.isNotBlank()
@@ -639,8 +679,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                         conversationKey = AgentExternalArchivePayload.conversationId(AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, conversationKey),
                         onApprovalSubmit = { text ->
                             if (activeRunId != null) {
-                                scope.launch { runtimeClient.steerRun(text,
-                                    AgentExternalArchivePayload.conversationId(AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, conversationKey)) }
+                                val conversationId = AgentExternalArchivePayload.conversationId(
+                                    AgentRuntimeWire.ETA_VOICE_HANDOFF_SOURCE, conversationKey)
+                                // Receipt waits must stay off Main. An unconfirmed receipt never starts another run.
+                                scope.launch(Dispatchers.IO) { runtimeClient.steerRun(text, conversationId) }
                             } else submitPrompt(text)
                         },
                         continuousConversation = speechSettings?.continuousConversation == true,
@@ -720,7 +762,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             AndroidAgentLogger.warn("Eta assistant overlay back dispatcher unavailable")
             return
         }
-        val callback = OnBackInvokedCallback(::dismissAndStop)
+        // ETA-05：系统返回 = 隐藏（后台继续），不再等于结束 run。
+        val callback = OnBackInvokedCallback(::hideVoiceOverlay)
         dispatcher.registerOnBackInvokedCallback(
             OnBackInvokedDispatcher.PRIORITY_OVERLAY,
             callback,
@@ -777,7 +820,6 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             view.clearFocus()
         }
         val generation = quickGeneration
-        val entry = entryGeneration
         quickRequest = request
         quickSelectedCity = city
         quickFromSpeech = fromSpeech
@@ -790,9 +832,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             } catch (_: Exception) {
                 DailyCommandResult.Failure(request, "QUICK_ACTION_FAILED", "快捷指令暂时执行失败，请重试。", java.time.Instant.now())
             }
-            if (quickGeneration != generation || entryGeneration != entry || quickRequest !== request) return@launch
+            if (quickGeneration != generation || quickRequest !== request) return@launch
             quickResult = result
             quickJob = null
+            backgroundNotice.clear()
             duplex.setAssistantBusy(false)
             uiState = uiState.copy(
                 phase = if (result is DailyCommandResult.Failure) EtaVoicePhase.ERROR else EtaVoicePhase.READY,
@@ -801,9 +844,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             if (result is DailyCommandResult.AlarmHandoff || result is DailyCommandResult.TimerHandoff) {
                 // 系统时钟已接收显式指令，撤掉入口浮层让用户核对系统页面。
                 hideForForegroundOperation()
-            } else if (fromSpeech && (continuousActive || speechSettings?.autoSpeak == true)) {
+            } else if (runOwnership.visible && windowView != null && fromSpeech && (continuousActive || speechSettings?.autoSpeak == true)) {
                 val settings = SpeechSettingsRepository.settings()
-                if (quickGeneration == generation && entryGeneration == entry && (settings.autoSpeak || continuousActive) && settings.tts != TtsProvider.NONE) {
+                if (quickGeneration == generation && runOwnership.visible && windowView != null && (settings.autoSpeak || continuousActive) && settings.tts != TtsProvider.NONE) {
                     playback.speak("quick-$generation", result.summary, settings = settings)
                 }
             }
@@ -868,15 +911,17 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         )
         updateSoftInput(visible = false)
         rememberPresentation()
-        runJob = scope.launch {
+        observerCanDetach = false
+        val observer = ++observerGeneration
+        runJob = scope.launch(start = CoroutineStart.LAZY) {
           try {
             val speechConfig = if (fromSpeech) SpeechSettingsRepository.settings() else null
             val captured = capture?.snapshot(includeContext = useScreenContext) ?: EtaAssistantScreenContext.Snapshot()
             val screen = if (useScreenContext && capture === entryScreenContext) captured else EtaAssistantScreenContext.Snapshot()
             val runImages = listOfNotNull(screen.image)
             val config = AgentModelClient.loadConfig()
-            val result = runInterruptible(Dispatchers.IO) { runtimeClient.run(
-                request = AgentRuntimeWire.RunRequest(
+            val result = runInterruptible(Dispatchers.IO) { startRuntimeRun(
+                AgentRuntimeWire.RunRequest(
                     runId = runId,
                     prompt = normalized,
                     assistantScreenContext = screen.text,
@@ -885,8 +930,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                     history = conversationHistory,
                     handoff = handoff,
                 ),
-                onEvent = { event -> handleRuntimeEvent(runId, event) },
-                cancelOnInterrupt = false,
+                { event -> handleRuntimeEvent(runId, event, observer) },
             ) }
             consumeRunResult(runId, result, normalized, runImages, speechConfig)
           } catch (cancelled: CancellationException) {
@@ -906,6 +950,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
             }
           }
         }
+        runJob?.start()
     }
 
     internal suspend fun consumeRunResult(
@@ -956,6 +1001,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 val full = checkNotNull(committedRunResult)
                 clearRunPointer(runId)
                 activeRunId = null
+                // ETA-05：run 已经结束，后台「仍在运行」的通知必须同步消失。
+                backgroundNotice.clear()
                 duplex.setAssistantBusy(false)
                 rememberPresentation()
                 if (!hiddenForForegroundOperation && windowView?.isShown == true && full.ok &&
@@ -978,11 +1025,17 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
     }
 
-    private fun handleRuntimeEvent(runId: String, event: AgentEvent) {
+    private fun handleRuntimeEvent(runId: String, event: AgentEvent, observer: Long) {
         scope.launch(Dispatchers.Main.immediate) {
-            if (activeRunId != runId || committedRunResult?.runId == runId) return@launch
+            if (observer != observerGeneration || activeRunId != runId || committedRunResult?.runId == runId) return@launch
+            // The first Runtime event proves submission; detaching earlier could discard a pending start.
+            observerCanDetach = true
             if (AgentOverlayVisibilityPolicy.shouldDismissEntrySurfaceFor(event)) {
                 hideForForegroundOperation()
+            }
+            if (!runOwnership.visible) {
+                detachRunObserver()
+                return@launch
             }
             if (event is AgentEvent.AssistantBlockDelta) {
                 if (event.kind == AgentEvent.AssistantBlockKind.TOOL_CALL || event.delta.isEmpty()) return@launch
@@ -1021,9 +1074,13 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         var phase = state.phase
         when (event) {
             is AgentEvent.UserSupplementReceived -> {
-                val id = "user-$runId-supplement-${event.index}"
-                if (messages.none { it.id == id }) {
-                    messages = messages + UserMessageUi(id = id, content = event.text)
+                if (event.status == AgentSupplementStatus.RECEIVED &&
+                    (event.runId.isBlank() || event.runId == runId)) {
+                    val messageKey = event.messageId.ifBlank { event.index.toString() }
+                    val id = "user-$runId-supplement-$messageKey"
+                    if (messages.none { it.id == id }) {
+                        messages = messages + UserMessageUi(id = id, content = event.text)
+                    }
                 }
             }
             is AgentEvent.ToolStarted -> status = EtaVoiceStatus.RunningTool(event.name)
@@ -1069,10 +1126,58 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         return messages
     }
 
+    /**
+     * ETA-05「隐藏（后台继续）」：只收起窗口/音频/输入资源，run 保持原 runId 继续。
+     * 可见反馈由 [VoiceOverlayBackgroundNotice] 承担；回来时 showEntry 按同一个 runId 接回。
+     */
+    private fun hideVoiceOverlay() {
+        dispatchVoiceOverlayAction(VoiceOverlayAction.HIDE)
+    }
+
+    /**
+     * ETA-05「停止」：走既有取消路径真正结束 run，并收起窗口；同一个 run 最多取消一次。
+     */
+    private fun stopVoiceOverlayRun() {
+        dispatchVoiceOverlayAction(VoiceOverlayAction.STOP)
+    }
+
+    /** 判定逻辑全部在纯函数 [VoiceOverlayState.reduce] 里，Service 只执行它给出的副作用。 */
+    private fun dispatchVoiceOverlayAction(action: VoiceOverlayAction) {
+        // Quick actions are process-local jobs, not Runtime runs, so the runId reducer cannot stop them.
+        if (action == VoiceOverlayAction.STOP && quickJob?.isActive == true) stopCurrentRun()
+        val transition = voiceOverlayState.reduce(action, activeRunId)
+        voiceOverlayState = transition.state
+        transition.effects.forEach(::executeVoiceOverlayEffect)
+        if (action == VoiceOverlayAction.STOP) {
+            backgroundNotice.clear()
+            rememberPresentation()
+        }
+    }
+
+    private fun backgroundNoticeTarget(): String? = activeRunId ?: quickJob?.takeIf { it.isActive }?.let {
+        "quick:$conversationKey:$quickGeneration"
+    }
+
+    private fun executeVoiceOverlayEffect(effect: VoiceOverlayEffect) {
+        when (effect) {
+            VoiceOverlayEffect.DismissSurface -> dismissAndStop()
+            // 窗口挂回由 showEntry/presentEntry 完成，这里不重复挂载。
+            VoiceOverlayEffect.PresentSurface -> Unit
+            VoiceOverlayEffect.NotifyBackground -> backgroundNotice.show(backgroundNoticeTarget())
+            VoiceOverlayEffect.ClearBackgroundNotice -> backgroundNotice.clear()
+            // 既有 stopCurrentRun 内部仍走 runOwnership.cancelOnce，重复调用不会再发一次取消。
+            is VoiceOverlayEffect.CancelRun -> stopCurrentRun()
+            is VoiceOverlayEffect.RestoreRun ->
+                if (activeRunId == effect.runId && runJob?.isActive != true) reattachRun(effect.runId)
+        }
+    }
+
     private fun stopCurrentRun() {
         if (quickJob?.isActive == true) {
             cancelQuickAction()
             uiState = uiState.copy(phase = EtaVoicePhase.READY, status = EtaVoiceStatus.Stopped)
+            backgroundNotice.clear()
+            rememberPresentation()
             return
         }
         val runId = activeRunId
@@ -1095,6 +1200,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 ),
             )
             runMessageProjector.clearRun(runId)
+            backgroundNotice.clear()
+            rememberPresentation()
             updateSoftInput(visible = true)
             inputFocusRequestKey++
         } else {
@@ -1120,7 +1227,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         clearRunPointer(runId)
         runOwnership.cancelOnce(runId) {
             runCatching {
-                cancellationExecutor.execute { runtimeClient.cancelRun(runId) }
+                cancellationExecutor.execute { cancelRuntimeRun(runId) }
             }
         }
     }
@@ -1160,18 +1267,21 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     private fun reattachRun(runId: String) {
+        if (runJob?.isActive == true) return
+        observerCanDetach = true
+        val observer = ++observerGeneration
         val committed = committedRunResult?.takeIf { it.runId == runId }
         if (committed == null) uiState = uiState.copy(phase = EtaVoicePhase.PROCESSING, status = EtaVoiceStatus.Reasoning)
-        runJob = scope.launch {
+        runJob = scope.launch(start = CoroutineStart.LAZY) {
             if (committed != null) {
                 consumeRunResult(runId, committed)
                 return@launch
             }
             val outcome = runInterruptible(Dispatchers.IO) {
-                runtimeClient.attachRun(runId,
-                    onReplay = { events ->
+                attachRuntimeRun(runId,
+                    { events ->
                         scope.launch(Dispatchers.Main.immediate) {
-                            if (activeRunId != runId) return@launch
+                            if (observer != observerGeneration || activeRunId != runId || !runOwnership.visible) return@launch
                             eventCoalescer.flush(runId)
                             runMessageProjector.clearRun(runId)
                             uiState = uiState.copy(phase = EtaVoicePhase.PROCESSING, status = EtaVoiceStatus.Reasoning,
@@ -1179,7 +1289,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                             events.forEach { event -> uiState = projectRuntimeEvent(runId, event, uiState) }
                         }
                     },
-                    onEvent = { event -> handleRuntimeEvent(runId, event) },
+                    { event -> handleRuntimeEvent(runId, event, observer) },
                 )
             }
             when (outcome) {
@@ -1189,6 +1299,24 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
                 AgentRuntimeClient.AttachOutcome.Unavailable -> consumeRunResult(runId, null)
             }
         }
+        runJob?.start()
+    }
+
+    private fun detachRunObserver() {
+        observerGeneration++
+        activeRunId?.let(::flushPendingDelta)
+        runJob?.cancel()
+        runJob = null
+    }
+
+    private fun releaseScreenContext() {
+        contextRefreshJob?.cancel()
+        contextRefreshJob = null
+        EtaAssistantScreenContexts.setEnabled(false)
+        EtaVoiceInteractionService.blockAutomaticContext()
+        EtaAssistantScreenContexts.release(entryScreenContext?.id)
+        entryScreenContext = null
+        contextImage = null
     }
 
     private fun updateSoftInput(visible: Boolean) {
@@ -1207,6 +1335,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun hideForForegroundOperation(onComplete: ((Boolean) -> Unit)? = null) {
         runOwnership.hide()
         hiddenForForegroundOperation = true
+        voiceOverlayState = voiceOverlayState.copy(surface = VoiceOverlaySurface.HIDDEN)
+        releaseScreenContext()
+        rememberPresentation()
+        if (observerCanDetach) detachRunObserver()
+        activeRunId?.let { backgroundNotice.show(it) }
         EtaVoiceInteractionSession.requestHideForForegroundOperation(this)
         removeWindow(onComplete)
     }
@@ -1232,6 +1365,7 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         val view = windowView
         val wm = windowManager
         if (view == null || wm == null || !view.isAttachedToWindow) {
+            view?.disposeComposition()
             windowView = null
             windowParams = null
             windowManager = null
@@ -1288,10 +1422,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     private fun dismissAndStop() {
         if (dismissalJob?.isActive == true) return
         entryGeneration++
-        EtaAssistantScreenContexts.release(entryScreenContext?.id)
-        entryScreenContext = null
+        releaseScreenContext()
         runOwnership.hide()
         hiddenForForegroundOperation = true
+        if (observerCanDetach) detachRunObserver()
         rememberPresentation()
         handoffExitRequested = true
         dismissalJob = scope.launch(Dispatchers.Main.immediate) {
@@ -1372,6 +1506,9 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
 
     internal companion object {
         const val ACTION_SHOW = "io.github.mangi.eta.agent.voice.SHOW"
+        /** ETA-05：后台通知里的「停止」，与窗口停止同一语义。 */
+        const val ACTION_STOP = "io.github.mangi.eta.agent.voice.STOP"
+        const val EXTRA_NOTICE_TARGET = "io.github.mangi.eta.agent.voice.extra.NOTICE_TARGET"
         const val ACTION_OPEN_CONVERSATION = "io.github.mangi.eta.agent.voice.OPEN_CONVERSATION"
         const val EXTRA_CONVERSATION_KEY = "io.github.mangi.eta.agent.voice.extra.CONVERSATION_KEY"
         private const val EXTRA_SCREEN_CONTEXT_ID = "assistant_screen_context_id"

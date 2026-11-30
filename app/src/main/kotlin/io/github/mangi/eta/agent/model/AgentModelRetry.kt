@@ -8,12 +8,19 @@ import org.json.JSONArray
 
 /** 重试只包围模型请求；完整响应返回前不提交历史或执行本地工具。 */
 internal class AgentModelRetry(
-    private val policy: ModelRetryPolicy = ModelRetryPolicy(),
+    policy: ModelRetryPolicy = ModelRetryPolicy(),
     private val nanoTime: () -> Long = System::nanoTime,
     private val waitBeforeRetry: (AgentRunController, Long) -> Unit = { controller, delay ->
         controller.awaitRetryDelay(delay)
     },
 ) {
+    /**
+     * 本次 run 生效的策略快照：构造时冻结一次，之后中途改设置不会让次数或预算漂移。
+     *
+     * 上层（UI / 日志）读到的「总尝试次数」「剩余预算」都以这份快照为准。
+     */
+    val policySnapshot: ModelRetryPolicy = policy.normalized()
+
     data class Result(val round: Int, val response: ProviderResponse)
 
     fun complete(
@@ -25,7 +32,7 @@ internal class AgentModelRetry(
         onProviderEvent: (Int, ProviderEvent) -> Unit,
         discardAttemptReasoning: () -> Unit,
     ): Result {
-        val frozenPolicy = policy.normalized()
+        val frozenPolicy = policySnapshot
         val budgetStartedAt = nanoTime()
         val budgetNanos = frozenPolicy.totalBudgetMs.coerceAtMost(Long.MAX_VALUE / NANOS_PER_MILLISECOND) * NANOS_PER_MILLISECOND
         var attempts = 0
@@ -39,6 +46,7 @@ internal class AgentModelRetry(
             failure: AgentModelFailure,
             retryable: Boolean = false,
             message: String = failure.userMessage,
+            retryExhaustion: RetryExhaustionKind? = null,
         ) = AgentModelFailure(
             code = failure.code,
             retryable = retryable,
@@ -46,9 +54,12 @@ internal class AgentModelRetry(
             cause = failure,
             phase = "provider.complete",
             attempts = attempts,
+            retryExhaustion = retryExhaustion,
         )
-        fun budgetFailure(lastFailure: AgentModelFailure?): AgentModelFailure {
-            val reason = lastFailure?.userMessage ?: "模型请求总时长预算已耗尽。"
+        fun budgetFailure(
+            lastFailure: AgentModelFailure?,
+            reason: String = lastFailure?.userMessage ?: "模型请求总时长预算已耗尽。",
+        ): AgentModelFailure {
             val code = lastFailure?.code ?: "MODEL_RETRY_BUDGET_EXHAUSTED"
             return AgentModelFailure(
                 code = "MODEL_RETRY_BUDGET_EXHAUSTED",
@@ -57,6 +68,7 @@ internal class AgentModelRetry(
                 cause = lastFailure,
                 phase = "provider.complete",
                 attempts = attempts,
+                retryExhaustion = RetryExhaustionKind.TOTAL_BUDGET,
             )
         }
 
@@ -74,7 +86,6 @@ internal class AgentModelRetry(
         }
         try {
             var round = initialRound
-            var retries = 0
             val request = initialRequest
             // 一次 complete 只抓一份快照：重试复用同一次调用的进程内证据。
             var snapshotTaken = false
@@ -132,40 +143,51 @@ internal class AgentModelRetry(
                     if (callbackFailed || Thread.currentThread().isInterrupted) throw failure
                     val classified = AgentModelFailure.transport(failure) ?: throw failure
                     lastFailure = classified
-                    // hosted 工具已经开始执行：重放会把同一批副作用再跑一次，所以不重试。
-                    if (hostedToolStarted) throw annotatedFailure(classified)
-                    if (!classified.retryable) throw annotatedFailure(classified)
-                    if (attempts >= frozenPolicy.maxAttempts) {
-                        val retriesUsed = (attempts - 1).coerceAtLeast(0)
-                        throw annotatedFailure(
-                            classified,
-                            message = "${classified.userMessage} 已重试 $retriesUsed 次仍未恢复，已保留此前完成的工具结果。",
+                    // 次数 / 预算 / 开关 / 不可重试 / 副作用已提交，全部由策略快照给出判定。
+                    when (
+                        val outcome = frozenPolicy.decide(
+                            failure = classified,
+                            attemptsUsed = attempts,
+                            remainingBudgetMs = remainingMillis(),
+                            hostedToolStarted = hostedToolStarted,
                         )
+                    ) {
+                        is RetryOutcome.Exhausted -> {
+                            // 预算耗尽沿用专用错误码；其余停止保留原错误码，只补一条可读原因。
+                            if (outcome.kind == RetryExhaustionKind.TOTAL_BUDGET) {
+                                throw budgetFailure(classified, outcome.reason)
+                            }
+                            throw annotatedFailure(
+                                classified,
+                                message = outcome.reason,
+                                retryExhaustion = outcome.kind,
+                            )
+                        }
+
+                        is RetryOutcome.Retry -> {
+                            val delayMs = outcome.delayMs
+                            onEvent(
+                                AgentEvent.ModelRetryScheduled(
+                                    round = round,
+                                    attempt = outcome.retry,
+                                    maxAttempts = frozenPolicy.maxRetries,
+                                    delayMs = delayMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+                                    reasonCode = classified.code,
+                                    reasonText = "${classified.userMessage}（剩余预算约 ${outcome.remainingBudgetMs}ms）",
+                                ),
+                            )
+                            try {
+                                waitBeforeRetry(deadline.controller, delayMs)
+                            } catch (cancelled: AgentRunCancelledException) {
+                                checkpoint()
+                                throw cancelled
+                            }
+                            checkpoint()
+                            // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。
+                            discardAttemptReasoning()
+                            round += 1
+                        }
                     }
-                    val remainingBeforeDelayMs = remainingMillis()
-                    if (remainingBeforeDelayMs <= 0L) throw budgetFailure(classified)
-                    retries += 1
-                    val delayMs = frozenPolicy.retryDelayMs(retries).coerceAtMost(remainingBeforeDelayMs)
-                    onEvent(
-                        AgentEvent.ModelRetryScheduled(
-                            round = round,
-                            attempt = retries,
-                            maxAttempts = frozenPolicy.maxRetries,
-                            delayMs = delayMs.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
-                            reasonCode = classified.code,
-                            reasonText = "${classified.userMessage}（剩余预算约 ${remainingBeforeDelayMs}ms）",
-                        ),
-                    )
-                    try {
-                        waitBeforeRetry(deadline.controller, delayMs)
-                    } catch (cancelled: AgentRunCancelledException) {
-                        checkpoint()
-                        throw cancelled
-                    }
-                    checkpoint()
-                    // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。
-                    discardAttemptReasoning()
-                    round += 1
                 }
             }
         } finally {

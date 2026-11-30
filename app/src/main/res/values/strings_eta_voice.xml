@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ETA-05：语音窗「隐藏（后台继续）」与「停止」的独立文案，两个动作不得共用同一句「关闭」。 -->
+<resources>
+    <string name="eta_t05_voice_hide">隐藏（后台继续）</string>
+    <string name="eta_t05_voice_hide_label">隐藏</string>
+    <string name="eta_t05_voice_hide_description">隐藏语音窗，任务继续在后台运行</string>
+    <string name="eta_t05_voice_stop">停止</string>
+    <string name="eta_t05_voice_stop_description">停止当前任务并关闭语音窗</string>
+    <string name="eta_t05_voice_channel">语音助手后台运行</string>
+    <string name="eta_t05_voice_notice_title">语音助手任务已转入后台</string>
+    <string name="eta_t05_voice_notice_text">打开可查看原任务的进度或结果；停止可结束原任务。</string>
+    <string name="eta_t05_voice_notice_open">打开</string>
+    <string name="eta_t05_voice_notice_open_description">打开语音窗并接回原任务，不重新执行</string>
+    <string name="eta_t05_voice_notice_stop">停止</string>
+    <string name="eta_t05_voice_notice_stop_description">结束当前任务并关闭语音窗</string>
+    <string name="eta_t05_voice_hidden_toast">语音窗已隐藏；隐藏不会停止原任务，重新打开可查看进度或结果。</string>
+    <string name="eta_t05_voice_hidden_idle_toast">语音窗已收起</string>
+    <string name="eta_t05_voice_stopped_toast">任务已停止</string>
+</resources>

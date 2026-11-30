@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ETA-19: preview of saved memory; the source is never shortened. -->
+    <string name="eta_t19_budget_title">Saved memory injection preview</string>
+    <string name="eta_t19_budget_summary">Budget %1$s chars · fixed reserve %2$s · actually used %3$s · unused %4$s</string>
+    <string name="eta_t19_budget_disabled">Memory is off and is not injected (budget of %1$s chars unused)</string>
+    <string name="eta_t19_budget_fixed_hint">Counted in UTF-16 code units (1 for common CJK characters, 2 for 😀; combined emoji may use more), not bytes or tokens. The fixed reserve is 7 chars for &quot;# 核心记忆&quot; and its newline, even when that heading is absent; unrendered reserve is not counted as used. The &lt;memory_core&gt; tags, revision line, truncation notice and heading index are separate. Existing sessions may keep a pinned snapshot; chat-only mode does not inject memory.</string>
+    <string name="eta_t19_window_known">Selected model context: %1$s tokens. The window divided by 16 is clamped to 4,000–32,000 chars; this is not token conversion.</string>
+    <string name="eta_t19_window_unknown">Model context unknown: a 128,000-token baseline allocates an 8,000-char budget; it does not claim the actual model window.</string>
+    <string name="eta_t19_reserved_unused">%1$d chars of fixed reserve were not rendered; they remain reserved rather than being reassigned to the body.</string>
+    <string name="eta_t19_pinned_summary">Priority pinned memory injected: %1$d / %2$d chars. Source ranges overlapping ordinary core memory are selected only once.</string>
+    <string name="eta_t19_pinned_overflow">Priority pinned memory exceeds the budget. Its tail and later ordinary core entries are not fully injected; memory_get can still read the preserved source.</string>
+    <string name="eta_t19_all_included">All %1$d entries fit the budget, nothing truncated</string>
+    <string name="eta_t19_empty">No injectable entries</string>
+    <string name="eta_t19_truncated_range">%1$d entries not fully injected: entry %2$d–%3$d of %4$d</string>
+    <string name="eta_t19_truncated_single">%1$d entries not fully injected: entry %2$d of %3$d</string>
+    <string name="eta_t19_truncated_hint">Blank-line-separated entries normally stay whole. If the first entry alone exceeds the budget, only a prefix that preserves surrogate pairs is injected and marked separately. The source remains unchanged and can be read with memory_get.</string>
+    <string name="eta_t19_expand">Show the %1$d entries not fully injected</string>
+    <string name="eta_t19_collapse">Hide entries not fully injected</string>
+    <string name="eta_t19_excluded_entry">Entry %1$d · %2$d chars</string>
+    <string name="eta_t19_excluded_more">%1$d more not listed; see MEMORY.md for the full content</string>
+    <string name="eta_t19_oversized_clipped">Entry %1$d alone exceeds the budget and was clipped to %2$d chars (not a whole entry)</string>
+    <string name="eta_t19_open_document">Open the full MEMORY.md</string>
+    <string name="eta_t19_show_injected">Show injected body and heading index</string>
+    <string name="eta_t19_hide_injected">Hide injected body and heading index</string>
+    <string name="eta_t19_heading_index">Heading index: %1$d chars (separate 6,000-char cap)</string>
+    <string name="eta_t19_heading_index_truncated">The heading index was truncated; full headings remain in MEMORY.md.</string>
+</resources>

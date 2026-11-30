@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="eta_t18_live_source">当前运行 %1$s · 修订 %2$d</string><string name="eta_t18_live_load_receipt">加载更早的回执</string><string name="eta_t18_live_outside_window">回执在当前窗口外，已验证进度保留</string><string name="eta_t18_live_history">上次计划（只读）</string><string name="eta_t18_live_history_readonly">历史步骤与回执不计入本轮验收，也不会重新执行。</string></resources>

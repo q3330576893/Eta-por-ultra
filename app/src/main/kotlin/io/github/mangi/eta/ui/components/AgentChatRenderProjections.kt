@@ -117,7 +117,16 @@ internal fun projectTimelineEntries(
 
     fun flushWorkProcess() {
         if (workMessages.isEmpty()) return
-        val key = "work-${workMessages.first().id}"
+        val canonicalKey = "work-${workMessages.first().id}"
+        val retainedHead = previousEntries.firstOrNull() as? AgentTimelineEntry.WorkProcess
+        // A prepended page may extend the first work group. Retain its existing lazy-list key
+        // and expansion state while it is still an intact subsequence of the enlarged group.
+        val key = if (retainedHead != null && retainedHead.key != canonicalKey) {
+            val offset = workMessages.indexOfFirst { it.id == retainedHead.messages.firstOrNull()?.id }
+            if (offset >= 0 && retainedHead.messages.indices.all { index ->
+                    workMessages.getOrNull(offset + index)?.id == retainedHead.messages[index].id
+                }) retainedHead.key else canonicalKey
+        } else canonicalKey
         val aligned = previousEntries.getOrNull(result.size) as? AgentTimelineEntry.WorkProcess
         var reusable = aligned?.takeIf { it.matchesWorkProcess(key, workMessages) }
         if (reusable == null) {

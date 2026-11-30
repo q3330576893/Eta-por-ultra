@@ -207,7 +207,12 @@ internal sealed interface AgentEvent {
 
     data class UserSupplementReceived(
         val index: Int,
-        val text: String
+        val text: String,
+        val messageId: String = "",
+        val status: AgentSupplementStatus = AgentSupplementStatus.RECEIVED,
+        val runId: String = "",
+        val conversationId: String = "",
+        val reasonCode: String = "",
     ) : AgentEvent {
         override fun toLogLine(): String =
             "user_supplement_received index=$index, chars=${text.length}"

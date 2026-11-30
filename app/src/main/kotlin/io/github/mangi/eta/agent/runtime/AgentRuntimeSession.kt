@@ -30,6 +30,7 @@ internal class AgentRuntimeSession(
     }
 
     private val lock = ReentrantLock()
+    val supplements = AgentSupplementLedger(runId, conversationKey, lock)
     private var latestTranscript: List<AgentModelClient.ConversationMessage> = emptyList()
     val transcript: List<AgentModelClient.ConversationMessage>
         get() = lock.withLock { latestTranscript }
@@ -62,6 +63,11 @@ internal class AgentRuntimeSession(
     private enum class SubscriberKind { RUN, ATTACH }
 
     init {
+        controller.installSupplementHooks(
+            consume = ::consumeSupplement,
+            hasPending = supplements::hasPending,
+            onCancel = { lock.withLock { closeSupplements("RUN_CANCELLED") } },
+        )
         if (eventSink != null || resultSink != null) {
             subscribers += Subscriber(
                 eventSink = eventSink ?: {},
@@ -109,11 +115,68 @@ internal class AgentRuntimeSession(
         true
     }
 
-    fun steer(text: String): Boolean =
-        lock.withLock {
-            if (state != State.RUNNING || operation != AgentRuntimeWire.OP_CHAT) return false
-            controller.steer(text)
+    fun submitSupplement(messageId: String, text: String): AgentSupplementReceipt = lock.withLock {
+        val previous = supplements.query(messageId)
+        val rejection = when {
+            controller.isCancelled -> "RUN_CANCELLED"
+            state == State.COMMITTING -> "RUN_FINISHING"
+            state == State.TERMINAL -> "RUN_ENDED"
+            operation != AgentRuntimeWire.OP_CHAT -> "UNSUPPORTED_OPERATION"
+            else -> ""
         }
+        supplements.submit(messageId, text, rejection).also { receipt ->
+            if (previous == null) emitSupplement(AgentSupplementLedger.Entry(text, receipt))
+        }
+    }
+
+    fun withdrawSupplement(messageId: String): AgentSupplementReceipt? = lock.withLock {
+        val previous = supplements.query(messageId) ?: return null
+        supplements.withdraw(messageId)?.also { receipt ->
+            if (previous != receipt) emitSupplement(AgentSupplementLedger.Entry("", receipt))
+        }
+    }
+
+    private fun consumeSupplement(
+        sealIfEmpty: Boolean,
+        append: (String, String, Int) -> Unit,
+    ): Boolean = lock.withLock {
+        if (state != State.RUNNING || controller.isCancelled) return false
+        val applied = supplements.applyNext { entry ->
+            append(entry.text, entry.receipt.messageId, entry.receipt.index)
+        }
+        if (applied != null) {
+            emitSupplement(applied.copy(text = ""))
+            return true
+        }
+        // Preserve direct controller steering used by older in-process callers.
+        val legacy = if (sealIfEmpty) controller.pollSteeringOrSeal() else controller.pollSteeringMessage()
+        if (legacy != null) {
+            append(legacy, "", 0)
+            return true
+        }
+        if (sealIfEmpty) closeSupplements("RUN_FINISHING")
+        false
+    }
+
+    private fun emitSupplement(entry: AgentSupplementLedger.Entry) {
+        val receipt = entry.receipt
+        emit(AgentEvent.UserSupplementReceived(
+            index = receipt.index,
+            text = entry.text,
+            messageId = receipt.messageId,
+            status = receipt.status,
+            runId = runId,
+            conversationId = conversationKey,
+            reasonCode = receipt.reasonCode,
+        ))
+    }
+
+    private fun closeSupplements(reason: String) {
+        supplements.close(reason).forEach { emitSupplement(it.copy(text = "")) }
+    }
+
+    fun steer(text: String): Boolean =
+        submitSupplement(java.util.UUID.randomUUID().toString(), text).status == AgentSupplementStatus.RECEIVED
 
     fun <T : AgentEvent> steer(
         text: String,
@@ -176,6 +239,7 @@ internal class AgentRuntimeSession(
         lock.withLock {
             if (state != State.RUNNING) return false
             require(result.runId == runId) { "Result runId does not match the active session" }
+            closeSupplements(if (controller.isCancelled) "RUN_CANCELLED" else "RUN_FINISHING")
             state = State.COMMITTING
         }
         val commitFailure = runCatching(beforePublish).exceptionOrNull()
@@ -193,6 +257,7 @@ internal class AgentRuntimeSession(
     fun cancel(reason: String): Boolean {
         val result = lock.withLock {
             if (state != State.RUNNING) return false
+            closeSupplements("RUN_CANCELLED")
             state = State.TERMINAL
             AgentRuntimeWire.RunResult(
                 runId = runId,

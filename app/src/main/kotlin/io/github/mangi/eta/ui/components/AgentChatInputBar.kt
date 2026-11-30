@@ -83,6 +83,10 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.ImeAction
@@ -105,6 +109,7 @@ import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.MessageReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
+import io.github.mangi.eta.ui.model.AgentSendIntent
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.filterAgentCommands
 import io.github.mangi.eta.ui.model.ToolToggleItem
@@ -208,6 +213,12 @@ internal fun AgentChatInputBar(
     val focusRequester = remember { FocusRequester() }
     // 3.5.2：聚焦时给输入容器点一圈品牌渐变光晕；只读焦点状态，不参与任何提交逻辑。
     var inputFocused by remember { mutableStateOf(false) }
+    var sendIntent by remember(draftKey) { mutableStateOf(AgentSendIntent.WAIT_FOR_CURRENT_RUN) }
+    val sendModeDescription = if (isStreaming && !isEditingMessage) {
+        agentSendIntentLabel(sendIntent)
+    } else {
+        stringResource(R.string.chat_send)
+    }
     val focusGlowProgress by animateFloatAsState(
         targetValue = if (inputFocused) 1f else 0f,
         animationSpec = tween(durationMillis = EtaDesign.Motion.MEDIUM_MS, easing = EtaDesign.Motion.Standard),
@@ -537,10 +548,13 @@ internal fun AgentChatInputBar(
 
         fun submitToTarget(text: String) {
             val target = selectedSubagent?.takeIf { it in liveSubagentIds }
-            if (target != null) {
-                SubagentRunRegistry.steer(target, text)
-            } else {
-                onSubmit(text)
+            when {
+                isEditingMessage -> onSubmit(text)
+                target != null -> SubagentRunRegistry.steer(target, text)
+                !isStreaming -> onSubmit(text)
+                sendIntent == AgentSendIntent.WAIT_FOR_CURRENT_RUN -> onQueueMessage(text)
+                sendIntent == AgentSendIntent.STOP_AND_SEND_NOW -> onInterruptAndSubmit(text)
+                else -> onSubmit(text)
             }
         }
 
@@ -724,15 +738,29 @@ internal fun AgentChatInputBar(
                         state = textFieldState,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .testTag("agent_chat_input")
                             .focusRequester(focusRequester)
                             .onFocusChanged { inputFocused = it.isFocused },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        onKeyboardAction = {
+                            if (canSend) {
+                                dictation.cancel()
+                                submitLocalDraft(::submitToTarget)
+                            }
+                        },
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
                         lineLimits = TextFieldLineLimits.MultiLine(
                             minHeightInLines = 1,
                             maxHeightInLines = 6,
                         ),
+                    )
+                }
+
+                if (!isEditingMessage) {
+                    AgentSendModePicker(
+                        intent = sendIntent,
+                        onIntentChange = { sendIntent = it },
                     )
                 }
 
@@ -808,7 +836,7 @@ internal fun AgentChatInputBar(
                         )
 
                         if (isStreaming) {
-                            // 运行中一变三：暂停/恢复、停止、插话发送；插话走 steering，不打断当前运行。
+                            // 运行中保留独立暂停/停止入口；发送方式由上方可点击的三态选择器决定。
                             IconButton(
                                 onClick = if (isPaused) onResume else onPause,
                                 minWidth = ChatInputActionSize,
@@ -827,6 +855,7 @@ internal fun AgentChatInputBar(
                             }
                             IconButton(
                                 onClick = onStop,
+                                modifier = Modifier.testTag("agent_chat_stop"),
                                 minWidth = ChatInputActionSize,
                                 minHeight = ChatInputActionSize,
                             ) {
@@ -840,8 +869,12 @@ internal fun AgentChatInputBar(
                             Box(
                                 modifier = Modifier
                                     .size(ChatInputActionSize)
+                                    .testTag("agent_chat_send")
+                                    .semantics { stateDescription = sendModeDescription }
                                     .combinedClickable(
                                         enabled = canSend,
+                                        role = Role.Button,
+                                        onClickLabel = sendModeDescription,
                                         onClick = {
                                             if (canSend) {
                                                 dictation.cancel()
@@ -881,6 +914,9 @@ internal fun AgentChatInputBar(
                                     }
                                 },
                                 enabled = canSend,
+                                modifier = Modifier
+                                    .testTag("agent_chat_send")
+                                    .semantics { stateDescription = sendModeDescription },
                                 minWidth = ChatInputActionSize,
                                 minHeight = ChatInputActionSize,
                             ) {

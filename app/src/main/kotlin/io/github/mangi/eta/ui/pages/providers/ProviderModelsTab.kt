@@ -110,7 +110,7 @@ import io.github.mangi.eta.ui.components.EtaSwitch
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
-import io.github.mangi.eta.ui.model.ModelSearchQuery
+import io.github.mangi.eta.ui.model.ProviderModelSearchQuery
 import io.github.mangi.eta.ui.model.formatCompactTokenCount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -309,10 +309,10 @@ internal fun contextWindowInputError(
 }
 
 internal fun filterProviderModels(models: List<Model>, query: String): List<Model> {
-    val search = ModelSearchQuery(query)
+    val search = ProviderModelSearchQuery(query)
     return models
         .sortedBy { it.sortOrder }
-        .filter { model -> search.matches(model.displayName, model.modelId) }
+        .filter { model -> search.matches(model, model.displayName, model.modelId) }
 }
 
 @Composable
@@ -348,7 +348,8 @@ internal fun ProviderModelsTab(
     var selectedModelIds by remember(provider.id) { mutableStateOf(setOf<String>()) }
     var showBatchDeleteDialog by remember { mutableStateOf(false) }
     var modelSearchQuery by remember(provider.id) { mutableStateOf("") }
-    var pendingImport by remember(provider.id) { mutableStateOf<RemoteModelImport?>(null) }
+    val importState: CatalogImportState = androidx.lifecycle.viewmodel.compose.viewModel(key = "catalog-import:${provider.id}")
+    val pendingImport = importState.pending
     val normalizedModelSearchQuery = modelSearchQuery.trim()
     val filteredModels = remember(provider.models, modelSearchQuery) {
         filterProviderModels(provider.models, modelSearchQuery)
@@ -467,26 +468,11 @@ internal fun ProviderModelsTab(
                                             )
                                             return@launch
                                         }
-                                        if (ProviderAuthModes.isOAuth(provider.authMode)) {
-                                            val sync = ModelRepository.syncRemoteCatalog(catalog)
-                                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                            message = "已同步 ${sync.fetchedCount} 个远端模型"
-                                            return@launch
-                                        }
-                                        val candidates = ModelRepository.newRemoteModels(provider.id, catalog.models)
-                                        if (candidates.isNotEmpty()) {
-                                            pendingImport = RemoteModelImport(catalog, candidates)
-                                            return@launch
-                                        }
-                                        // 没有新模型时仍同步一次，刷新已添加模型的元数据并移除远端已下线的模型。
-                                        val sync = ModelRepository.syncRemoteCatalog(catalog, emptySet())
-                                        if (sync.applied) {
-                                            RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                                        }
-                                        message = if (sync.applied) {
-                                            context.getString(R.string.provider_models_up_to_date)
+                                        val preview = ModelCatalogImportStore.preview(catalog)
+                                        if (preview.diff.totalCount == 0) {
+                                            message = context.getString(R.string.provider_models_up_to_date)
                                         } else {
-                                            context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
+                                            importState.pending = preview
                                         }
                                     } catch (cancelled: CancellationException) {
                                         throw cancelled
@@ -526,6 +512,41 @@ internal fun ProviderModelsTab(
                                 )
                             },
                         )
+                        importState.undo?.let { receipt ->
+                            EtaPreferenceDivider(hasLeading = false)
+                            EtaArrowPreference(
+                                title = stringResource(R.string.eta_t20_catalog_undo),
+                                summary = stringResource(R.string.eta_t20_catalog_undo_hint),
+                                enabled = !isFetching && !isMutatingModel,
+                                onClick = {
+                                    if (isMutatingModel) return@EtaArrowPreference
+                                    scope.launch {
+                                        isMutatingModel = true
+                                        try {
+                                            val restored = ModelCatalogImportStore.undo(receipt)
+                                            message = context.getString(if (restored) {
+                                                R.string.eta_t20_catalog_undone
+                                            } else {
+                                                R.string.eta_t20_catalog_undo_changed
+                                            })
+                                            if (restored) {
+                                                importState.undo = null
+                                                RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (throwable: Throwable) {
+                                            message = context.getString(
+                                                R.string.provider_error,
+                                                throwable.message ?: context.getString(R.string.provider_sync_failed),
+                                            )
+                                        } finally {
+                                            isMutatingModel = false
+                                        }
+                                    }
+                                },
+                            )
+                        }
                         message?.let {
                             EtaPreferenceDivider(hasLeading = false)
                             Text(
@@ -546,11 +567,17 @@ internal fun ProviderModelsTab(
                     onSearch = {},
                     expanded = false,
                     onExpandedChange = {},
-                    label = stringResource(R.string.ui_search_model_df5586),
+                    label = stringResource(R.string.eta_model_filters_search_hint),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
                         .padding(top = 12.dp, bottom = 8.dp),
+                )
+                Text(
+                    text = stringResource(R.string.eta_model_filters_search_help),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
             }
 
@@ -810,25 +837,18 @@ internal fun ProviderModelsTab(
 
     RemoteModelImportSheet(
         pending = pendingImport,
-        onDismissRequest = { pendingImport = null },
+        enabled = !isMutatingModel,
+        onDismissRequest = { if (!isMutatingModel) importState.pending = null },
         onConfirm = { pending, adopted ->
-            pendingImport = null
+            if (isMutatingModel || adopted.isEmpty()) return@RemoteModelImportSheet
             scope.launch {
                 isMutatingModel = true
                 try {
-                    val sync = ModelRepository.syncRemoteCatalog(pending.catalog, adopted)
-                    if (sync.applied) {
-                        RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
-                    }
-                    message = when {
-                        !sync.applied -> context.getString(R.string.page_the_remote_end_did_not_return_a_usable_conversation__781487)
-                        adopted.isEmpty() -> context.getString(R.string.provider_models_up_to_date)
-                        else -> context.resources.getQuantityString(
-                            R.plurals.provider_models_added,
-                            sync.addedCount,
-                            sync.addedCount,
-                        )
-                    }
+                    val receipt = ModelCatalogImportStore.apply(pending, adopted)
+                    importState.undo = receipt
+                    importState.pending = null
+                    message = context.getString(R.string.eta_t20_catalog_applied, receipt.snapshot.appliedIds.size)
+                    RuntimeConfigRepository.syncToRemotePreferences(EtaApp.serviceInstance)
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (throwable: Throwable) {
@@ -1310,6 +1330,8 @@ private fun ModelEditDialog(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                ModelCapabilityProvenancePanel(visionPreview)
                 Spacer(modifier = Modifier.height(12.dp))
                 ModelCapabilityProbePanel(
                     provider = probeProvider,

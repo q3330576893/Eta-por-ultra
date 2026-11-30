@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_t20_catalog_counts">新增 %1$d · 更新 %2$d · 下线 %3$d</string>
+    <string name="eta_t20_catalog_apply_selection">应用选中的 %1$d 项变更</string>
+    <string name="eta_t20_catalog_added">新增</string>
+    <string name="eta_t20_catalog_updated">更新</string>
+    <string name="eta_t20_catalog_offline">下线</string>
+    <string name="eta_t20_catalog_offline_hint">选中后停用此条目并保留原配置，可撤销。</string>
+    <string name="eta_t20_catalog_undo">撤销上次目录导入</string>
+    <string name="eta_t20_catalog_undo_hint">恢复这次导入覆盖的旧值；后续手动修改会阻止覆盖式撤销。</string>
+    <string name="eta_t20_catalog_undone">已恢复导入前的配置</string>
+    <string name="eta_t20_catalog_undo_changed">相关模型已被修改，请保留当前配置或手动调整。</string>
+    <string name="eta_t20_catalog_applied">已应用 %1$d 项选中变更，可撤销</string>
+    <string name="eta_t20_field_name">名称</string>
+    <string name="eta_t20_field_owner">所属方</string>
+    <string name="eta_t20_field_context">上下文窗口</string>
+    <string name="eta_t20_field_input">输入模态</string>
+    <string name="eta_t20_field_output">输出模态</string>
+    <string name="eta_t20_field_vision">图像</string>
+    <string name="eta_t20_field_tools">工具调用</string>
+    <string name="eta_t20_field_reasoning">思考</string>
+    <string name="eta_t20_field_reasoning_options">思考档位</string>
+    <string name="eta_t20_field_structured">结构化输出</string>
+    <string name="eta_t20_field_temperature">温度参数</string>
+    <string name="eta_t20_unknown">未知</string>
+    <string name="eta_t20_supported">支持</string>
+    <string name="eta_t20_unsupported">不支持</string>
+    <string name="eta_t20_provenance_title">能力与来源</string>
+    <string name="eta_t20_provenance_row">%1$s：%2$s · %3$s</string>
+    <string name="eta_t20_source_measured">实测</string>
+    <string name="eta_t20_source_manual">手动设置</string>
+    <string name="eta_t20_source_server">服务端目录</string>
+    <string name="eta_t20_source_official">内置官方目录</string>
+    <string name="eta_t20_source_inferred">推断</string>
+    <string name="eta_t20_source_unknown">来源未声明</string>
+</resources>

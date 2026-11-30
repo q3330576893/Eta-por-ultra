@@ -1,0 +1,2 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources><string name="eta_t18_live_source">Current run %1$s · revision %2$d</string><string name="eta_t18_live_load_receipt">Load earlier receipt</string><string name="eta_t18_live_outside_window">Receipt outside this window; verified progress retained</string><string name="eta_t18_live_history">Previous plan (read-only)</string><string name="eta_t18_live_history_readonly">Historical steps and receipts do not count toward this run and are never re-executed.</string></resources>

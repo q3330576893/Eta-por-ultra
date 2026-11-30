@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -55,8 +56,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.memory.AgentMemoryContext
+import io.github.mangi.eta.agent.memory.MemoryBudget
+import io.github.mangi.eta.agent.memory.MemoryBudgetReport
+import io.github.mangi.eta.agent.memory.MemoryBudgetSnapshot
+import io.github.mangi.eta.agent.memory.MemoryExcludedPreview
 import io.github.mangi.eta.ui.components.EtaCard
-import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDefaults
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaActionPreference
@@ -148,7 +153,12 @@ internal fun AgentMemoryScreen(
             // 设置与文档拆成两页：同一页里“设置区 + 文档”会把文档压成一条缝，
             // 正文被裁一截，看起来像被遮挡（2026-10-26 反馈）。
             Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                MemorySettingsGroup(state = state, onAction = onAction, contextWindow = selectedWindow)
+                MemorySettingsGroup(
+                    state = state,
+                    onAction = onAction,
+                    contextWindow = selectedWindow,
+                    onOpenDocument = onOpenDocument,
+                )
                 Spacer(Modifier.height(8.dp))
                 EtaPreferenceGroup(
                     modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding),
@@ -217,11 +227,13 @@ private fun MemorySettingsGroup(
     state: AgentMemoryUiState,
     onAction: (AgentMemoryAction) -> Unit,
     contextWindow: Int?,
+    onOpenDocument: () -> Unit = {},
 ) {
     val injected = remember(state.savedContent, state.enabled, contextWindow) {
         MemoryInjectionPreview.build(state.savedContent, state.enabled, contextWindow)
     }
-    val coreBudgetChars = io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder.coreBudgetChars(contextWindow)
+    // ETA-19：预算与注入共用一个快照来源，预览不另算一套。
+    val budget = remember(contextWindow) { MemoryBudget.snapshot(contextWindow) }
     EtaPreferenceGroup(
         modifier = Modifier
             .padding(horizontal = EtaPreferenceDefaults.SidePadding)
@@ -273,9 +285,12 @@ private fun MemorySettingsGroup(
             onCheckedChange = { onAction(AgentMemoryAction.ToggleAutoCompact(it)) },
         )
         EtaPreferenceDivider(hasLeading = false)
-        EtaPreference(
-            title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
-            summary = stringResource(R.string.memory_budget_summary, formatNumber(coreBudgetChars)),
+        // ETA-19：预算总量 / 已用 / 固定段 / 截断区间都来自注入时的同一份报告。
+        MemoryBudgetSection(
+            injected = injected,
+            contextWindow = contextWindow,
+            budget = budget,
+            onOpenDocument = onOpenDocument,
         )
         EtaPreferenceDivider(hasLeading = false)
         // 2.4：记忆召回自检入口。可直接在这里展开复用组件，无需新增 strings.xml key。
@@ -295,6 +310,232 @@ private fun MemorySettingsGroup(
         )
         if (showRecall) {
             MemoryRecallTester()
+        }
+    }
+}
+
+/**
+ * ETA-19：预算状态与截断提示。
+ *
+ * 数字全部来自 [MemoryBudgetReport]，也就是运行时注入时算出的那一份规划结果，
+ * 这里只做展示，不重新推预算：总预算 / 固定段 / 已用 / 剩余 + 被截断的条目区间。
+ * 预算单位是 UTF-16 代码单元；常用中文字符计 1、代理对表情计 2，不是字节或 token。
+ */
+@Composable
+private fun MemoryBudgetSection(
+    injected: AgentMemoryContext,
+    contextWindow: Int?,
+    budget: MemoryBudgetSnapshot,
+    onOpenDocument: () -> Unit,
+) {
+    val report = injected.budgetReport
+    val enabled = injected.enabled
+    val colors = MiuixTheme.colorScheme
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    var showInjected by rememberSaveable { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .background(colors.surfaceContainerHigh, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.eta_t19_budget_title),
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurface,
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = if (enabled && report != null) {
+                stringResource(
+                    R.string.eta_t19_budget_summary,
+                    formatNumber(report.totalChars),
+                    formatNumber(report.fixedChars),
+                    formatNumber(report.usedChars),
+                    formatNumber(report.remainingChars),
+                )
+            } else {
+                stringResource(R.string.eta_t19_budget_disabled, formatNumber(budget.totalChars))
+            },
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+        )
+        Text(
+            text = stringResource(R.string.eta_t19_budget_fixed_hint),
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
+        Text(
+            text = if (contextWindow != null && contextWindow > 0) {
+                stringResource(R.string.eta_t19_window_known, formatNumber(contextWindow))
+            } else {
+                stringResource(R.string.eta_t19_window_unknown)
+            },
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
+        val current = report
+        if (enabled && current != null) {
+            if (current.reservedUnusedChars > 0) {
+                Text(
+                    text = stringResource(R.string.eta_t19_reserved_unused, current.reservedUnusedChars),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            if (injected.pinnedChars > 0) {
+                Text(
+                    text = stringResource(R.string.eta_t19_pinned_summary, injected.pinnedIncludedChars, injected.pinnedChars),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                if (injected.pinnedOverflow) {
+                    Text(
+                        text = stringResource(R.string.eta_t19_pinned_overflow),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.error,
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = when {
+                    current.entryCount == 0 -> stringResource(R.string.eta_t19_empty)
+                    current.excludedCount == 0 ->
+                        stringResource(R.string.eta_t19_all_included, current.includedCount)
+                    current.excludedFrom == current.excludedTo -> stringResource(
+                        R.string.eta_t19_truncated_single,
+                        current.excludedCount,
+                        current.excludedFrom,
+                        current.entryCount,
+                    )
+                    else -> stringResource(
+                        R.string.eta_t19_truncated_range,
+                        current.excludedCount,
+                        current.excludedFrom,
+                        current.excludedTo,
+                        current.entryCount,
+                    )
+                },
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (current.truncated) colors.error else colors.onSurfaceVariantSummary,
+            )
+            if (current.oversizedClipped) {
+                Text(
+                    text = stringResource(
+                        R.string.eta_t19_oversized_clipped,
+                        current.oversizedEntryIndex ?: current.excludedFrom,
+                        current.oversizedInjectedChars,
+                    ),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.error,
+                )
+            }
+            if (current.excludedCount > 0) {
+                Text(
+                    text = stringResource(R.string.eta_t19_truncated_hint),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                EtaTextButton(
+                    text = if (expanded) {
+                        stringResource(R.string.eta_t19_collapse)
+                    } else {
+                        stringResource(R.string.eta_t19_expand, current.excludedCount)
+                    },
+                    onClick = { expanded = !expanded },
+                    minWidth = 0.dp,
+                    minHeight = 32.dp,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                )
+                AnimatedVisibility(visible = expanded) {
+                    Column {
+                        current.excludedPreviews.forEach { preview -> MemoryExcludedEntryRow(preview) }
+                        val hidden = current.excludedCount - current.excludedPreviews.size
+                        if (hidden > 0) {
+                            Text(
+                                text = stringResource(R.string.eta_t19_excluded_more, hidden),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = colors.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                }
+                EtaTextButton(
+                    text = stringResource(R.string.eta_t19_open_document),
+                    onClick = onOpenDocument,
+                    minWidth = 0.dp,
+                    minHeight = 32.dp,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
+            EtaTextButton(
+                text = stringResource(if (showInjected) R.string.eta_t19_hide_injected else R.string.eta_t19_show_injected),
+                onClick = { showInjected = !showInjected },
+                minWidth = 0.dp,
+                minHeight = 32.dp,
+                colors = ButtonDefaults.textButtonColorsPrimary(),
+                insideMargin = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            )
+            if (showInjected) {
+                Text(
+                    text = injected.coreContent.ifBlank { stringResource(R.string.eta_t19_empty) },
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurface,
+                )
+                Text(
+                    text = stringResource(R.string.eta_t19_heading_index, injected.headingIndex.length),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = injected.headingIndex,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurface,
+                )
+                if (injected.headingIndexTruncated) {
+                    Text(
+                        text = stringResource(R.string.eta_t19_heading_index_truncated),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.error,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 被截断条目的一条折叠预览：只给下标、字符数与首尾行，正文留在 MEMORY.md。 */
+@Composable
+private fun MemoryExcludedEntryRow(preview: MemoryExcludedPreview) {
+    val colors = MiuixTheme.colorScheme
+    Column(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Text(
+            text = stringResource(R.string.eta_t19_excluded_entry, preview.index, preview.chars),
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
+        if (preview.headLine.isNotBlank()) {
+            Text(
+                text = preview.headLine,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurface,
+            )
+        }
+        if (preview.tailLine.isNotBlank()) {
+            Text(
+                text = "…",
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Text(
+                text = preview.tailLine,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurface,
+            )
         }
     }
 }

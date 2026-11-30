@@ -5,7 +5,7 @@ import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -38,7 +38,8 @@ internal data class VirtualScreenMenuEntry(
 @Composable
 internal fun rememberVirtualScreenMenuEntries(): List<VirtualScreenMenuEntry> {
     val context = LocalContext.current
-    val favoritePackages by SettingsDataStore.favoriteAppsFlow().collectAsState(initial = emptySet())
+    val favoritePackages by remember { SettingsDataStore.favoriteAppsFlow() }
+        .collectAsStateWithLifecycle(initialValue = emptySet())
     return remember(favoritePackages, context) {
         // 顶部菜单不再提供「打开灵屏」入口：灵屏统一从设置页进入，
         // 对话页菜单里只保留收藏应用直达。

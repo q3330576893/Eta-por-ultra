@@ -8,6 +8,12 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.util.Base64
 import android.view.WindowManager
+import io.github.mangi.eta.data.datastore.SettingsDataStore
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
@@ -63,6 +69,11 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+internal fun applyTakeoverScreenAwake(window: android.view.Window, enabled: Boolean) {
+    val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+    window.setFlags(if (enabled) flag else 0, flag)
+}
 
 /**
  * 接管页（Human-in-the-loop 的主路径）。
@@ -135,7 +146,15 @@ internal class TakeoverActivity : ComponentActivity() {
                 " 最终=" + landscapeOk
         )
         window.setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // 重新进入接管页也重新读取偏好；停止可见后释放 UI 专属观察。
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                SettingsDataStore.settingsFlow()
+                    .map { it.virtualScreenKeepScreenOn }
+                    .distinctUntilChanged()
+                    .collect { keepOn -> applyTakeoverScreenAwake(window, keepOn) }
+            }
+        }
 
         AgentLiveCoordinator.beginTakeover(this)
         // 接管页在前台 = 人眼在看：帧率对齐真机屏幕刷新率（q90），退出时在 onDestroy 释放。

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_model_filters_search_hint">搜索名称 / ID 或 tool:yes</string>
+    <string name="eta_model_filters_search_help">能力筛选：vision（视觉）、reasoning（推理）、tool（工具）、structured（结构化输出），每项可填 :yes（支持）、:no（不支持）或 :unknown（未知）。以空格组合名称与多个条件，例如 qwen vision:yes tool:yes；全部条件须同时满足。未知不等于不支持；其他值按普通名称查询。</string>
+</resources>

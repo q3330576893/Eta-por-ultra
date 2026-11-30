@@ -77,6 +77,29 @@ class ContextualSettingsRepairTest {
         }
     }
 
+    @Test
+    fun actualFailureRepairOnlyNavigatesOnClickAndCanBeDismissedAtLargeFont() {
+        val repair = ContextualTaskRepairUi(
+            messageId = "run-tool-call", toolName = "screen",
+            targets = listOf(io.github.mangi.eta.ui.model.RepairTarget.AppPermission("permissions.overlay")),
+        )
+        val actions = mutableListOf<SettingsDestination>()
+        SettingsComposeTestHost(fontScale = 2f) {
+            ContextualTaskFailureRepair("conversation", repair) { actions += it }
+        }.use { host ->
+            assertTrue(actions.isEmpty())
+            val buttons = host.nodes(merged = true).filter { it.config.contains(SemanticsActions.OnClick) }
+            assertEquals(2, buttons.size)
+            host.performSemanticsClick(buttons.first())
+            assertEquals(listOf(SettingsDestination(AppRoute.Settings, settingId = "permissions.overlay")), actions)
+            host.performSemanticsClick(host.nodes(merged = true).last { it.config.contains(SemanticsActions.OnClick) })
+            assertTrue(host.nodes().none {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "settings_contextual_task_repair"
+            })
+            assertEquals(1, actions.size)
+        }
+    }
+
     private fun withImage(chat: AgentChatHomeUiState): AgentChatHomeUiState = chat.copy(
         pendingImages = listOf(PendingImageUi("image", "content://fixture/image", "", "image/png")),
     )

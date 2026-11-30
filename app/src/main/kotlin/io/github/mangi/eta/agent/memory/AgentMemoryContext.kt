@@ -40,6 +40,9 @@ internal data class AgentKbPin(
     val score: Int,
 )
 
+/** 核心记忆段的结构标题；预算固定段与运行时切分都以它为准。 */
+internal const val MEMORY_CORE_HEADING = "# 核心记忆"
+
 internal data class AgentMemoryContext(
     val enabled: Boolean,
     val revision: String,
@@ -56,6 +59,11 @@ internal data class AgentMemoryContext(
     val pinnedIncludedChars: Int = 0,
     val headingIndexTruncated: Boolean = false,
     val usedFallbackCore: Boolean = false,
+    /**
+     * ETA-19：本轮注入的预算使用报告（总预算/固定段/已用/被截断区间）。
+     * 预览 UI 直接读它，因此预览与运行时必然是同一份快照同一次规划的结果。
+     */
+    val budgetReport: MemoryBudgetReport? = null,
 ) {
     val pinnedOverflow: Boolean get() = pinnedIncludedChars < pinnedChars
     companion object {
@@ -86,7 +94,8 @@ internal object AgentMemoryContextBuilder {
         snapshot: AgentMemorySnapshot,
         contextWindow: Int?,
     ): AgentMemoryContext {
-        val coreBudget = coreBudgetChars(contextWindow)
+        // ETA-19：预算只经 MemoryBudget.snapshot 取一次，预览与运行时读的是同一个纯函数。
+        val budget = MemoryBudget.snapshot(contextWindow)
         val lines = snapshot.content.split('\n')
         val pinnedLines = BooleanArray(lines.size)
         lines.forEachIndexed { start, line ->
@@ -106,24 +115,48 @@ internal object AgentMemoryContextBuilder {
             coreStart until end
         }
         val pinned = selectedLines(lines) { pinnedLines[it] }
-        val ordinaryCore = selectedLines(lines) { it in coreRange && !pinnedLines[it] }
-        val core = listOf(pinned, ordinaryCore).filter(String::isNotBlank).joinToString("\n\n")
-        val headings = (lines.filter { PIN_HEADING.containsMatchIn(it) } +
-            lines.filter { HEADING.matches(it.trimEnd()) }).distinct().joinToString("\n")
-        val injected = unicodePrefix(core, coreBudget)
+        // 核心标题是结构前缀，不随 pinned 重排进入正文，也不与 pinned 重复注入。
+        val hasCoreHeading = coreStart >= 0
+        val ordinaryCore = selectedLines(lines) { it in coreRange && it != coreStart && !pinnedLines[it] }
+        val pinnedEntries = MemoryPreview.splitEntries(pinned)
+        val entries = pinnedEntries + MemoryPreview.splitEntries(ordinaryCore)
+        val pinnedBody = pinnedEntries.joinToString("\n\n") { it.text }
+        val coreBody = entries.joinToString("\n\n") { it.text }
+        val fixedInjectedChars = if (hasCoreHeading) {
+            CORE_HEADING.length + if (entries.isEmpty()) 0 else 1
+        } else {
+            0
+        }
+        val pinHeadings = lines.filter { PIN_HEADING.containsMatchIn(it) }
+        val headings = (pinHeadings + lines.filter { HEADING.matches(it.trimEnd()) }).distinct().joinToString("\n")
+
+        // 预留量不随内容变化；已用量按最终注入正文与实际输出的结构字符计数。
+        val plan = MemoryPreview.plan(
+            entries,
+            budget,
+            clipOversizedFirstEntry = true,
+            fixedInjectedChars = fixedInjectedChars,
+        )
+        val injected = when {
+            !hasCoreHeading -> plan.injectedBody
+            plan.injectedBody.isEmpty() -> CORE_HEADING
+            else -> "$CORE_HEADING\n${plan.injectedBody}"
+        }
+        val headingIndex = unicodePrefix(headings, MAX_HEADING_INDEX_CHARS)
         return AgentMemoryContext(
             enabled = true,
             revision = snapshot.revision,
             byteSize = snapshot.byteSize,
             coreContent = injected,
-            coreTruncated = core.length > injected.length,
-            headingIndex = unicodePrefix(headings, MAX_HEADING_INDEX_CHARS),
-            coreBudgetChars = coreBudget,
-            sourceCoreChars = core.length,
-            pinnedChars = pinned.length,
-            pinnedIncludedChars = minOf(pinned.length, injected.length),
-            headingIndexTruncated = headings.length > MAX_HEADING_INDEX_CHARS,
+            coreTruncated = plan.truncated,
+            headingIndex = headingIndex,
+            coreBudgetChars = budget.totalChars,
+            sourceCoreChars = fixedInjectedChars + coreBody.length,
+            pinnedChars = pinnedBody.length,
+            pinnedIncludedChars = minOf(pinnedBody.length, plan.injectedBody.length),
+            headingIndexTruncated = headingIndex.length < headings.length,
             usedFallbackCore = coreStart < 0,
+            budgetReport = plan.toReport(),
         )
     }
 
@@ -160,17 +193,10 @@ internal object AgentMemoryContextBuilder {
     private fun headingLevel(line: String): Int =
         ALL_HEADINGS.find(line)?.groupValues?.get(1)?.length ?: 0
 
-    /** Budgets count UTF-16 characters, matching runtime; never leave half a surrogate pair. */
-    private fun unicodePrefix(value: String, limit: Int): String {
-        var end = minOf(value.length, limit.coerceAtLeast(0))
-        if (end > 0 && end < value.length && value[end - 1].isHighSurrogate() && value[end].isLowSurrogate()) end--
-        return value.substring(0, end)
-    }
-
     private val ALL_HEADINGS = Regex("^(#{1,6})\\s+.+$")
 
     private val HEADING = Regex("^#{1,2}\\s+.+$")
-    private const val CORE_HEADING = "# 核心记忆"
+    private const val CORE_HEADING = MEMORY_CORE_HEADING
     /** 窗口未知时用于按比例分配记忆、世界书等注入预算的保守基准，不参与压缩判定。 */
     const val DEFAULT_CONTEXT_WINDOW = 128_000
     private const val CONTEXT_WINDOW_DIVISOR = 16

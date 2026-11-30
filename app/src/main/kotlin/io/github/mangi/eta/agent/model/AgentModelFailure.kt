@@ -20,6 +20,13 @@ internal class AgentModelFailure(
     cause: Throwable? = null,
     val phase: String = "provider.complete",
     val attempts: Int = 1,
+    /**
+     * 重试为什么停下（[RetryExhaustionKind]）。
+     *
+     * 由 [AgentModelRetry] 从 [RetryOutcome.Exhausted] 带出来：上层只读这一个字段就能区分
+     * 「次数用完 / 预算耗尽 / 开关关闭 / 不可重试 / 副作用已提交」，不用解析中文文案。
+     */
+    val retryExhaustion: RetryExhaustionKind? = null,
 ) : IllegalStateException(message.ifBlank { defaultModelFailureMessage(code) }, cause) {
 
     /**

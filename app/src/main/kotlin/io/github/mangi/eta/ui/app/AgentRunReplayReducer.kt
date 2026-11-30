@@ -21,8 +21,14 @@ internal object AgentRunReplayReducer {
         initialTrimNotice: Pair<Int, Int>? = null,
         nowMillis: () -> Long = System::currentTimeMillis,
     ): Result {
+        val appliedSupplements = events.filterIsInstance<AgentEvent.UserSupplementReceived>().filter {
+            (it.runId.isBlank() || it.runId == runId) &&
+                (it.status == io.github.mangi.eta.agent.runtime.AgentSupplementStatus.APPLIED ||
+                    (it.messageId.isBlank() && it.status == io.github.mangi.eta.agent.runtime.AgentSupplementStatus.RECEIVED))
+        }
         var messages = projector.resetForReplay(runId, state.messages,
-            events.filterIsInstance<AgentEvent.UserSupplementReceived>().mapTo(mutableSetOf()) { it.index })
+            appliedSupplements.mapTo(mutableSetOf()) { it.index },
+            appliedSupplements.mapNotNullTo(mutableSetOf()) { it.messageId.takeIf(String::isNotBlank) })
         var usage = state.lastModelUsage
         var trim = initialTrimNotice
         var changes = 0
@@ -37,8 +43,9 @@ internal object AgentRunReplayReducer {
                 else -> Unit
             }
             val next = if (event is AgentEvent.UserSupplementReceived) {
-                AgentPendingResultRecovery.mergeSupplements(runId,
-                    listOf(AgentUiHandoffPayload.Supplement(event.index, event.text, nowMillis())), messages)
+                if (event in appliedSupplements) AgentPendingResultRecovery.mergeSupplements(runId,
+                    listOf(AgentUiHandoffPayload.Supplement(event.index, event.text, nowMillis(), messageId = event.messageId)), messages)
+                else messages
             } else projector.applyEvent(runId, event, messages)
             if (next !== messages) changes++
             messages = next

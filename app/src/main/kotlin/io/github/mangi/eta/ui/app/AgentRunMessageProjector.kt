@@ -122,10 +122,11 @@ internal class AgentRunMessageProjector(
         runId: String,
         messages: List<AgentChatMessageUi>,
         replaySupplementIndexes: Set<Int> = emptySet(),
+        replayMessageIds: Set<String> = emptySet(),
     ): List<AgentChatMessageUi> {
         if (runId.isBlank()) return messages
         clearRun(runId)
-        val replaySupplementIds = replaySupplementIndexes.mapTo(mutableSetOf()) { index ->
+        val replaySupplementIds = replaySupplementIndexes.mapTo(replayMessageIds.toMutableSet()) { index ->
             AgentPendingResultRecovery.supplementMessageId(runId, index)
         }
         return messages.filterNot { message ->

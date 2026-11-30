@@ -35,6 +35,13 @@ jobs:
           ./gradlew --no-daemon --no-configuration-cache --continue :app:lintDebug :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/full-checks.log"
       - name: Text encoding guard
         run: python3 scripts/check_text_encoding.py
+      - name: Release notes, version and asset contract tests
+        run: |
+          set -euo pipefail
+          python3 scripts/test_release_delivery.py
+          python3 scripts/test_release_consistency.py
+          python3 scripts/test_prune_build_artifacts.py
+          python3 scripts/check_release_consistency.py
       - name: Require actual feature integration coverage
         run: python3 scripts/verify_feature_test_reports.py
       - name: Reverse helper contract tests
@@ -215,6 +222,7 @@ jobs:
             --output-dir dist --commit "$GITHUB_SHA" \
             --repository "$GITHUB_REPOSITORY" \
             --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          python3 scripts/check_release_consistency.py --dist dist --repository "$GITHUB_REPOSITORY"
           cp release-signature.txt dist/release-signature.txt
           cp build/reverse-validation/real-smoke.json dist/reverse-smoke.json
           python3 scripts/build_reverse_skill.py --output dist/Eta-Reverse-Analysis.skill.zip --checksums dist/SHA256SUMS.txt
@@ -291,6 +299,8 @@ jobs:
       - name: Check asset checksum
         working-directory: dist
         run: sha256sum --check SHA256SUMS.txt
+      - name: Confirm packaged metadata matches the release notes
+        run: python3 scripts/check_release_consistency.py --dist dist --repository "$GITHUB_REPOSITORY"
       - name: Publish public stable release
         env:
           GH_TOKEN: ${{ github.token }}

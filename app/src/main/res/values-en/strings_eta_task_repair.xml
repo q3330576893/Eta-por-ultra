@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_t21_task_repair_hint">The last %1$s call failed. You can check its configuration before retrying.</string>
+    <string name="eta_t21_task_repair_mcp">Check this MCP connection</string>
+    <string name="eta_t21_task_repair_device">View device capabilities</string>
+    <string name="eta_t21_task_repair_settings">View related settings</string>
+</resources>

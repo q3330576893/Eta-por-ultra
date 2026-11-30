@@ -305,19 +305,20 @@ internal class AgentLoop(
         }
     }
 
-    private fun appendPendingSteeringMessage(): Boolean {
-        val supplement = runController.pollSteeringMessage() ?: return false
-        appendMessage(steeringMessage(supplement))
-        context.userAppended()
-        return true
-    }
+    private fun appendPendingSteeringMessage(): Boolean = consumeSteeringMessage(sealIfEmpty = false)
 
-    private fun appendPendingSteeringOrSeal(): Boolean {
-        val supplement = runController.pollSteeringOrSeal() ?: return false
-        appendMessage(steeringMessage(supplement))
-        context.userAppended()
-        return true
-    }
+    private fun appendPendingSteeringOrSeal(): Boolean = consumeSteeringMessage(sealIfEmpty = true)
+
+    private fun consumeSteeringMessage(sealIfEmpty: Boolean): Boolean =
+        runController.consumeSteeringMessage(sealIfEmpty) { supplement, messageId, index ->
+            val message = if (messageId.isBlank()) steeringMessage(supplement) else {
+                supplementIndex = maxOf(supplementIndex, index)
+                AgentConversationCodec.userTextMessage(steeringPrompt(supplement))
+                    .put("_eta_message_id", messageId)
+            }
+            appendMessage(message)
+            context.userAppended()
+        }
 
     private fun steeringPrompt(supplement: String): String =
         "用户补充指令：$supplement\n\n请基于当前任务上下文继续执行，不要从头重复已经完成或已经验证过的操作。"
@@ -408,7 +409,7 @@ internal class AgentLoop(
                 calls.map { toolCall ->
                     async {
                         val result = try {
-                            toolExecutor.execute(toolCall)
+                            redactedHistoryResult(toolCall) ?: toolExecutor.execute(toolCall)
                         } catch (throwable: Exception) {
                             if (runController.isCancelled) {
                                 AgentModelClient.ToolResult(
@@ -484,7 +485,7 @@ internal class AgentLoop(
 
         val result = try {
             // 并发会话共用一块屏幕和一个终端环境：需要独占的工具在这里全局排队。
-            AgentToolGate.withGate(toolCall.name) { toolExecutor.execute(roundCall) }
+            redactedHistoryResult(roundCall) ?: AgentToolGate.withGate(toolCall.name) { toolExecutor.execute(roundCall) }
 
         } catch (throwable: Exception) {
             runController.throwIfCancelled()
@@ -711,4 +712,23 @@ internal class AgentLoop(
             AssistantBlockKind.TOOL_CALL -> AgentEvent.AssistantBlockKind.TOOL_CALL
         }
 
+    /**
+     * 脱敏历史里的工具调用只剩一个版本化标记（见 [SensitiveHistoryProjection]）。
+     * 这类记录是历史，不是本轮的真实调用：即使模型把它当参数回显，也绝不能真的执行。
+     */
+    private fun redactedHistoryResult(call: AgentModelClient.ToolCall): AgentModelClient.ToolResult? {
+        if (!SensitiveHistoryProjection.isArgumentsMarker(call.argumentsJson)) return null
+        return AgentModelClient.ToolResult(
+            content = org.json.JSONObject()
+                .put("ok", false)
+                .put("code", "PRIVATE_HISTORY_REDACTED")
+                .put(
+                    "message",
+                    "该调用来自脱敏的历史记录，参数与结果没有写入持久会话，因此不能执行。" +
+                        "如需继续，请用当前参数重新调用 ${call.name}。",
+                )
+                .toString(),
+            sensitive = true,
+        )
+    }
 }

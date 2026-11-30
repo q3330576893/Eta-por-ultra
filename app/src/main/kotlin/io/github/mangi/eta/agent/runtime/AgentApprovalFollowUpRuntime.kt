@@ -25,7 +25,7 @@ internal object AgentApprovalFollowUpRuntime {
 
     /**
      * Service MSG_STEER integration, before its regular steering branch:
-     * if (AgentApprovalFollowUpRuntime.handleMessage(msg, ::sessionFor, ::recordSupplementEvent)) {
+     * if (AgentApprovalFollowUpRuntime.handleMessage(msg, ::sessionFor)) {
      *     RunProgressNotifier.refresh()
      *     refreshOverlayPhase()
      *     return
@@ -34,7 +34,6 @@ internal object AgentApprovalFollowUpRuntime {
     fun handleMessage(
         message: Message,
         sessionFor: (String) -> AgentRuntimeSession?,
-        eventFactory: (String) -> AgentEvent.UserSupplementReceived,
     ): Boolean {
         val data = message.data
         if (data?.getBoolean(MARKER) != true) return false
@@ -50,8 +49,7 @@ internal object AgentApprovalFollowUpRuntime {
                 conversationKey = it.conversationKey,
                 active = !it.isTerminal,
                 accept = { answer ->
-                    val event = it.steer(answer) { eventFactory(answer) }
-                    event != null
+                    it.steer(answer)
                 },
                 pause = {
                     it.controller.pause()

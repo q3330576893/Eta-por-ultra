@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.withTransaction
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.session.ConversationWindow
 import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.data.db.ConversationCategoryEntity
@@ -32,6 +33,8 @@ import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -317,14 +320,40 @@ internal object AgentConversationStore {
     data class MessageWindow(val messages: List<AgentChatMessageUi>, val before: Int, val hasMore: Boolean)
 
     /** Latest rows first at SQL level, then chronological display. No checkpoint read. */
-    suspend fun loadMessageWindow(context: Context, conversationId: String, before: Int = Int.MAX_VALUE): MessageWindow =
-        withContext(Dispatchers.IO) { loadMessageWindow(EtaDatabase.get(context.applicationContext).conversationDao(), conversationId, before) }
+    suspend fun loadMessageWindow(
+        context: Context,
+        conversationId: String,
+        before: Int = Int.MAX_VALUE,
+        beforeMessageId: String? = null,
+    ): MessageWindow = withContext(Dispatchers.IO) {
+        // Repairs renumber sort_index. Resolve the real oldest message inside the same
+        // read transaction, so an already-loaded page never becomes a stale numeric cursor.
+        saveMutex.withLock {
+            val database = EtaDatabase.get(context.applicationContext)
+            database.withTransaction {
+                val dao = database.conversationDao()
+                val anchor = beforeMessageId?.let { dao.messageRow(it) }
+                    ?.takeIf { it.conversationId == conversationId }
+                loadMessageWindow(dao, conversationId, anchor?.sortIndex ?: before)
+            }
+        }
+    }
 
-    private suspend fun loadMessageWindow(dao: ConversationDao, conversationId: String, before: Int = Int.MAX_VALUE): MessageWindow {
-        val rows = dao.messagesBefore(conversationId, before, 200)
-        val next = rows.firstOrNull()?.sortIndex ?: 0
-        return MessageWindow(rows.mapNotNull { it.toMessageOrNull() }, next,
-            rows.isNotEmpty() && dao.hasMessagesBefore(conversationId, next))
+    private suspend fun loadMessageWindow(
+        dao: ConversationDao,
+        conversationId: String,
+        before: Int = Int.MAX_VALUE,
+    ): MessageWindow {
+        currentCoroutineContext().ensureActive()
+        val rows = dao.messagesBefore(conversationId, before, ConversationWindow.DEFAULT_PAGE_SIZE)
+        val next = rows.firstOrNull()?.sortIndex ?: before
+        val messages = rows.mapNotNull { row ->
+            currentCoroutineContext().ensureActive()
+            row.toMessageOrNull()
+        }
+        val hasMore = rows.isNotEmpty() && dao.hasMessagesBefore(conversationId, next)
+        currentCoroutineContext().ensureActive()
+        return MessageWindow(messages, next, hasMore)
     }
 
     /** Existing schema and body data remain intact. Re-discovery on resume provides the durable cursor. */

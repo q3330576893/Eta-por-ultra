@@ -45,7 +45,7 @@ internal object AgentPendingResultRecovery {
                     AgentModelClient.buildUserHistoryMessage(
                         text = supplement.text,
                         images = emptyList(),
-                    ).copy(messageId = supplementMessageId(runId, supplement.index))
+                    ).copy(messageId = supplement.messageId.ifBlank { supplementMessageId(runId, supplement.index) })
                 }
             ) + result.transcript,
         )
@@ -131,7 +131,7 @@ internal object AgentPendingResultRecovery {
     ): List<AgentChatMessageUi> {
         var updated = messages
         supplements.sortedBy { it.index }.forEach { supplement ->
-            val id = supplementMessageId(runId, supplement.index)
+            val id = supplement.messageId.ifBlank { supplementMessageId(runId, supplement.index) }
             if (updated.any { it.id == id }) return@forEach
             val userMessage = UserMessageUi(id = id, content = supplement.text)
             val assistantIndex = updated.indexOfLast {

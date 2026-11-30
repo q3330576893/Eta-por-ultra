@@ -104,6 +104,8 @@ internal object SettingsDataStore {
     private val VIRTUAL_SCREEN_FALLBACK_ENABLED = booleanPreferencesKey("virtual_screen_fallback_enabled")
     private val VIRTUAL_SCREEN_AUTO_RESTART_APPS = booleanPreferencesKey("virtual_screen_auto_restart_apps")
     private val VIRTUAL_SCREEN_IDLE_TIMEOUT = intPreferencesKey("virtual_screen_idle_timeout_minutes")
+    /** 灵屏运行期不息屏；此前只在内存里改动、从未落盘，重启后静默失效（ETA-04）。 */
+    private val VIRTUAL_SCREEN_KEEP_SCREEN_ON = booleanPreferencesKey("virtual_screen_keep_screen_on")
     private val VIRTUAL_SCREEN_FAVORITE_APPS = stringSetPreferencesKey("virtual_screen_favorite_apps")
     private val VIRTUAL_SCREEN_FLOAT_WINDOW = booleanPreferencesKey("virtual_screen_float_window")
     private val VIRTUAL_SCREEN_FLOAT_EDGE_COLLAPSE = booleanPreferencesKey("virtual_screen_float_edge_collapse")
@@ -160,6 +162,10 @@ internal object SettingsDataStore {
     @Volatile
     private lateinit var dataStore: DataStore<Preferences>
 
+    /** 仅用于设置变更后即时对账（目前是不息屏锁），不参与其他逻辑。 */
+    @Volatile
+    private var appContext: Context? = null
+
     /** 自动备份目录的进程内缓存：供非挂起调用（目录解析、界面展示）读取。 */
     @Volatile
     private var autoBackupDirectoryCache: String = ""
@@ -168,6 +174,7 @@ internal object SettingsDataStore {
 
     fun init(context: Context) {
         if (!::dataStore.isInitialized) {
+            appContext = context.applicationContext
             dataStore = context.applicationContext.dataStore
         }
     }
@@ -222,9 +229,15 @@ internal object SettingsDataStore {
 
     suspend fun updateSettings(transform: (Settings) -> Settings) {
         ensureInitialized()
+        // 只关心「不息屏」这一项的翻转：关掉时当前会话必须立刻放锁，打开时立刻补锁，
+        // 否则用户改了开关却要等下一次开屏才生效（ETA-04）。
+        var keepScreenOnAfter: Boolean? = null
         dataStore.edit { prefs ->
             val current = prefs.toSettings()
             val updated = transform(current)
+            if (current.virtualScreenKeepScreenOn != updated.virtualScreenKeepScreenOn) {
+                keepScreenOnAfter = updated.virtualScreenKeepScreenOn
+            }
             prefs.putOrRemove(SELECTED_PROVIDER_ID, updated.selectedProviderId)
             prefs.putOrRemove(SELECTED_MODEL_ID, updated.selectedModelId)
             prefs[MEMORY_ENABLED] = updated.memoryEnabled
@@ -236,6 +249,7 @@ internal object SettingsDataStore {
             prefs[VIRTUAL_SCREEN_FALLBACK_ENABLED] = updated.virtualScreenFallbackEnabled
             prefs[VIRTUAL_SCREEN_AUTO_RESTART_APPS] = updated.virtualScreenAutoRestartApps
             prefs[VIRTUAL_SCREEN_IDLE_TIMEOUT] = io.github.mangi.eta.data.model.VirtualScreenIdleTimeout.normalize(updated.virtualScreenIdleTimeoutMinutes)
+            prefs[VIRTUAL_SCREEN_KEEP_SCREEN_ON] = updated.virtualScreenKeepScreenOn
             prefs[VIRTUAL_SCREEN_FLOAT_WINDOW] = updated.virtualScreenFloatWindowEnabled
             prefs[VIRTUAL_SCREEN_FLOAT_EDGE_COLLAPSE] = updated.virtualScreenFloatEdgeCollapseEnabled
             prefs[VIRTUAL_SCREEN_FLOAT_WIDTH] = updated.virtualScreenFloatWindowWidthDp
@@ -268,6 +282,11 @@ internal object SettingsDataStore {
             prefs.putOrRemove(DIAG_PATROL_LAST_SUMMARY, updated.diagPatrolLastSummary)
             prefs.remove(stringPreferencesKey("vivo_atomic_scene"))
             prefs.putAppearance(updated.appearance.normalized())
+        }
+        keepScreenOnAfter?.let { enabled ->
+            appContext?.let { context ->
+                runCatching { io.github.mangi.eta.agent.display.VirtualScreenWakeLock.sync(context, enabled) }
+            }
         }
     }
 
@@ -435,6 +454,7 @@ internal object SettingsDataStore {
         virtualScreenFallbackEnabled = this[VIRTUAL_SCREEN_FALLBACK_ENABLED] ?: false,
         virtualScreenAutoRestartApps = this[VIRTUAL_SCREEN_AUTO_RESTART_APPS] ?: false,
         virtualScreenIdleTimeoutMinutes = io.github.mangi.eta.data.model.VirtualScreenIdleTimeout.normalize(this[VIRTUAL_SCREEN_IDLE_TIMEOUT] ?: io.github.mangi.eta.data.model.VirtualScreenIdleTimeout.DEFAULT_MINUTES),
+        virtualScreenKeepScreenOn = this[VIRTUAL_SCREEN_KEEP_SCREEN_ON] ?: true,
         virtualScreenFloatWindowEnabled = this[VIRTUAL_SCREEN_FLOAT_WINDOW] ?: false,
         virtualScreenFloatEdgeCollapseEnabled = this[VIRTUAL_SCREEN_FLOAT_EDGE_COLLAPSE] ?: true,
         virtualScreenFloatWindowWidthDp = this[VIRTUAL_SCREEN_FLOAT_WIDTH] ?: 0,

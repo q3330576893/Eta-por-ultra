@@ -14,4 +14,10 @@
     <string name="eta_chat_plan_blocked">受阻</string>
     <string name="eta_chat_plan_failed">失败</string>
     <string name="eta_chat_plan_cancelled">已取消</string>
+    <string name="eta_chat_send_mode_title">发送方式</string>
+    <string name="eta_chat_send_mode_selected">发送方式：%1$s</string>
+    <string name="eta_chat_send_mode_wait">等本轮结束</string>
+    <string name="eta_chat_send_mode_append">补充本轮</string>
+    <string name="eta_chat_send_mode_stop">停止并优先发送</string>
+    <string name="eta_chat_send_mode_hint">运行时按所选方式发送；空闲时直接发送。补充本轮含附件时会排队。</string>
 </resources>

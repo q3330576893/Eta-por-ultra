@@ -12,6 +12,76 @@ import org.junit.Test
 
 class AgentRuntimeSessionTest {
     @Test
+    fun supplementIsEmittedOnceAndAppliedOnlyAfterContextAppend() {
+        val events = mutableListOf<AgentEvent>()
+        val session = AgentRuntimeSession("supplement-run", eventSink = events::add, conversationKey = "conversation")
+        val first = session.submitSupplement("message-1", "follow up")
+
+        assertEquals(AgentSupplementStatus.RECEIVED, first.status)
+        assertEquals(first, session.submitSupplement("message-1", "follow up"))
+        assertEquals(1, events.size)
+        assertEquals(AgentSupplementStatus.RECEIVED, (events.single() as AgentEvent.UserSupplementReceived).status)
+
+        val appended = mutableListOf<Triple<String, String, Int>>()
+        assertTrue(session.controller.consumeSteeringMessage { text, messageId, index ->
+            appended += Triple(text, messageId, index)
+        })
+        assertEquals(listOf(Triple("follow up", "message-1", first.index)), appended)
+        val applied = events.last() as AgentEvent.UserSupplementReceived
+        assertEquals(AgentSupplementStatus.APPLIED, applied.status)
+        assertEquals("", applied.text)
+        assertEquals(AgentSupplementStatus.APPLIED, session.supplements.query("message-1")!!.status)
+    }
+
+    @Test
+    fun completingSessionFailsUnconsumedSupplementsAndPreventsLaterAppend() {
+        val events = mutableListOf<AgentEvent>()
+        val session = AgentRuntimeSession("supplement-finish", eventSink = events::add)
+        session.submitSupplement("pending", "not appended")
+
+        assertTrue(session.complete(AgentRuntimeWire.RunResult("supplement-finish", true, "done")))
+        val failed = session.supplements.query("pending")!!
+        assertEquals(AgentSupplementStatus.FAILED, failed.status)
+        assertEquals("RUN_FINISHING", failed.reasonCode)
+        assertFalse(session.controller.consumeSteeringMessage { _, _, _ -> error("closed supplement was appended") })
+        assertEquals(AgentSupplementStatus.FAILED, (events.last() as AgentEvent.UserSupplementReceived).status)
+    }
+
+    @Test
+    fun controllerCancellationFailsPendingAndRejectsNewSupplements() {
+        val events = mutableListOf<AgentEvent>()
+        val session = AgentRuntimeSession("supplement-cancel", eventSink = events::add)
+        session.submitSupplement("pending", "not appended")
+
+        session.controller.cancel()
+
+        val failed = session.supplements.query("pending")!!
+        assertEquals(AgentSupplementStatus.FAILED, failed.status)
+        assertEquals("RUN_CANCELLED", failed.reasonCode)
+        assertEquals(failed, session.withdrawSupplement("pending"))
+        val rejected = session.submitSupplement("late", "too late")
+        assertEquals(AgentSupplementStatus.FAILED, rejected.status)
+        assertEquals("RUN_CANCELLED", rejected.reasonCode)
+        assertFalse(session.controller.consumeSteeringMessage { _, _, _ -> error("cancelled supplement was appended") })
+        assertEquals(listOf(AgentSupplementStatus.RECEIVED, AgentSupplementStatus.FAILED, AgentSupplementStatus.FAILED),
+            events.filterIsInstance<AgentEvent.UserSupplementReceived>().map { it.status })
+    }
+
+    @Test
+    fun finalEmptyPollSealsSupplementsBeforeCompletion() {
+        val session = AgentRuntimeSession("supplement-seal")
+        assertFalse(session.controller.consumeSteeringMessage(sealIfEmpty = true) { _, _, _ ->
+            error("empty queue was appended")
+        })
+
+        val rejected = session.submitSupplement("late", "too late")
+        assertEquals(AgentSupplementStatus.FAILED, rejected.status)
+        assertEquals("RUN_FINISHING", rejected.reasonCode)
+        assertEquals(rejected, session.submitSupplement("late", "too late"))
+        assertFalse(session.controller.hasPendingSteering)
+    }
+
+    @Test
     fun searchSuggestionsSurviveActiveReplayButStopAtCancellationAndBudget() {
         val delivered = mutableListOf<AgentEvent>()
         val session = AgentRuntimeSession("search", eventSink = delivered::add)
@@ -289,6 +359,7 @@ class AgentRuntimeSessionTest {
         val allowPersistence = CountDownLatch(1)
         val results = Collections.synchronizedList(mutableListOf<AgentRuntimeWire.RunResult>())
         val session = AgentRuntimeSession(runId = "run-1", resultSink = results::add)
+        session.submitSupplement("pending", "not appended")
         val completionReturned = AtomicBoolean(false)
         val worker = Thread {
             completionReturned.set(
@@ -310,6 +381,13 @@ class AgentRuntimeSessionTest {
         try {
             assertTrue(persistenceStarted.await(1, TimeUnit.SECONDS))
             assertFalse(session.cancel("too late"))
+            val pending = session.supplements.query("pending")!!
+            assertEquals(AgentSupplementStatus.FAILED, pending.status)
+            assertEquals("RUN_FINISHING", pending.reasonCode)
+            val late = session.submitSupplement("late", "too late")
+            assertEquals(AgentSupplementStatus.FAILED, late.status)
+            assertEquals("RUN_FINISHING", late.reasonCode)
+            assertEquals(pending, session.withdrawSupplement("pending"))
         } finally {
             allowPersistence.countDown()
             worker.join(2_000)

@@ -60,6 +60,7 @@ internal object AgentModelClient {
                     retryBaseDelayMs = retryPolicy.baseDelayMs,
                     retryMaxDelayMs = retryPolicy.maxDelayMs,
                     retryTotalBudgetMs = retryPolicy.totalBudgetMs,
+                    retryEnabled = retryPolicy.enabled,
                     terminalTools = Prefs.isEnabled(Prefs.Keys.AGENT_TERMINAL_TOOLS),
                     browserTools = Prefs.isEnabled(Prefs.Keys.AGENT_BROWSER_TOOLS),
                     deviceDirectTools = Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
@@ -80,6 +81,7 @@ internal object AgentModelClient {
             retryBaseDelayMs = retryPolicy.baseDelayMs,
             retryMaxDelayMs = retryPolicy.maxDelayMs,
             retryTotalBudgetMs = retryPolicy.totalBudgetMs,
+            retryEnabled = retryPolicy.enabled,
             providerId = "builtin-openai",
             providerName = "OpenAI",
             providerType = ProviderTypes.OPENAI_COMPATIBLE,
@@ -431,6 +433,8 @@ internal object AgentModelClient {
         val retryMaxDelayMs: Long = 8_000L,
         /** 旧策略的名义上限：4 × 300 秒请求 + 2/4/8 秒退避。 */
         val retryTotalBudgetMs: Long = 1_214_000L,
+        /** 关闭开关：false 时本次 run 只请求一次（与 retryMaxAttempts=0 等价）。 */
+        val retryEnabled: Boolean = true,
         /** Explicit user opt-in, frozen once. Invalid selected targets must not silently fall back. */
         val visionRouteSelected: Boolean = false,
         val visionRouteSnapshot: io.github.mangi.eta.data.repository.VisionRouteSnapshot? = null,

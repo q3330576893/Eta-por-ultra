@@ -578,6 +578,18 @@ fun AgentAppRoot(
                             request = contextualChatModelRepair(agentState.homeState, agentState.modelPickerState),
                             onNavigate = ::openSettingsDestination,
                         )
+                        io.github.mangi.eta.ui.settings.ContextualTaskFailureRepair(
+                            conversationId = agentState.homeConversationId,
+                            repair = io.github.mangi.eta.ui.settings.contextualTaskRepair(agentState.homeState, mcpServers),
+                            onNavigate = ::openSettingsDestination,
+                        )
+                        io.github.mangi.eta.ui.components.AgentSendDeliveryBar(
+                            deliveries = agentState.homeState.sendDeliveries,
+                            onQuery = agentState::querySupplementDelivery,
+                            onWithdraw = agentState::withdrawSupplementDelivery,
+                            onRestore = agentState::restoreFailedSupplementDraft,
+                            onDismiss = agentState::dismissSendDelivery,
+                        )
                         AgentHomeScreen(
                             modifier = Modifier.weight(1f),
                             taskPlanSnapshot = agentState.taskPlanSnapshot,

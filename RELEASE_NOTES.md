@@ -1,8 +1,27 @@
 # Eta Ultra 发布说明
 
-## 当前公开发布摘要 — v3.5.6.29
+## 本次发布摘要 — v3.5.8
 
-来源：2026-11-28 父侧转交的既有公开发布快照，Actions `46103784089`；本次未重新联网读取、下载或签名验证。完整字段供离线一致性检查，字符串相同不构成 APK 相同。
+本区记录 3.5.8 系列的功能变化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。本地自动验收与设备待测范围见 `docs/research/eta-improvement-20261128/实施验收记录.md`。正文由 `scripts/release_metadata.py` 按精确版本标记选取；历史条目保留在下方，不参与本次发布。发布流水线校验版本号、正文与打包产物三者一致。
+
+<!-- eta-release:3.5.8:start -->
+### v3.5.8
+
+- 聊天新增三种发送方式与逐条回执，模型管理新增导入差异预览与撤销，计划卡可跳转证据，记忆页可查看真实注入预算；设置 → 关于保留「本版更新」与「本机版本身份」入口。自动化与设备验收分别记录。
+- 灵屏不息屏开关现在会真正保存；关掉时当前会话立刻释放 WakeLock，接管页也不再单方面常亮。
+- 语音窗把「隐藏（继续后台）」与「停止」拆成两个动作，隐藏后可按 runId 接回同一轮对话。
+- 模型重试改成可配置预算（次数 / 退避上限 / 总时长），一次 run 内不再漂移；429、503 重试，400/401/403/422 不重试。
+- 计划进度显示当前步、完成数与阻塞原因，历史可折叠，不再出现虚构百分比。
+- 巨大会话先读尾页再向上补齐；记忆中段按真实预算截断并标注范围。
+- 模型目录标注能力来源（官方 / 服务端 / 推断 / 手动 / 实测），导入时给出新增、更新、下线 diff。
+- 首页最近一次工具失败提供可关闭的配置／权限修复入口；MCP 仅定位实际匹配的已保存连接，导航和关闭提示保留草稿，不自动重跑任务。
+- 会话恢复改成后台归约 + 一次交换；发送语义显式分为「等本轮完成」「下一回合补充」「停止当前并优先发送」。补充消息区分收到与加入上下文，支持应用前撤回；传输不确定保留同一消息 ID 查询，不自动转成新任务。选中活动子智能体时定向发送，避免默认排队模式误投父队列；回执状态与动作按整行宽度排版，支持大字体换行。
+- 灵屏会话的资源释放统一收口，页面进入后台后不再保留 UI 专属订阅。
+- 新增 `scripts/check_release_consistency.py`、构建产物保留策略与文本编码守卫，发布说明与安装包身份可离线核对。
+- English: 3.5.8 makes the screen-awake toggle persist, splits voice-window hide from stop, adds a configurable retry budget, shows non-fabricated plan progress, pages large conversations from the tail, labels catalog capability sources, adds in-place repair paths, and gates every release on notes/version/asset consistency.
+<!-- eta-release:3.5.8:end -->
+
+## 历史发布
 
 <!-- eta-release:3.5.6.29:start -->
 ### v3.5.6.29

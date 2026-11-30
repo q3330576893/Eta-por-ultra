@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="eta_t21_task_repair_hint">%1$s 上次调用未成功，可检查相关配置后再自行重试。</string>
+    <string name="eta_t21_task_repair_mcp">检查此 MCP 连接</string>
+    <string name="eta_t21_task_repair_device">查看设备能力</string>
+    <string name="eta_t21_task_repair_settings">查看相关设置</string>
+</resources>

@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -164,6 +165,9 @@ internal fun EtaVoicePanel(
     onSuggestionClick: (String) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
+    /** ETA-05：标题栏「停止」= 结束 run 并收窗，与 [onStop]（仅停止生成）区分。 */
+    onStopAndDismiss: () -> Unit = {},
+    /** ETA-05：「隐藏」= 只收窗，run 继续在后台运行。 */
     onClose: () -> Unit = {},
     onOpenConversation: () -> Unit,
     screenContextAppLabel: String? = null,
@@ -295,7 +299,23 @@ internal fun EtaVoicePanel(
                     if (canOpenConversation) CapsuleAction(
                         Icons.Rounded.OpenInFull, stringResource(R.string.voice_open_conversation), colors, onOpenConversation,
                     )
-                    CapsuleAction(Icons.Rounded.Close, stringResource(R.string.eta_runtime_hide_continue), colors, onClose)
+                    if (state.phase == EtaVoicePhase.PROCESSING) {
+                        // ETA-05：运行中才出现「停止」，语义是结束 run 并收窗。
+                        CapsuleAction(
+                            Icons.Rounded.Stop,
+                            stringResource(R.string.eta_t05_voice_stop_description),
+                            colors,
+                            onStopAndDismiss,
+                            label = stringResource(R.string.eta_t05_voice_stop),
+                        )
+                    }
+                    CapsuleAction(
+                        Icons.Rounded.Close,
+                        stringResource(R.string.eta_t05_voice_hide_description),
+                        colors,
+                        onClose,
+                        label = stringResource(R.string.eta_t05_voice_hide_label),
+                    )
                 }
                 Box(
                     modifier = Modifier.fillMaxWidth().height(24.dp)
@@ -362,7 +382,22 @@ internal fun EtaVoicePanel(
                         Box(Modifier.weight(1f)) {
                             EtaCapsuleStatusPill(voiceStatusLabel(state, speech, speechPlaybackActive), fontSize = 13.sp)
                         }
-                        CapsuleAction(Icons.Rounded.Close, stringResource(R.string.eta_runtime_hide_continue), colors, onClose)
+                        if (state.phase == EtaVoicePhase.PROCESSING) {
+                            CapsuleAction(
+                                Icons.Rounded.Stop,
+                                stringResource(R.string.eta_t05_voice_stop_description),
+                                colors,
+                                onStopAndDismiss,
+                                label = stringResource(R.string.eta_t05_voice_stop),
+                            )
+                        }
+                        CapsuleAction(
+                            Icons.Rounded.Close,
+                            stringResource(R.string.eta_t05_voice_hide_description),
+                            colors,
+                            onClose,
+                            label = stringResource(R.string.eta_t05_voice_hide_label),
+                        )
                     }
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(EtaDesign.Radius.SM))
@@ -484,12 +519,31 @@ internal fun EtaVoicePanel(
 }
 
 @Composable
-private fun CapsuleAction(icon: ImageVector, description: String, colors: EtaVoicePanelColors, action: () -> Unit) {
-    Box(
-        modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = action),
-        contentAlignment = Alignment.Center,
+private fun CapsuleAction(
+    icon: ImageVector,
+    description: String,
+    colors: EtaVoicePanelColors,
+    action: () -> Unit,
+    /** ETA-05：给「隐藏」与「停止」不同可见标签，不再共用一个「关闭」语义。 */
+    label: String? = null,
+) {
+    if (label == null) {
+        Box(
+            modifier = Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button, onClick = action),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, Modifier.size(19.dp), tint = colors.inputPrimary)
+        }
+        return
+    }
+    Row(
+        modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = action)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Icon(icon, description, Modifier.size(19.dp), tint = colors.inputPrimary)
+        Icon(icon, description, Modifier.size(16.dp), tint = colors.inputPrimary)
+        Text(label, color = colors.inputPrimary, fontSize = 12.sp)
     }
 }
 

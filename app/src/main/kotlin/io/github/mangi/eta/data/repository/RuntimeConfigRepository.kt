@@ -215,6 +215,7 @@ internal object RuntimeConfigRepository {
             retryBaseDelayMs = retryPolicy.baseDelayMs,
             retryMaxDelayMs = retryPolicy.maxDelayMs,
             retryTotalBudgetMs = retryPolicy.totalBudgetMs,
+            retryEnabled = retryPolicy.enabled,
             providerId = provider.id,
             providerName = provider.name,
             providerType = profile?.providerType ?: provider.runtimeProviderType,

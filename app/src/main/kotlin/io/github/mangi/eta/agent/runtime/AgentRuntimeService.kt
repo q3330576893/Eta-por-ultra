@@ -154,9 +154,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
      */
     private var resultConversationId: String? = null
     private var resultArchive: Pair<String, String>? = null
-    private val supplementsLock = Any()
-    private val activeSupplements = mutableListOf<AgentUiHandoffPayload.Supplement>()
-    private var nextSupplementIndex = 1
+    // Retain receipts after sessions leave the active map; each ledger keeps its session's lock.
+    private val supplementLedgers = linkedMapOf<String, AgentSupplementLedger>()
+    private val rejectedSupplements = linkedMapOf<String, AgentSupplementLedger.Entry>()
     @Volatile
     private var lastCompletedRunContext: CompletedRunContext? = null
     private val hideToken = Any()
@@ -297,16 +297,31 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     msg.data?.let(AgentRuntimeWire::runIdFromBundle)?.takeIf { it.isNotBlank() },
                 )
                 AgentRuntimeWire.MSG_STEER -> {
-                    if (AgentApprovalFollowUpRuntime.handleMessage(msg, ::sessionFor, ::recordSupplementEvent)) {
+                    if (AgentApprovalFollowUpRuntime.handleMessage(msg, ::sessionFor)) {
                         RunProgressNotifier.refresh()
                         refreshOverlayPhase()
                         return
                     }
-                    val text = msg.data?.getString(AgentRuntimeWire.KEY_PROMPT).orEmpty().trim()
-                    val conversationId = msg.data
-                        ?.getString(AgentRuntimeWire.KEY_CONVERSATION_ID)
-                        .orEmpty()
-                    if (text.isNotBlank()) requestSupplement(text, conversationId)
+                    val data = msg.data
+                    val receipt = requestSupplement(
+                        text = data.getString(AgentRuntimeWire.KEY_PROMPT).orEmpty(),
+                        conversationId = data.getString(AgentRuntimeWire.KEY_CONVERSATION_ID).orEmpty(),
+                        messageId = data.getString(AgentRuntimeWire.KEY_SUPPLEMENT_MESSAGE_ID)
+                            ?: java.util.UUID.randomUUID().toString(),
+                        expectedRunId = AgentRuntimeWire.runIdFromBundle(data),
+                    )
+                    sendSupplementReceipt(msg.replyTo, receipt)
+                }
+
+                AgentRuntimeWire.MSG_WITHDRAW_SUPPLEMENT, AgentRuntimeWire.MSG_QUERY_SUPPLEMENT -> {
+                    val data = msg.data
+                    val receipt = lookupSupplement(
+                        messageId = data.getString(AgentRuntimeWire.KEY_SUPPLEMENT_MESSAGE_ID).orEmpty(),
+                        conversationId = data.getString(AgentRuntimeWire.KEY_CONVERSATION_ID).orEmpty(),
+                        expectedRunId = AgentRuntimeWire.runIdFromBundle(data),
+                        withdraw = msg.what == AgentRuntimeWire.MSG_WITHDRAW_SUPPLEMENT,
+                    )
+                    sendSupplementReceipt(msg.replyTo, receipt)
                 }
 
                 AgentRuntimeWire.MSG_ACK_RESULT -> {
@@ -587,6 +602,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             return
         }
         sessions[request.runId] = session
+        supplementLedgers[request.runId] = session.supplements
         RunProgressNotifier.noteConcurrency(runningSessionCount())
         RunProgressNotifier.start(this)
         RunProgressNotifier.noteSessionLimit(sessionLimit, MAX_CONCURRENT_RUNS)
@@ -642,14 +658,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                     ?.takeIf(String::isNotBlank)
                     ?.let { key -> handoff.source to key }
             }
-        synchronized(supplementsLock) {
-            activeSupplements.clear()
-            nextSupplementIndex = 1
-            if (request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) {
-                val payload = AgentUiHandoffPayload.from(request.handoff.payload)
-                activeSupplements += payload.supplements
-                nextSupplementIndex = payload.lastSupplementIndex + 1
-            }
+        if (request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) {
+            session.supplements.reserveAfter(AgentUiHandoffPayload.from(request.handoff.payload).lastSupplementIndex)
         }
 
         thread(name = "agent-runtime") {
@@ -671,7 +681,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             context = this,
             reviewGeneration = reviewGeneration,
             currentPermissions = ::currentRuntimePermissions,
-            snapshotRequest = { it.withActiveSupplements() },
+            snapshotRequest = { it.withActiveSupplements(session) },
             onAcceptedEvent = { event, entrySurfaceGuard ->
                 handleAcceptedRunEvent(session, event, entrySurfaceGuard)
             },
@@ -1115,80 +1125,95 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun conversationIdOfRun(runId: String): String =
         runningSessionInfo[runId]?.conversationId.orEmpty()
 
-    /** 「上一次跑完的运行」属于哪个会话；续跑前也要核对，否则会拿别的会话的上下文续跑。 */
-    private fun conversationIdOfCompletedRun(completed: CompletedRunContext?): String =
-        completed?.request?.handoff
-            ?.takeIf { handoff -> handoff.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE }
-            ?.let { handoff -> AgentUiHandoffPayload.from(handoff.payload).conversationId }
-            .orEmpty()
+    private fun requestSupplement(
+        text: String,
+        conversationId: String = "",
+        messageId: String = java.util.UUID.randomUUID().toString(),
+        expectedRunId: String = "",
+    ): AgentSupplementReceipt {
+        rejectedSupplements[messageId]?.let { entry ->
+            return checkedSupplementBinding(entry.receipt, conversationId, expectedRunId)
+                .let { if (entry.text == text) it else it.copy(reasonCode = "MESSAGE_ID_CONFLICT") }
+        }
+        val previousLedger = supplementLedgers.values.firstOrNull { it.query(messageId) != null }
+        if (previousLedger != null) {
+            val previous = previousLedger.query(messageId)!!
+            val checked = checkedSupplementBinding(previous, conversationId, expectedRunId)
+            return if (checked != previous) checked else previousLedger.submit(messageId, text)
+        }
 
-    private fun requestSupplement(text: String, conversationId: String = "") {
-        val supplementText = text.trim()
-        if (supplementText.isBlank()) return
-        val activeSessions = sessions.values.filter { session -> !session.isTerminal }
-        val target = if (conversationId.isNotBlank()) {
-            // 只投给同会话的 run；以前取「最后一个未结束的 run」，本机在跑长任务时
-            // 别的会话发的内容会被吸进来（串回复），所以必须有会话标识才算匹配。
-            activeSessions.lastOrNull { session -> conversationIdOfRun(session.runId) == conversationId }
+        fun reject(reason: String): AgentSupplementReceipt = AgentSupplementReceipt(
+            messageId, conversationId, expectedRunId, AgentSupplementStatus.FAILED, reasonCode = reason,
+        ).also { rejectedSupplements[messageId] = AgentSupplementLedger.Entry(text, it) }
+
+        if (messageId.isBlank()) return reject("INVALID_MESSAGE_ID")
+        if (text.isBlank()) return reject("EMPTY_TEXT")
+        val active = sessions.values.filter { !it.isTerminal }
+        val target = if (expectedRunId.isNotBlank()) {
+            sessions[expectedRunId]
         } else {
-            // 调用方没给会话信息（旧客户端）：只有唯一候选时才敢投，避免误伤别的会话。
-            activeSessions.singleOrNull()
+            val matching = active.filter { conversationId.isBlank() || it.conversationKey == conversationId }
+            if (matching.size > 1) return reject("AMBIGUOUS_ACTIVE_RUN")
+            matching.singleOrNull()
         }
-        if (target != null) {
-            val event = target.steer(supplementText) {
-                recordSupplementEvent(supplementText)
+        if (target == null) {
+            val ended = supplementLedgers[expectedRunId]
+            if (ended != null) {
+                if (conversationId.isNotBlank() && ended.conversationId != conversationId) {
+                    return reject("CONVERSATION_MISMATCH")
+                }
+                val reason = if (ended.sealReason == "RUN_CANCELLED") "RUN_CANCELLED" else "RUN_ENDED"
+                return ended.submit(messageId, text, reason)
             }
-            if (event != null) {
-                AndroidAgentLogger.info(
-                    "Agent runtime supplement received: index=${event.index}, chars=${event.text.length}"
-                )
-                state.value = state.value.applyEvent(event)
-                return
-            }
-            if (!target.isTerminal) {
-                state.value = state.value.copy(
-                    status = AgentOverlayStatus.Finishing,
-                )
-                return
-            }
+            return reject(if (expectedRunId.isNotBlank()) "RUN_ENDED" else "NO_ACTIVE_RUN")
         }
-
-        val completed = lastCompletedRunContext
-        if (conversationId.isNotBlank() &&
-            conversationIdOfCompletedRun(completed) != conversationId
-        ) {
-            io.github.mangi.eta.core.EtaTrace.log(
-                "run.steer.reject",
-                "插话无同会话运行 会话=$conversationId 在跑=${activeSessions.size}",
-            )
-            return
+        if (conversationId.isNotBlank() && target.conversationKey != conversationId) {
+            return reject("CONVERSATION_MISMATCH")
         }
-        if (completed == null) return
-        if (completed.request.operation != AgentRuntimeWire.OP_CHAT ||
-            completed.request.handoff?.source != AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) {
-            state.value = state.value.copy(status = AgentOverlayStatus.ContinuationUnavailable)
-            return
-        }
-        val continuationRequest = AgentContinuationBuilder.build(
-            request = completed.request,
-            response = completed.response,
-            supplement = supplementText,
-        )
-        startRun(continuationRequest)
+        return target.submitSupplement(messageId, text)
     }
 
-    private fun recordSupplementEvent(text: String): AgentEvent.UserSupplementReceived {
-        val supplement = synchronized(supplementsLock) {
-            AgentUiHandoffPayload.Supplement(
-                index = nextSupplementIndex++,
-                text = text,
-                createdAt = System.currentTimeMillis(),
-            ).also { activeSupplements += it }
+    private fun checkedSupplementBinding(
+        receipt: AgentSupplementReceipt,
+        conversationId: String,
+        expectedRunId: String,
+    ): AgentSupplementReceipt = when {
+        conversationId.isNotBlank() && receipt.conversationId != conversationId ->
+            receipt.copy(reasonCode = "CONVERSATION_MISMATCH")
+        expectedRunId.isNotBlank() && receipt.runId != expectedRunId ->
+            receipt.copy(reasonCode = "RUN_ID_MISMATCH")
+        else -> receipt
+    }
+
+    private fun lookupSupplement(
+        messageId: String,
+        conversationId: String,
+        expectedRunId: String,
+        withdraw: Boolean,
+    ): AgentSupplementReceipt {
+        rejectedSupplements[messageId]?.let {
+            return checkedSupplementBinding(it.receipt, conversationId, expectedRunId)
         }
-        return AgentEvent.UserSupplementReceived(
-            index = supplement.index,
-            text = supplement.text,
-        )
+        val ledger = supplementLedgers.values.firstOrNull { it.query(messageId) != null }
+            ?: return AgentSupplementReceipt(
+                messageId, conversationId, expectedRunId, AgentSupplementStatus.UNCONFIRMED,
+                reasonCode = "UNKNOWN_MESSAGE",
+            )
+        val previous = ledger.query(messageId)!!
+        val checked = checkedSupplementBinding(previous, conversationId, expectedRunId)
+        if (checked != previous || !withdraw) return checked
+        return sessions[ledger.runId]?.withdrawSupplement(messageId)
+            ?: ledger.withdraw(messageId)!!
+    }
+
+    private fun sendSupplementReceipt(replyTo: Messenger?, receipt: AgentSupplementReceipt) {
+        runCatching {
+            replyTo?.send(Message.obtain(null, AgentRuntimeWire.MSG_SUPPLEMENT_RECEIPT).apply {
+                data = AgentRuntimeWire.toBundle(receipt)
+            })
+        }.onFailure {
+            AndroidAgentLogger.warn("Agent supplement receipt delivery failed: type=${it.safeLogType()}")
+        }
     }
 
     private fun fluidPinned(): Boolean = runCatching {
@@ -1226,13 +1251,21 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             Prefs.localAgentPreferences()
         )
 
-    private fun AgentRuntimeWire.RunRequest.withActiveSupplements(): AgentRuntimeWire.RunRequest {
+    private fun AgentRuntimeWire.RunRequest.withActiveSupplements(session: AgentRuntimeSession): AgentRuntimeWire.RunRequest {
         val handoff = handoff ?: return this
         if (handoff.source != AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE) return this
-        val supplements = synchronized(supplementsLock) { activeSupplements.toList() }
+        val supplements = session.supplements.applied().map { entry ->
+            AgentUiHandoffPayload.Supplement(
+                index = entry.receipt.index,
+                text = entry.text,
+                createdAt = entry.createdAt,
+                messageId = entry.receipt.messageId,
+            )
+        }
         if (supplements.isEmpty()) return this
-        val payload = AgentUiHandoffPayload.from(handoff.payload).copy(
-            supplements = supplements,
+        val original = AgentUiHandoffPayload.from(handoff.payload)
+        val payload = original.copy(
+            supplements = original.supplements + supplements,
         )
         return copy(
             handoff = handoff.copy(payload = payload.toJson())

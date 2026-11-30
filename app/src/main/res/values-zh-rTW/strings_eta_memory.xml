@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ETA-19：儲存版本的注入預覽，不改寫原文。 -->
+    <string name="eta_t19_budget_title">已儲存記憶的注入預覽</string>
+    <string name="eta_t19_budget_summary">總預算 %1$s 字元 · 固定預留 %2$s · 實際已用 %3$s · 未用 %4$s</string>
+    <string name="eta_t19_budget_disabled">記憶已關閉，本輪不注入（預算 %1$s 字元未使用）</string>
+    <string name="eta_t19_budget_fixed_hint">按 UTF-16 程式碼單元計數（常用中文字元計 1，😀 計 2，組合表情可能更多），不是位元組或 token。固定預留為「# 核心记忆」及換行共 7 字元；無該標題仍預留，但未輸出的部分不算已用。&lt;memory_core&gt; 標籤、revision 行、截斷提示和標題索引另計。既有工作階段可能沿用固定快照；純聊天模式不注入記憶。</string>
+    <string name="eta_t19_window_known">所選模型上下文：%1$s tokens；預算按視窗的 1/16 夾到 4,000–32,000 字元，不是 token 換算。</string>
+    <string name="eta_t19_window_unknown">模型上下文未知：按 128,000 tokens 的視窗基準分配 8,000 字元預算，不代表模型的真實視窗。</string>
+    <string name="eta_t19_reserved_unused">固定預留中有 %1$d 字元未實際輸出；該額度保留，不轉給正文。</string>
+    <string name="eta_t19_pinned_summary">優先固定記憶已注入 %1$d / %2$d 字元；與普通核心段重疊的原文只選取一次。</string>
+    <string name="eta_t19_pinned_overflow">優先固定記憶超出預算，尾部及後續普通核心條目本輪未完整注入；全文仍保留，可按需 memory_get 讀取。</string>
+    <string name="eta_t19_all_included">全部 %1$d 條都在預算內，未截斷</string>
+    <string name="eta_t19_empty">沒有可注入的條目</string>
+    <string name="eta_t19_truncated_range">未完整注入 %1$d 條：第 %2$d–%3$d 條（共 %4$d 條）</string>
+    <string name="eta_t19_truncated_single">未完整注入 %1$d 條：第 %2$d 條（共 %3$d 條）</string>
+    <string name="eta_t19_truncated_hint">通常按空行分隔的條目整條保留；首條自身超預算時僅注入不拆開代理對的前綴，並單獨標註。原文保持不變，可按需 memory_get 讀取。</string>
+    <string name="eta_t19_expand">展開未完整注入的 %1$d 條</string>
+    <string name="eta_t19_collapse">收起未完整注入條目</string>
+    <string name="eta_t19_excluded_entry">第 %1$d 條 · %2$d 字元</string>
+    <string name="eta_t19_excluded_more">另有 %1$d 條未列出，完整內容見 MEMORY.md</string>
+    <string name="eta_t19_oversized_clipped">第 %1$d 條自身超出預算，已按字元截斷為 %2$d 字元（不是完整條目）</string>
+    <string name="eta_t19_open_document">查看 MEMORY.md 完整內容</string>
+    <string name="eta_t19_show_injected">展開注入正文與標題索引</string>
+    <string name="eta_t19_hide_injected">收起注入正文與標題索引</string>
+    <string name="eta_t19_heading_index">標題索引：%1$d 字元（獨立上限 6,000 字元）</string>
+    <string name="eta_t19_heading_index_truncated">標題索引已截斷，完整標題仍保留在 MEMORY.md。</string>
+</resources>

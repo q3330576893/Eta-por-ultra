@@ -14,4 +14,10 @@
     <string name="eta_chat_plan_blocked">Blocked</string>
     <string name="eta_chat_plan_failed">Failed</string>
     <string name="eta_chat_plan_cancelled">Cancelled</string>
+    <string name="eta_chat_send_mode_title">Send mode</string>
+    <string name="eta_chat_send_mode_selected">Send mode: %1$s</string>
+    <string name="eta_chat_send_mode_wait">Wait for this run to finish</string>
+    <string name="eta_chat_send_mode_append">Add to this run</string>
+    <string name="eta_chat_send_mode_stop">Stop and send first</string>
+    <string name="eta_chat_send_mode_hint">Use this mode while running; send normally when idle. Additions with attachments are queued.</string>
 </resources>

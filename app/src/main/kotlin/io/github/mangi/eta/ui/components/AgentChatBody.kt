@@ -550,6 +550,8 @@ private fun AgentChatScaffold(
     onCancelConversationLoading: (() -> Unit)? = null,
     onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
+    var planEvidenceJump by remember(draftKey) { mutableStateOf<SearchJumpUiState?>(null) }
+    var planJumpToken by remember(draftKey) { mutableStateOf(0L) }
     val surfaceColor = MiuixTheme.colorScheme.surface
     val pendingFollowUps by ApprovalFollowUpDispatcher.pending.collectAsStateWithLifecycle()
     val hasAnsweredQuestions = !draftKey.isNullOrBlank() && pendingFollowUps.any { it.conversationKey == draftKey }
@@ -673,7 +675,18 @@ private fun AgentChatScaffold(
                     }
                 }
             }
-            taskPlan?.let { AgentChatTaskPlanCard(it) }
+            taskPlan?.let { plan ->
+                AgentChatTaskPlanCard(
+                    plan = plan,
+                    onOpenEvidence = { evidence ->
+                        evidence.messageId?.let { id ->
+                            planJumpToken += 1
+                            planEvidenceJump = SearchJumpUiState(id, planJumpToken)
+                        }
+                    },
+                    onLoadEarlierEvidence = onLoadEarlierMessages.takeIf { canLoadEarlierMessages },
+                )
+            }
             if (hasAnsweredQuestions) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
@@ -718,6 +731,8 @@ private fun AgentChatScaffold(
                     isStreaming = isStreaming,
                     bottomInset = bottomPadding,
                     conversationKey = draftKey.orEmpty(),
+                    canLoadEarlierMessages = canLoadEarlierMessages,
+                    onLoadEarlierMessages = onLoadEarlierMessages,
                     onSubmit = onSubmit,
                     onCardEditingChanged = { cardInputActive = it },
                     cardEditing = cardInputActive,
@@ -734,8 +749,10 @@ private fun AgentChatScaffold(
                     messageActionsEnabled = !isStreaming && messageEdit == null,
                     editTargetMessageId = messageEdit?.targetMessageId,
                     currentBrowserMessageId = currentBrowserMessageId,
-                    searchJump = searchJump,
-                    onSearchJumpConsumed = onSearchJumpConsumed,
+                    searchJump = planEvidenceJump ?: searchJump,
+                    onSearchJumpConsumed = {
+                        if (planEvidenceJump != null) planEvidenceJump = null else onSearchJumpConsumed()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -748,8 +765,13 @@ private fun AgentChatScaffold(
 
 /** Read-only rendering of the verified projection; UI events never mark a step complete. */
 @Composable
-private fun AgentChatTaskPlanCard(plan: TaskPlanProjection.Model) {
+internal fun AgentChatTaskPlanCard(
+    plan: TaskPlanProjection.Model,
+    onOpenEvidence: (TaskPlanProjection.Evidence) -> Unit = {},
+    onLoadEarlierEvidence: (() -> Unit)? = null,
+) {
     var expanded by remember(plan.runId) { mutableStateOf(false) }
+    var historyExpanded by remember(plan.runId) { mutableStateOf(false) }
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp)).background(MiuixTheme.colorScheme.surface)
@@ -776,17 +798,43 @@ private fun AgentChatTaskPlanCard(plan: TaskPlanProjection.Model) {
                     .verticalScroll(rememberScrollState()).padding(bottom = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                Text(stringResource(R.string.eta_t18_live_source, plan.runId, plan.revision),
+                    style = MiuixTheme.textStyles.footnote2)
                 plan.steps.forEach { step ->
                     Column(modifier = Modifier.fillMaxWidth().testTag("eta_chat_task_plan_step_${step.id}")) {
                         Text(text = stringResource(R.string.eta_chat_plan_step, step.title, taskPlanStatusText(step.status)))
                         if (step.note.isNotBlank()) {
                             Text(text = step.note, style = MiuixTheme.textStyles.footnote2)
                         }
-                        step.evidence.forEach { evidence ->
-                            Text(
-                                text = stringResource(R.string.eta_chat_plan_evidence, evidence),
-                                style = MiuixTheme.textStyles.footnote2,
-                            )
+                        step.evidenceRefs.forEach { evidence ->
+                            val label = stringResource(R.string.eta_chat_plan_evidence, evidence.toolName)
+                            if (evidence.messageId != null) {
+                                EtaTextButton(text = label, onClick = { onOpenEvidence(evidence) },
+                                    modifier = Modifier.testTag("eta_plan_evidence_${evidence.toolCallId}"))
+                            } else {
+                                Text(label, style = MiuixTheme.textStyles.footnote2)
+                                if (onLoadEarlierEvidence != null) {
+                                    EtaTextButton(text = stringResource(R.string.eta_t18_live_load_receipt),
+                                        onClick = onLoadEarlierEvidence,
+                                        modifier = Modifier.testTag("eta_plan_load_${evidence.toolCallId}"))
+                                } else {
+                                    Text(stringResource(R.string.eta_t18_live_outside_window), style = MiuixTheme.textStyles.footnote2)
+                                }
+                            }
+                        }
+                    }
+                }
+                plan.previousPlan?.let { history ->
+                    EtaTextButton(text = stringResource(R.string.eta_t18_live_history),
+                        onClick = { historyExpanded = !historyExpanded },
+                        modifier = Modifier.testTag("eta_plan_history_toggle"))
+                    if (historyExpanded) {
+                        Text(stringResource(R.string.eta_t18_live_source, history.originalRunId, history.continuationRevision),
+                            style = MiuixTheme.textStyles.footnote2)
+                        Text(stringResource(R.string.eta_t18_live_history_readonly), style = MiuixTheme.textStyles.footnote2)
+                        history.plan?.steps?.take(12)?.forEach { old ->
+                            Text(stringResource(R.string.eta_chat_plan_step, old.title.take(160), taskPlanStatusText(old.status)),
+                                style = MiuixTheme.textStyles.footnote2)
                         }
                     }
                 }
@@ -816,6 +864,8 @@ internal fun AgentConversationMessages(
     bottomInset: Dp,
     /** 当前会话 key：审批卡按它做归属过滤，新会话不吃上一会话的卡。 */
     conversationKey: String = "",
+    canLoadEarlierMessages: Boolean = false,
+    onLoadEarlierMessages: () -> Unit = {},
     /** 问答卡选完后要把结果当成一条新用户消息提交，才能推动下一轮。 */
     onSubmit: ((String) -> Unit)? = null,
     /** 卡内是否正在输入：宿主据此收起底部输入框。 */
@@ -909,6 +959,26 @@ internal fun AgentConversationMessages(
         }
     }
     val isUserDragging by scrollState.interactionSource.collectIsDraggedAsState()
+    val canPrepend by rememberUpdatedState(canLoadEarlierMessages)
+    val requestEarlier by rememberUpdatedState(onLoadEarlierMessages)
+    val currentHeadId by rememberUpdatedState(visibleMessages.firstOrNull()?.id)
+    var requestedHeadId by remember(conversationKey) { mutableStateOf<String?>(null) }
+    // Native LazyListState retains the visible message key/offset when rows are prepended.
+    // Initial layout and programmatic jumps never trigger a database page.
+    LaunchedEffect(scrollState, conversationKey) {
+        snapshotFlow {
+            val first = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()
+            val atTop = first?.index == 0 && scrollState.firstVisibleItemScrollOffset == 0
+            Triple(atTop, isUserDragging, currentHeadId)
+        }.distinctUntilChanged().collect { (atTop, dragging, headId) ->
+            if (!atTop || !dragging) requestedHeadId = null
+            if (canPrepend && didJumpToLatest && atTop && dragging && headId != null && requestedHeadId != headId) {
+                requestedHeadId = headId
+                onBottomAnchorChanged(false)
+                requestEarlier()
+            }
+        }
+    }
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
     }
@@ -1227,6 +1297,7 @@ internal fun AgentConversationMessages(
                             onOpenBrowser = onOpenBrowser,
                             currentBrowserMessageId = currentBrowserMessageId,
                             retainedStreamingStates = streamingMarkdownStates,
+                            revealMessageId = highlightedMessageId?.takeIf { entry.containsMessage(it) },
                             modifier = entryModifier,
                         )
                     }

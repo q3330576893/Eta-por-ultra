@@ -88,6 +88,42 @@ internal object AgentRuntimeWire {
     const val MSG_PAUSE = 16
     const val MSG_RESUME = 17
     const val MSG_STEER = 18
+    const val MSG_WITHDRAW_SUPPLEMENT = 19
+    const val MSG_QUERY_SUPPLEMENT = 20
+    const val MSG_SUPPLEMENT_RECEIPT = 21
+    const val KEY_SUPPLEMENT_MESSAGE_ID = "supplement_message_id"
+    private const val KEY_SUPPLEMENT_STATUS = "supplement_status"
+    private const val KEY_SUPPLEMENT_REASON = "supplement_reason"
+
+    fun supplementRequestBundle(
+        messageId: String,
+        conversationId: String,
+        expectedRunId: String,
+        text: String = "",
+    ): Bundle = ackBundle(expectedRunId).apply {
+        putString(KEY_SUPPLEMENT_MESSAGE_ID, messageId)
+        putString(KEY_CONVERSATION_ID, conversationId)
+        putString(KEY_PROMPT, text)
+    }
+
+    fun toBundle(receipt: AgentSupplementReceipt): Bundle = ackBundle(receipt.runId).apply {
+        putString(KEY_SUPPLEMENT_MESSAGE_ID, receipt.messageId)
+        putString(KEY_CONVERSATION_ID, receipt.conversationId)
+        putString(KEY_SUPPLEMENT_STATUS, receipt.status.name)
+        putInt("index", receipt.index)
+        putString(KEY_SUPPLEMENT_REASON, receipt.reasonCode)
+    }
+
+    fun supplementReceiptFromBundle(bundle: Bundle): AgentSupplementReceipt = AgentSupplementReceipt(
+        messageId = bundle.getString(KEY_SUPPLEMENT_MESSAGE_ID).orEmpty(),
+        conversationId = bundle.getString(KEY_CONVERSATION_ID).orEmpty(),
+        runId = runIdFromBundle(bundle),
+        status = runCatching {
+            AgentSupplementStatus.valueOf(bundle.getString(KEY_SUPPLEMENT_STATUS).orEmpty())
+        }.getOrDefault(AgentSupplementStatus.UNCONFIRMED),
+        index = bundle.getInt("index"),
+        reasonCode = bundle.getString(KEY_SUPPLEMENT_REASON).orEmpty(),
+    )
 
     // 组件所在包 = applicationId（正式版 io.github.mangi.eta / 测试版 .beta），随安装身份变。
     private val MODULE_PACKAGE = BuildConfig.APPLICATION_ID
@@ -805,6 +841,11 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "user_supplement_received")
                 putInt("index", event.index)
                 putString("text", event.text)
+                putString(KEY_SUPPLEMENT_MESSAGE_ID, event.messageId)
+                putString(KEY_SUPPLEMENT_STATUS, event.status.name)
+                putString(KEY_RUN_ID, event.runId)
+                putString(KEY_CONVERSATION_ID, event.conversationId)
+                putString(KEY_SUPPLEMENT_REASON, event.reasonCode)
             }
 
             is AgentEvent.ToolStarted -> {
@@ -971,6 +1012,14 @@ internal object AgentRuntimeWire {
         "user_supplement_received" -> AgentEvent.UserSupplementReceived(
             index = bundle.getInt("index"),
             text = bundle.getString("text").orEmpty(),
+            messageId = bundle.getString(KEY_SUPPLEMENT_MESSAGE_ID).orEmpty(),
+            status = if (!bundle.containsKey(KEY_SUPPLEMENT_STATUS)) AgentSupplementStatus.RECEIVED
+                else runCatching {
+                    AgentSupplementStatus.valueOf(bundle.getString(KEY_SUPPLEMENT_STATUS).orEmpty())
+                }.getOrDefault(AgentSupplementStatus.UNCONFIRMED),
+            runId = runIdFromBundle(bundle),
+            conversationId = bundle.getString(KEY_CONVERSATION_ID).orEmpty(),
+            reasonCode = bundle.getString(KEY_SUPPLEMENT_REASON).orEmpty(),
         )
 
         "tool_started" -> AgentEvent.ToolStarted(

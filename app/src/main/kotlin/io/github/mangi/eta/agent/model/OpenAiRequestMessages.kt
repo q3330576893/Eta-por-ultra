@@ -38,6 +38,7 @@ internal object OpenAiRequestMessages {
             for (index in 0 until copied.length()) {
                 val message = copied.optJSONObject(index) ?: continue
                 if (message.optString("role") !in SYSTEM_ROLES) messages.put(message.apply {
+                    stripBlankReasoning()
                     remove("_eta_context_summary")
                     remove("_eta_compacted_users")
                     remove("_eta_summary_through_user")
@@ -64,6 +65,19 @@ internal object OpenAiRequestMessages {
                     ?.let(::add)
             }
         }.joinToString("\n\n")
+
+    /**
+     * 出网幂等兜底：很多 OpenAI-compatible 网关对 `role=assistant` 上的空 `reasoning_content`
+     * （`null`、`""`、纯空白）直接 400，而某些适配器会把上游 reasoning 原样带回历史。
+     * 因此投影层统一剔空，非空推理保持原样（部分推理模型需要回放才能续写）。
+     * 缺失该键不做任何写入，避免给非推理模型凭空添字段。
+     */
+    private fun JSONObject.stripBlankReasoning() {
+        if (!has("reasoning_content")) return
+        // 只保留非空字符串：null / JSON null / 空串 / 纯空白 / 非字符串（历史脏数据）一律剔除。
+        val reasoning = opt("reasoning_content")
+        if (reasoning !is String || reasoning.isBlank()) remove("reasoning_content")
+    }
 
     private val SYSTEM_ROLES = setOf("system")
     private val RESPONSES_INSTRUCTION_ROLES = setOf("system", "developer")

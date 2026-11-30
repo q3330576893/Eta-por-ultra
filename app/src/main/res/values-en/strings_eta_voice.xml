@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ETA-05: distinct copy for "hide (keep running in background)" and "stop". -->
+<resources>
+    <string name="eta_t05_voice_hide">Hide (keep running)</string>
+    <string name="eta_t05_voice_hide_label">Hide</string>
+    <string name="eta_t05_voice_hide_description">Hide the voice window; the task keeps running in the background</string>
+    <string name="eta_t05_voice_stop">Stop</string>
+    <string name="eta_t05_voice_stop_description">Stop the current task and close the voice window</string>
+    <string name="eta_t05_voice_channel">Voice assistant background run</string>
+    <string name="eta_t05_voice_notice_title">Voice assistant task moved to background</string>
+    <string name="eta_t05_voice_notice_text">Open to view the original task progress or result. Stop to end that task.</string>
+    <string name="eta_t05_voice_notice_open">Open</string>
+    <string name="eta_t05_voice_notice_open_description">Open the voice window and reconnect to the original task without restarting it</string>
+    <string name="eta_t05_voice_notice_stop">Stop</string>
+    <string name="eta_t05_voice_notice_stop_description">End the current task and close the voice window</string>
+    <string name="eta_t05_voice_hidden_toast">Voice window hidden. Hiding does not stop the original task; reopen to view its progress or result.</string>
+    <string name="eta_t05_voice_hidden_idle_toast">Voice window hidden</string>
+    <string name="eta_t05_voice_stopped_toast">Task stopped</string>
+</resources>
