@@ -19,6 +19,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,18 +126,26 @@ class AgentConversationPagingStoreTest {
     fun cancelledOlderJobCannotRemoveTheReplacementJobRegistration() = runBlocking {
         seed(3)
         withApp { app, dispatcher, scope ->
-            app.loadEarlierMessages()
-            val old = pageJobs(app).getValue("paged")
-            dispatcher.runNext()
-            assertFalse(old.isCompleted)
-            app.cancelConversationLoading()
-            val replacement = Job(scope.coroutineContext[Job])
-            pageJobs(app)["paged"] = replacement
-            dispatcher.runUntil(old)
+            val storeLock = AgentConversationStore::class.java.getDeclaredField("saveMutex")
+                .apply { isAccessible = true }.get(AgentConversationStore) as Mutex
+            // Keep the real page operation pending until cancellation, regardless of IO speed.
+            storeLock.lock()
+            try {
+                app.loadEarlierMessages()
+                val old = pageJobs(app).getValue("paged")
+                dispatcher.runNext()
+                assertFalse(old.isCompleted)
+                app.cancelConversationLoading()
+                val replacement = Job(scope.coroutineContext[Job])
+                pageJobs(app)["paged"] = replacement
+                dispatcher.runUntil(old)
 
-            assertSame(replacement, pageJobs(app)["paged"])
-            assertTrue(replacement.isActive)
-            assertEquals(listOf("message-2"), app.homeState.messages.map { it.id })
+                assertSame(replacement, pageJobs(app)["paged"])
+                assertTrue(replacement.isActive)
+                assertEquals(listOf("message-2"), app.homeState.messages.map { it.id })
+            } finally {
+                storeLock.unlock()
+            }
         }
     }
 
