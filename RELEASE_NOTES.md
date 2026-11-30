@@ -1,8 +1,20 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.10
+## 本次发布摘要 — v3.5.11
 
-本区记录按用户要求恢复上版界面的回退更新；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录保留原主题与配色的 MCP 页面导航优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.11:start -->
+### v3.5.11
+
+- MCP 服务器页改为顶部固定的「已添加／国内／国外」三栏，滚动到列表底部也可直接点击切换，不必回到入口或滑过整段目录。
+- 默认先显示已添加服务器；国内与国外目录分别保留搜索、场景筛选和滚动位置，切换后可继续浏览。
+- 右上角「＋」继续添加自定义 MCP；服务器详情、目录配置、帮助指引、草稿和连接鉴权流程保持原有行为。
+- 只调整 MCP 页的信息分区与导航，沿用当前颜色、主题、卡片和控件样式，其他页面保持原样。
+- English: MCP servers now has fixed Saved / Domestic / Overseas sections that remain directly tappable while scrolling. Each catalog retains its search, category and scroll position. Existing colors, theme, controls, custom setup, connection and authentication behavior are preserved; other screens are unchanged.
+<!-- eta-release:3.5.11:end -->
+
+## 历史发布
 
 <!-- eta-release:3.5.10:start -->
 ### v3.5.10
@@ -14,8 +26,6 @@
 - 模型序列化回归测试使用固定时间戳，分页取消回归测试使用显式锁同步，消除测试对时钟和 IO 速度的依赖；原断言完整保留，应用实现保持上版不变。
 - English: Revert all Taste UI changes from 3.5.9 and restore the MCP, model/provider, chat, settings and About interfaces from v3.5.8.35, including shared surfaces, controls and copy. Existing features and runtime behavior are preserved. A higher version code and the existing application ID and release certificate support in-place upgrades.
 <!-- eta-release:3.5.10:end -->
-
-## 历史发布
 
 <!-- eta-release:3.5.9:start -->
 ### v3.5.9

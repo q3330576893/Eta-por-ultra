@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_navigation_saved">已添加</string>
+    <string name="mcp_navigation_domestic">国内</string>
+    <string name="mcp_navigation_overseas">国外</string>
+</resources>

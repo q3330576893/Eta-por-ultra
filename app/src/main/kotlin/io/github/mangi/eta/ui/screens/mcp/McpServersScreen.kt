@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -28,7 +29,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +36,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -57,9 +56,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.navigationevent.NavigationEventInfo
-import androidx.navigationevent.compose.NavigationBackHandler
-import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.mcp.McpDiscoveryChange
 import io.github.mangi.eta.agent.mcp.McpEmptyCatalogException
@@ -203,15 +199,7 @@ internal fun McpServersScreen(
     val connectorRequiresGateway = connector?.requiresGateway == true
     // 本地文件类模板：连上去没有任何收益，界面劝阻而不是让用户白填一次地址。
     val connectorNoConnectorNeeded = connector?.noConnectorNeeded == true
-    var discoveryRegion by rememberSaveable { mutableStateOf<McpConnectorRegion?>(null) }
-    val overviewListState = rememberLazyListState()
     val customTemplate = remember { requireNotNull(ConnectorCatalog.byId("custom")) }
-    val discoveryBackState = rememberNavigationEventState(NavigationEventInfo.None)
-    NavigationBackHandler(
-        state = discoveryBackState,
-        isBackEnabled = discoveryRegion != null && !showAdd,
-        onBackCompleted = { discoveryRegion = null },
-    )
 
     fun configure(template: ConnectorCatalog.Template) {
         if (working) return
@@ -232,81 +220,16 @@ internal fun McpServersScreen(
         }
     }
 
-    val region = discoveryRegion
-    if (region != null) {
-        key(region) {
-            McpConnectorDiscoveryPage(
-                region = region,
-                enabled = !working,
-                onBack = { discoveryRegion = null },
-                onCustom = ::configureCustom,
-                onConfigure = ::configure,
-                onGuide = ::openGuide,
-            )
-        }
-    } else {
-        MiuixScaffoldPage(
-            title = stringResource(R.string.route_mcp_servers),
-            onBack = onBack,
-            listState = overviewListState,
-            actions = {
-                IconButton(onClick = ::configureCustom, enabled = !working) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = stringResource(R.string.mcp_discovery_custom_title),
-                    )
-                }
-            },
-        ) {
-            // 发现入口在首屏；主页不再展开整个连接器目录。
-            item(key = "connector-menu") {
-                McpConnectorMenu(
-                    onRegion = { discoveryRegion = it },
-                    onCustom = ::configureCustom,
-                )
-            }
-            item(key = "servers-title") {
-                EtaPreferenceGroupTitle(stringResource(R.string.mcp_configured_servers, servers.size))
-            }
-            if (servers.isEmpty()) {
-                item(key = "servers-empty") {
-                    EtaPreferenceGroup {
-                        ListEmptyState(
-                            title = stringResource(R.string.mcp_empty_title),
-                            summary = stringResource(R.string.mcp_empty_summary),
-                            icon = Icons.Rounded.Hub,
-                            action = {
-                                EtaTextButton(
-                                    text = stringResource(R.string.mcp_add_server),
-                                    onClick = ::configureCustom,
-                                )
-                            },
-                        )
-                    }
-                }
-            } else {
-                servers.forEach { server ->
-                    item(key = "server-${server.id}") {
-                        EtaPreferenceGroup {
-                            EtaArrowPreference(
-                                title = server.name,
-                                summary = when {
-                                    server.tools.isNotEmpty() -> stringResource(
-                                        R.string.mcp_server_row_summary,
-                                        server.activeTools.size,
-                                        server.tools.size,
-                                    )
-                                    server.lastRefreshedAt == null -> "已保存，但从未握手成功 · 点开重试"
-                                    else -> "已保存，服务端没有返回工具 · 点开刷新"
-                                },
-                                onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
+    McpServersContent(
+        servers = servers,
+        enabled = !working,
+        onBack = onBack,
+        onCustom = ::configureCustom,
+        onServer = { onNavigate(AppRoute.McpServerDetail(it.id)) },
+        onConfigure = ::configure,
+        onGuide = ::openGuide,
+        interceptBack = !showAdd,
+    )
 
     EtaWindowDialog(
         show = showAdd,
@@ -537,6 +460,41 @@ internal fun McpConnectorDiscoveryPage(
     onGuide: (ConnectorCatalog.Template) -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
+    McpConnectorCatalogContent(
+        region = region,
+        enabled = enabled,
+        onConfigure = onConfigure,
+        onGuide = onGuide,
+        listState = listState,
+    ) { catalogItems ->
+        MiuixScaffoldPage(
+            title = stringResource(
+                if (region == McpConnectorRegion.DOMESTIC) R.string.mcp_discovery_domestic_short
+                else R.string.mcp_discovery_overseas_short,
+            ),
+            onBack = onBack,
+            listState = listState,
+            compactTitle = true,
+            actions = {
+                IconButton(onClick = onCustom, enabled = enabled) {
+                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.mcp_discovery_custom_title))
+                }
+            },
+            content = catalogItems,
+        )
+    }
+}
+
+/** 新导航与兼容发现页共用同一套搜索、筛选和真实服务卡片。 */
+@Composable
+internal fun McpConnectorCatalogContent(
+    region: McpConnectorRegion,
+    enabled: Boolean,
+    onConfigure: (ConnectorCatalog.Template) -> Unit,
+    onGuide: (ConnectorCatalog.Template) -> Unit,
+    listState: LazyListState,
+    content: @Composable (LazyListScope.() -> Unit) -> Unit,
+) {
     var query by rememberSaveable(region) { mutableStateOf("") }
     var category by rememberSaveable(region) { mutableStateOf<ConnectorCatalog.Category?>(null) }
     val regionTemplates = remember(region) {
@@ -551,20 +509,7 @@ internal fun McpConnectorDiscoveryPage(
     val scope = rememberCoroutineScope()
     fun resetScroll() { scope.launch { listState.scrollToItem(0) } }
 
-    MiuixScaffoldPage(
-        title = stringResource(
-            if (region == McpConnectorRegion.DOMESTIC) R.string.mcp_discovery_domestic_short
-            else R.string.mcp_discovery_overseas_short,
-        ),
-        onBack = onBack,
-        listState = listState,
-        compactTitle = true,
-        actions = {
-            IconButton(onClick = onCustom, enabled = enabled) {
-                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.mcp_discovery_custom_title))
-            }
-        },
-    ) {
+    content {
         item(key = "connector-search") {
             TextField(
                 value = query,
@@ -1101,12 +1046,15 @@ private fun refreshNoteFor(
     }
 }
 
-/** 仅用于国内 / 全部范围切换；服务选择统一放在发现卡片。 */
+/** 导航与目录筛选共用现有颜色和触控尺寸，导航标签允许自然换行。 */
 @Composable
-private fun ConnectorFilterChip(
+internal fun ConnectorFilterChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
+    textAlign: TextAlign? = null,
 ) {
     val container by animateColorAsState(
         targetValue = if (selected) MiuixTheme.colorScheme.primary.copy(alpha = 0.12f) else Color.Transparent,
@@ -1117,7 +1065,11 @@ private fun ConnectorFilterChip(
         text = text,
         style = MiuixTheme.textStyles.footnote1,
         color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
-        modifier = Modifier
+        textAlign = textAlign,
+        softWrap = true,
+        maxLines = Int.MAX_VALUE,
+        overflow = TextOverflow.Clip,
+        modifier = modifier
             .semantics { this.selected = selected }
             .heightIn(min = 48.dp)
             .squircleBorder(
@@ -1126,7 +1078,7 @@ private fun ConnectorFilterChip(
                 cornerRadius = 16.dp,
             )
             .squircleSurface(color = container, cornerRadius = 16.dp)
-            .clickable(role = Role.RadioButton, onClick = onClick)
+            .clickable(role = role, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 14.dp),
     )
 }

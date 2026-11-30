@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_navigation_saved">Added</string>
+    <string name="mcp_navigation_domestic">Domestic</string>
+    <string name="mcp_navigation_overseas">Overseas</string>
+</resources>
