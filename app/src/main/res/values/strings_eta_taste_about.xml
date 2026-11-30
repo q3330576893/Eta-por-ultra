@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="eta_taste_about_mcp_title">MCP 连接与工具管理更清楚</string>
-    <string name="eta_taste_about_mcp_summary">已有连接优先；添加、认证、检查与工具授权按操作顺序组织。</string>
-    <string name="eta_taste_about_models_title">模型信息与操作分层</string>
-    <string name="eta_taste_about_models_summary">窄屏和大字体下完整显示名称、能力及导入差异，操作自然换行。</string>
-    <string name="eta_taste_about_theme_title">统一原生界面</string>
-    <string name="eta_taste_about_theme_summary">统一卡片、文字与触控尺寸，保留主题色、深色、纯黑和模糊偏好。</string>
-</resources>

@@ -11,9 +11,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
@@ -27,7 +29,7 @@ import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.blur.textureBlur
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** Settings descendants share one material context; other cards retain their own surface. */
+/** Only settings page descendants opt in; shared chat cards keep their original material. */
 internal val LocalSettingsGlassActive = staticCompositionLocalOf { false }
 
 @Immutable
@@ -55,18 +57,21 @@ internal fun etaSettingsGlassPalette(): EtaSettingsGlassPalette {
     val colors = MiuixTheme.colorScheme
     val dark = colors.background.luminance() < 0.5f
     return EtaSettingsGlassPalette(
-        background = colors.background,
-        surfaceTint = colors.surface.copy(alpha = 0.94f),
-        emphasizedTint = colors.surface.copy(alpha = 0.98f),
-        fallbackSurface = colors.surface.copy(alpha = 1f),
-        outline = colors.onSurface.copy(alpha = if (dark) 0.10f else 0.06f),
-        shadow = Color.Black.copy(alpha = if (dark) 0.12f else 0.04f),
+        background = if (dark) Color(0xFF101622) else Color(0xFFEEF3FA),
+        surfaceTint = if (dark) Color(0xB3242D40) else Color(0xA6FFFFFF),
+        emphasizedTint = if (dark) Color(0xD12B354C) else Color(0xD1FFFFFF),
+        fallbackSurface = if (dark) Color(0xF2242C3B) else Color(0xF5FFFFFF),
+        outline = if (dark) Color(0x35DDE8FF) else Color(0xD9FFFFFF),
+        shadow = if (dark) Color(0x33000000) else Color(0x1A374875),
         onSurface = colors.onSurface,
         secondaryText = colors.onSurfaceVariantSummary,
     )
 }
 
-/** Only the neutral background is sampled. Text and nested cards never enter the backdrop. */
+/**
+ * Static source-backed material. The sampled layer contains only the background sibling below:
+ * never the scaffold, a card, or its text. Nesting reuses the nearest source rather than recording it.
+ */
 @Composable
 internal fun EtaSettingsGlassPage(content: @Composable () -> Unit) {
     if (LocalSettingsGlassActive.current) {
@@ -74,27 +79,64 @@ internal fun EtaSettingsGlassPage(content: @Composable () -> Unit) {
         return
     }
     val palette = etaSettingsGlassPalette()
+    val dark = palette.background.luminance() < 0.5f
     val blurEnabled = LocalBlurEnabled.current && isRuntimeShaderSupported()
     val backdrop = if (blurEnabled) rememberLayerBackdrop { drawContent() } else null
+    val context = SettingsGlassContext(backdrop, palette)
     CompositionLocalProvider(
         LocalSettingsGlassActive provides true,
-        LocalSettingsGlassContext provides SettingsGlassContext(backdrop, palette),
+        LocalSettingsGlassContext provides context,
     ) {
         Box(Modifier.fillMaxSize()) {
             Box(
-                Modifier.matchParentSize()
+                Modifier
+                    .matchParentSize()
                     .then(if (backdrop != null) Modifier.layerBackdrop(backdrop) else Modifier)
-                    .background(palette.background),
+                    .drawWithCache {
+                        val wash = Brush.linearGradient(
+                            colors = if (dark) {
+                                listOf(Color(0xFF101622), Color(0xFF1C2034), Color(0xFF172637))
+                            } else {
+                                listOf(Color(0xFFF1F6FC), Color(0xFFE9EDF9), Color(0xFFF2F5FC))
+                            },
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height),
+                        )
+                        val radius = maxOf(size.width * 0.82f, size.height * 0.46f).coerceAtLeast(1f)
+                        val blueCenter = Offset(size.width * 0.02f, size.height * 0.14f)
+                        val lilacCenter = Offset(size.width * 0.94f, size.height * 0.48f)
+                        val blue = Brush.radialGradient(
+                            listOf(
+                                if (dark) Color(0x553B74AC) else Color(0x757CBDF3),
+                                Color.Transparent,
+                            ),
+                            center = blueCenter,
+                            radius = radius,
+                        )
+                        val lilac = Brush.radialGradient(
+                            listOf(
+                                if (dark) Color(0x4D8272B7) else Color(0x70B9A9EC),
+                                Color.Transparent,
+                            ),
+                            center = lilacCenter,
+                            radius = radius * 1.08f,
+                        )
+                        onDrawBehind {
+                            drawRect(wash)
+                            drawCircle(blue, radius, blueCenter)
+                            drawCircle(lilac, radius * 1.08f, lilacCenter)
+                        }
+                    },
             )
             content()
         }
     }
 }
 
-/** Soft separation, not a tinted decorative layer; the blur preference remains effective. */
+/** Material-only modifier: blur draws a sampled background and leaves child content sharp. */
 @Composable
 internal fun Modifier.etaSettingsGlass(
-    shape: Shape = RoundedCornerShape(EtaDesign.Radius.LG),
+    shape: Shape = RoundedCornerShape(24.dp),
     emphasized: Boolean = false,
 ): Modifier {
     val context = LocalSettingsGlassContext.current ?: return this
@@ -103,9 +145,11 @@ internal fun Modifier.etaSettingsGlass(
         Modifier.textureBlur(
             backdrop = context.backdrop,
             shape = shape,
-            blurRadius = if (emphasized) 24f else 16f,
+            blurRadius = if (emphasized) 32f else 24f,
             colors = BlurColors(
-                blendColors = listOf(BlendColorEntry(if (emphasized) palette.emphasizedTint else palette.surfaceTint)),
+                blendColors = listOf(
+                    BlendColorEntry(if (emphasized) palette.emphasizedTint else palette.surfaceTint),
+                ),
             ),
         )
     } else {
@@ -113,7 +157,7 @@ internal fun Modifier.etaSettingsGlass(
     }
     return this
         .shadow(
-            elevation = if (emphasized) 2.dp else 1.dp,
+            elevation = if (emphasized) 8.dp else 4.dp,
             shape = shape,
             clip = false,
             ambientColor = palette.shadow,
@@ -121,10 +165,16 @@ internal fun Modifier.etaSettingsGlass(
         )
         .clip(shape)
         .then(material)
-        .border(width = 0.5.dp, color = palette.outline, shape = shape)
+        .border(
+            width = 1.dp,
+            brush = Brush.linearGradient(
+                listOf(palette.outline, palette.outline.copy(alpha = palette.outline.alpha * 0.3f)),
+            ),
+            shape = shape,
+        )
 }
 
-/** Navigation uses the same surface without a second card boundary or shadow. */
+/** Edge-to-edge top bars share the source without a card shadow or a rounded clipping boundary. */
 @Composable
 internal fun EtaSettingsGlassNavigation(content: @Composable () -> Unit) {
     val context = LocalSettingsGlassContext.current
@@ -135,9 +185,11 @@ internal fun EtaSettingsGlassNavigation(content: @Composable () -> Unit) {
     val modifier = if (context.backdrop != null) {
         Modifier.textureBlur(
             backdrop = context.backdrop,
-            shape = RectangleShape,
-            blurRadius = 20f,
-            colors = BlurColors(blendColors = listOf(BlendColorEntry(context.palette.surfaceTint))),
+            shape = androidx.compose.ui.graphics.RectangleShape,
+            blurRadius = 28f,
+            colors = BlurColors(
+                blendColors = listOf(BlendColorEntry(context.palette.surfaceTint)),
+            ),
         )
     } else {
         Modifier.background(context.palette.fallbackSurface)

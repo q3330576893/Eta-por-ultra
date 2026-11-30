@@ -64,7 +64,7 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 import top.yukonga.miuix.kmp.window.WindowListPopup
 
 internal val ChatInputPopupMargin = 8.dp
-internal val ChatInputActionSize = 48.dp
+internal val ChatInputActionSize = 40.dp
 internal val ChatInputActionIconSize = 24.dp
 
 @Composable

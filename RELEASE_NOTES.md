@@ -1,8 +1,20 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.9
+## 本次发布摘要 — v3.5.10
 
-本区记录 3.5.9 系列的界面变化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。设计与原生验证范围见 `docs/design/20261130-native-ui.md` 和 `docs/design/20261130-native-ui-validation.md`。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录按用户要求恢复上版界面的回退更新；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.10:start -->
+### v3.5.10
+
+- 撤回 3.5.9 引入的全部 Taste UI 调整，MCP 连接器、模型与提供商、聊天、设置和关于页恢复为 v3.5.8.35 的界面。
+- 共用主题表面、玻璃效果、配色、卡片、按钮、间距、文字层级及相关界面文案一并恢复；移除本轮新增的 Taste 专用组件与资源。
+- 保留 v3.5.8.35 已有功能、运行逻辑、认证和权限配置；应用源码与资源目录逐文件恢复到该正式版对应提交。
+- 使用递增的版本号与 versionCode，并沿用原应用 ID 和正式签名，供已安装 3.5.9 的用户覆盖升级。
+- English: Revert all Taste UI changes from 3.5.9 and restore the MCP, model/provider, chat, settings and About interfaces from v3.5.8.35, including shared surfaces, controls and copy. Existing features and runtime behavior are preserved. A higher version code and the existing application ID and release certificate support in-place upgrades.
+<!-- eta-release:3.5.10:end -->
+
+## 历史发布
 
 <!-- eta-release:3.5.9:start -->
 ### v3.5.9
@@ -15,8 +27,6 @@
 - 聊天消息操作、输入工具及逐条回执统一触控尺寸；回执正文自然换行，状态、原消息和操作分层，三种发送模式与子智能体定向语义保持一致。
 - English: 3.5.9 refines the native interface across settings, MCP, model management and chat with neutral surfaces, the chosen accent, clearer hierarchy, larger touch targets and layouts that adapt to narrow screens and larger fonts. Existing connection, permission, import, receipt and runtime semantics are retained.
 <!-- eta-release:3.5.9:end -->
-
-## 历史发布
 
 <!-- eta-release:3.5.8:start -->
 ### v3.5.8

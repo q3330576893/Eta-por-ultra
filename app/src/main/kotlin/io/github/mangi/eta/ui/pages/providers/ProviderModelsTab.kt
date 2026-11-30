@@ -26,8 +26,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -68,16 +66,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
@@ -554,7 +551,7 @@ internal fun ProviderModelsTab(
                             EtaPreferenceDivider(hasLeading = false)
                             Text(
                                 text = it,
-                                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                                style = MiuixTheme.textStyles.footnote2,
                                 color = if (it.startsWith(context.getString(R.string.page_fail_3e3c80))) StatusError else StatusSuccess,
                                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
                             )
@@ -578,7 +575,7 @@ internal fun ProviderModelsTab(
                 )
                 Text(
                     text = stringResource(R.string.eta_model_filters_search_help),
-                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
                 )
@@ -877,8 +874,9 @@ private fun selectionFade(delayMillis: Int = 0) =
     tween<Float>(SelectionMotionMillis / 2, delayMillis = delayMillis, easing = LinearEasing)
 
 /**
- * 多选模式的吸顶编辑栏：数量单独成行，取消和全选共享下一行。
- * 大字体下数量不与动作争夺宽度；两侧与列表内容对齐，并保留 48dp 触控高度。
+ * 多选模式的吸顶编辑栏：取消在左、已选数量居中、全选在右。
+ * 两侧都用文字并与列表正文、勾选框对齐到同一左右边缘（分组外边距加行内边距）；
+ * 点击区向外扩出，视觉边缘不变。
  */
 @Composable
 private fun ModelSelectionHeader(
@@ -890,36 +888,32 @@ private fun ModelSelectionHeader(
     modifier: Modifier = Modifier,
 ) {
     val edge = EtaPreferenceDefaults.SidePadding + 16.dp
-    Column(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .background(MiuixTheme.colorScheme.surface)
-            .padding(horizontal = edge - SelectionHeaderTouchInset, vertical = 8.dp),
+            .padding(horizontal = edge - SelectionHeaderTouchInset, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        SelectionHeaderAction(
+            text = stringResource(R.string.action_cancel),
+            color = MiuixTheme.colorScheme.onSurface,
+            enabled = true,
+            onClick = onExit,
+        )
         Text(
             text = pluralStringResource(R.plurals.provider_models_selected, selectedCount, selectedCount),
             style = MiuixTheme.textStyles.headline1,
             color = MiuixTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = SelectionHeaderTouchInset),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.weight(1f),
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SelectionHeaderAction(
-                text = stringResource(R.string.action_cancel),
-                color = MiuixTheme.colorScheme.onSurface,
-                enabled = true,
-                onClick = onExit,
-            )
-            SelectionHeaderAction(
-                text = stringResource(if (allVisibleSelected) R.string.page_select_none_ba20eb else R.string.page_select_all_3e44b2),
-                color = MiuixTheme.colorScheme.primary,
-                enabled = enabled,
-                onClick = onToggleAll,
-            )
-        }
+        SelectionHeaderAction(
+            text = stringResource(if (allVisibleSelected) R.string.page_select_none_ba20eb else R.string.page_select_all_3e44b2),
+            color = MiuixTheme.colorScheme.primary,
+            enabled = enabled,
+            onClick = onToggleAll,
+        )
     }
 }
 
@@ -934,11 +928,11 @@ private fun SelectionHeaderAction(
         text = text,
         style = MiuixTheme.textStyles.body1,
         color = if (enabled) color else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
+        maxLines = 1,
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick)
-            .sizeIn(minHeight = 48.dp)
-            .padding(horizontal = SelectionHeaderTouchInset, vertical = 12.dp),
+            .padding(horizontal = SelectionHeaderTouchInset, vertical = 10.dp),
     )
 }
 
@@ -993,7 +987,7 @@ private fun ModelDeleteBar(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ModelListItem(
+private fun ModelListItem(
     model: Model,
     enabled: Boolean,
     isSelected: Boolean,
@@ -1015,7 +1009,7 @@ internal fun ModelListItem(
         animationSpec = tween(durationMillis = 160),
         label = "model_row_tint",
     )
-    BoxWithConstraints(
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .drawBehind { drawRect(rowTint) }
@@ -1026,77 +1020,63 @@ internal fun ModelListItem(
                     if (selectionMode) onToggleChecked() else onEnterSelection()
                 },
             )
-            .padding(16.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val stackActions = maxWidth < 360.dp || LocalDensity.current.fontScale >= 1.5f
-        val identity: @Composable (Modifier) -> Unit = { identityModifier ->
-            Column(modifier = identityModifier.testTag("provider_model_identity:${model.id}")) {
-                Text(
-                    text = model.displayName,
-                    style = MiuixTheme.textStyles.headline1,
-                )
-                Text(
-                    text = model.modelId,
-                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 8.dp),
-                ) {
-                    capabilityTags(model).forEach { tag -> TagChip(text = tag) }
-                    if (isSelected) {
-                        TagChip(text = stringResource(R.string.ui_current_25e74d), tone = TagChipTone.Emphasized)
-                    }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = model.displayName,
+                style = MiuixTheme.textStyles.headline1,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = model.modelId,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(top = 6.dp),
+            ) {
+                capabilityTags(model).forEach { tag ->
+                    TagChip(text = tag)
+                }
+                if (isSelected) {
+                    TagChip(text = stringResource(R.string.ui_current_25e74d), tone = TagChipTone.Emphasized)
                 }
             }
         }
-        val actions: @Composable () -> Unit = {
-            if (selectionMode) {
-                Checkbox(
-                    state = if (checked) ToggleableState.On else ToggleableState.Off,
-                    onClick = onToggleChecked,
-                    enabled = enabled,
-                    modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
-                )
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEdit,
-                        enabled = enabled,
-                        modifier = Modifier.size(48.dp).testTag("provider_model_edit:${model.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Tune,
-                            contentDescription = stringResource(R.string.ui_edit_model_parameters_ba4864),
-                            tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    }
-                    IconButton(
-                        onClick = onSetCurrent,
-                        enabled = enabled,
-                        modifier = Modifier.size(48.dp).testTag("provider_model_select:${model.id}"),
-                    ) {
-                        Icon(
-                            imageVector = if (isSelected) Icons.Rounded.Check else Icons.Rounded.RadioButtonUnchecked,
-                            contentDescription = if (isSelected) context.getString(R.string.page_current_model_a0af8f) else context.getString(R.string.page_set_as_current_model_183d7d),
-                            tint = if (isSelected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantActions,
-                        )
-                    }
-                }
-            }
-        }
-        if (stackActions) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                identity(Modifier.fillMaxWidth())
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) { actions() }
-            }
+        if (selectionMode) {
+            Checkbox(
+                state = if (checked) ToggleableState.On else ToggleableState.Off,
+                onClick = onToggleChecked,
+                enabled = enabled,
+            )
         } else {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                identity(Modifier.weight(1f))
-                actions()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onEdit, enabled = enabled) {
+                    Icon(
+                        imageVector = Icons.Rounded.Tune,
+                        contentDescription = stringResource(R.string.ui_edit_model_parameters_ba4864),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                }
+                IconButton(onClick = onSetCurrent, enabled = enabled) {
+                    Icon(
+                        imageVector = if (isSelected) Icons.Rounded.Check
+                            else Icons.Rounded.RadioButtonUnchecked,
+                        contentDescription = if (isSelected) context.getString(R.string.page_current_model_a0af8f) else context.getString(R.string.page_set_as_current_model_183d7d),
+                        tint = if (isSelected) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                        },
+                    )
+                }
             }
         }
     }
@@ -1181,7 +1161,6 @@ private fun ModelEditDialog(
                     .scrollEndHaptic()
                     .verticalScroll(rememberScrollState()),
             ) {
-                ProviderFieldHeading(stringResource(R.string.eta_taste_provider_model_identity), Modifier.padding(bottom = 12.dp))
                 TextField(
                     value = displayName,
                     onValueChange = { onDraftChange(draft.copy(displayName = it)) },
@@ -1202,8 +1181,7 @@ private fun ModelEditDialog(
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                Spacer(modifier = Modifier.height(24.dp))
-                ProviderFieldHeading(stringResource(R.string.eta_taste_provider_context_title), Modifier.padding(bottom = 12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 TextField(
                     value = contextWindowOverrideText,
                     onValueChange = { value -> onDraftChange(draft.copy(contextWindowOverrideText = value.filter(Char::isDigit))) },
@@ -1244,7 +1222,7 @@ private fun ModelEditDialog(
                             stringResource(R.string.provider_context_window_value, formatCompactTokenCount(contextValue))
                         else -> stringResource(R.string.provider_context_window_usage)
                     },
-                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                    style = MiuixTheme.textStyles.footnote2,
                     color = if (contextError != null && contextWindowOverrideText.isNotBlank()) {
                         StatusError
                     } else {
@@ -1290,7 +1268,7 @@ private fun ModelEditDialog(
                                     },
                                 )
                             },
-                            style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                            style = MiuixTheme.textStyles.footnote2,
                             color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                             modifier = Modifier.padding(top = 2.dp),
                         )
@@ -1331,7 +1309,7 @@ private fun ModelEditDialog(
                 Text(
                     text = if (nativeGemini) "Gemini 原生连接只发送已确认支持的思考档位。"
                         else stringResource(R.string.ui_only_check_the_ranges_actually_supported_by_the_mode_2c343d),
-                    style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
@@ -1354,7 +1332,7 @@ private fun ModelEditDialog(
                 EtaPreferenceDivider(hasLeading = false)
                 Spacer(modifier = Modifier.height(12.dp))
                 ModelCapabilityProvenancePanel(visionPreview)
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 ModelCapabilityProbePanel(
                     provider = probeProvider,
                     entryId = model.id,
@@ -1376,17 +1354,17 @@ private fun ModelEditDialog(
                 error?.let { message ->
                     Text(
                         text = message,
-                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                        style = MiuixTheme.textStyles.footnote2,
                         color = StatusError,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
                 if (reasoningOverrideActive || onDelete != null) {
-                    // 次要操作换行承接大字体，并保留独立触控区域。
-                    FlowRow(
+                    // 文字链接保持轻量外观，但点击区扩展到 40dp 高，避免在弹窗底部误触。
+                    Row(
                         modifier = Modifier.padding(top = 4.dp).offset(x = (-4).dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         if (reasoningOverrideActive) {
                             Text(
@@ -1399,8 +1377,7 @@ private fun ModelEditDialog(
                                         enabled = !isSaving,
                                         onClick = ::resetAutomaticReasoning,
                                     )
-                                    .sizeIn(minHeight = 48.dp)
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
                             )
                         }
                         onDelete?.let { delete ->
@@ -1411,8 +1388,7 @@ private fun ModelEditDialog(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(enabled = !isSaving, onClick = delete)
-                                    .sizeIn(minHeight = 48.dp)
-                                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                                    .padding(horizontal = 8.dp, vertical = 10.dp),
                             )
                         }
                     }
@@ -1484,7 +1460,7 @@ internal fun VisionRoutingPanel(
             else -> stringResource(R.string.vision_router_target, target!!.providerName, target!!.model,
                 selected!!.providerId, selected!!.entryId)
         },
-        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+        style = MiuixTheme.textStyles.footnote2,
     )
     io.github.mangi.eta.ui.components.EtaTextButton(
         text = stringResource(R.string.vision_router_use_current),

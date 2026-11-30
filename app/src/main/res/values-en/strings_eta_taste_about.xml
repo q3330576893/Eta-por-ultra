@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="eta_taste_about_mcp_title">Clearer MCP connections and tools</string>
-    <string name="eta_taste_about_mcp_summary">Saved connections come first. Setup, authentication, checks and tool access follow their working order.</string>
-    <string name="eta_taste_about_models_title">Model details and actions, separated</string>
-    <string name="eta_taste_about_models_summary">Names, capabilities and import changes stay readable on narrow screens and with larger fonts.</string>
-    <string name="eta_taste_about_theme_title">A consistent native interface</string>
-    <string name="eta_taste_about_theme_summary">Consistent cards, text and touch targets retain your accent, dark mode, pure black and blur preferences.</string>
-</resources>

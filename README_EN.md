@@ -22,14 +22,9 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
-The **3.5.9 series** refines the native interface across MCP, model management, chat and settings. The release pipeline updates the download panel with the signed build version, source commit and checksum.
+The **3.5.10 series** reverts all Taste UI changes introduced in 3.5.9 at the user's request. Every native interface returns to **v3.5.8.35**, including MCP, model management, chat, settings, shared visual components and interface copy. The release pipeline updates the download panel with the signed build version, source commit and checksum.
 
-- Neutral surfaces and the chosen accent unify cards, controls and text while retaining dynamic colors, dark mode, pure black and blur preferences.
-- MCP puts saved connections first and orders setup, authentication, checks and tool access around the task. Historical catalogs remain distinct from live connection state.
-- Model names, IDs and capability labels wrap naturally. Actions move below the details on narrow screens or with larger fonts; imports show old and new values separately.
-- Primary chat and settings actions use consistent touch targets, and receipts separate the original message, status and available actions.
-
-See the [native design brief](docs/design/20261130-native-ui.md) and [UI validation record](docs/design/20261130-native-ui-validation.md) for scope and evidence. The core 3.5.8 features below are retained; the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) records their implementation and remaining device checks.
+Application source and resources are restored file-for-file from the v3.5.8.35 source commit. A higher version code and the existing release certificate support in-place upgrades. The core features below are retained; the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) records their implementation and remaining device checks.
 
 - Chat offers explicit queue, append-to-current-run, and stop-then-prioritize actions. Supplement receipts distinguish received from added to context, support withdrawal before application, and retain the same message ID when delivery is uncertain.
 - Large conversations load the latest 200 messages first and page backward. Checkpoint recovery folds changes in the background while preserving drafts and concurrent run updates.

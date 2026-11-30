@@ -452,7 +452,7 @@ private fun UserMessageBubble(
                         if (isEditing) {
                             Modifier.squircleBorder(
                                 width = 1.dp,
-                                color = MiuixTheme.colorScheme.primary,
+                                color = EtaDesign.Brand.Indigo,
                                 cornerRadius = 20.dp,
                             )
                         } else {
@@ -583,21 +583,21 @@ private fun UserMessageActionRow(
                 modifier = Modifier.padding(end = 4.dp),
             )
         }
-        IconButton(onClick = onCopy, enabled = actionsEnabled, minWidth = 48.dp, minHeight = 48.dp) {
+        IconButton(onClick = onCopy, enabled = actionsEnabled, minWidth = 30.dp, minHeight = 30.dp) {
             Icon(
                 imageVector = Icons.Rounded.ContentCopy,
                 contentDescription = stringResource(R.string.ui_copy_4edd1d),
                 modifier = Modifier.size(18.dp),
             )
         }
-        IconButton(onClick = onEdit, enabled = mutationActionsEnabled, minWidth = 48.dp, minHeight = 48.dp) {
+        IconButton(onClick = onEdit, enabled = mutationActionsEnabled, minWidth = 30.dp, minHeight = 30.dp) {
             Icon(
                 imageVector = Icons.Rounded.Edit,
                 contentDescription = stringResource(R.string.ui_edit_a7f814),
                 modifier = Modifier.size(18.dp),
             )
         }
-        IconButton(onClick = onDelete, enabled = mutationActionsEnabled, minWidth = 48.dp, minHeight = 48.dp) {
+        IconButton(onClick = onDelete, enabled = mutationActionsEnabled, minWidth = 30.dp, minHeight = 30.dp) {
             Icon(
                 imageVector = Icons.Rounded.Delete,
                 contentDescription = stringResource(R.string.ui_delete_3755f5),
@@ -605,7 +605,7 @@ private fun UserMessageActionRow(
             )
         }
         onFork?.let { fork ->
-            IconButton(onClick = fork, enabled = mutationActionsEnabled, minWidth = 48.dp, minHeight = 48.dp) {
+            IconButton(onClick = fork, enabled = mutationActionsEnabled, minWidth = 30.dp, minHeight = 30.dp) {
                 Icon(
                     imageVector = Icons.Rounded.AccountTree,
                     contentDescription = stringResource(R.string.action_new_branch),
@@ -994,8 +994,8 @@ private val ChatCardCorner = 12.dp
 private const val ChatCardOutlineAlpha = 0.5f
 
 /** 回答操作按钮的触控尺寸；行整体左移半个尺寸减去图标半宽，使图标落在工作过程图标的中心线上。 */
-internal val AnswerActionSize = 48.dp
-private val AnswerActionCenterOffset = (AnswerActionSize - 16.dp) / 2
+internal val AnswerActionSize = 36.dp
+private val AnswerActionCenterOffset = 11.dp
 
 /** 回答下方的轻量操作：图标显式着色，因此禁用态需要自己换成禁用色，否则看起来仍可点。 */
 @Composable

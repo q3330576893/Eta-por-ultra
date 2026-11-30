@@ -9,10 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.mcp.McpFailureKind
 import io.github.mangi.eta.agent.mcp.McpHealthAttempt
@@ -20,7 +18,8 @@ import io.github.mangi.eta.agent.mcp.McpHealthOperation
 import io.github.mangi.eta.agent.mcp.McpHealthRecord
 import io.github.mangi.eta.agent.mcp.McpHealthStage
 import io.github.mangi.eta.agent.mcp.McpHealthStatus
-import io.github.mangi.eta.ui.components.EtaDesign
+import io.github.mangi.eta.ui.components.EtaPreferenceDefaults
+import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.InlineAlert
 import io.github.mangi.eta.ui.components.InlineAlertLevel
 import java.text.DateFormat
@@ -43,110 +42,46 @@ internal fun McpConnectionHealthPanel(
 ) {
     val resources = LocalResources.current
     val running = record?.latest?.running == true
-    val authenticationFailure = !running && record?.latest?.failureKind == McpFailureKind.AUTHENTICATION
-    val retry = record?.latest?.status in setOf(
-        McpHealthStatus.FAILED, McpHealthStatus.CANCELLED, McpHealthStatus.INTERRUPTED,
-    )
-    val noteStyle = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp)
-    val noteColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     Column(
-        verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.MD),
-        modifier = Modifier.fillMaxWidth().padding(EtaDesign.Space.LG).testTag("mcp-health-panel"),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 12.dp),
     ) {
-        Text(
-            text = stringResource(R.string.mcp_health_title),
-            style = MiuixTheme.textStyles.body1.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
-        )
+        Text(stringResource(R.string.mcp_health_title), style = MiuixTheme.textStyles.body1)
+        // Actions precede diagnostics; a long failed response never pushes recovery below a fixed viewport.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (running) {
+                EtaTextButton(text = stringResource(R.string.mcp_health_cancel), onClick = onCancel)
+            } else {
+                EtaTextButton(text = stringResource(if (record?.latest?.status in setOf(McpHealthStatus.FAILED,
+                        McpHealthStatus.CANCELLED, McpHealthStatus.INTERRUPTED)) R.string.mcp_health_retry
+                    else R.string.mcp_health_test), enabled = !busy, onClick = onTest)
+                EtaTextButton(text = stringResource(R.string.mcp_health_refresh), enabled = !busy, onClick = onRefresh)
+            }
+            if (record?.latest?.failureKind == McpFailureKind.AUTHENTICATION && !running) {
+                EtaTextButton(text = stringResource(R.string.mcp_health_fix_credentials), enabled = !busy, onClick = onCredentials)
+            }
+            if (record != null) EtaTextButton(text = stringResource(R.string.mcp_health_copy), onClick = onCopy)
+        }
+        Text(stringResource(R.string.mcp_health_test_hint), style = MiuixTheme.textStyles.footnote2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+        Text(stringResource(R.string.mcp_health_catalog, catalogCount,
+            catalogUpdatedAt?.let(::healthTime) ?: stringResource(R.string.mcp_health_never)),
+            style = MiuixTheme.textStyles.footnote2)
         if (record == null) {
             InlineAlert(stringResource(R.string.mcp_health_not_tested), level = InlineAlertLevel.Info)
         } else {
             if (record.stale) InlineAlert(stringResource(R.string.mcp_health_stale), level = InlineAlertLevel.Warning)
-            Text(
-                text = healthRecovery(resources, record.latest),
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 16.sp),
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-        }
-        // The next useful action comes first; running checks always retain a visible cancel action.
-        McpPrimaryButton(
-            text = stringResource(when {
-                running -> R.string.mcp_health_cancel
-                authenticationFailure -> R.string.mcp_health_fix_credentials
-                retry -> R.string.mcp_health_retry
-                else -> R.string.mcp_health_test
-            }),
-            onClick = when {
-                running -> onCancel
-                authenticationFailure -> onCredentials
-                else -> onTest
-            },
-            enabled = running || !busy,
-            modifier = Modifier.testTag("mcp-health-primary"),
-        )
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-            verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-        ) {
-            if (!running) {
-                if (authenticationFailure) {
-                    McpSecondaryButton(
-                        text = stringResource(R.string.mcp_health_retry),
-                        enabled = !busy,
-                        onClick = onTest,
-                        modifier = Modifier.testTag("mcp-health-test"),
-                    )
-                }
-                McpSecondaryButton(
-                    text = stringResource(R.string.mcp_health_refresh),
-                    enabled = !busy,
-                    onClick = onRefresh,
-                    modifier = Modifier.testTag("mcp-health-refresh"),
-                )
-            }
-            if (record != null) {
-                McpSecondaryButton(
-                    text = stringResource(R.string.mcp_health_copy),
-                    onClick = onCopy,
-                    modifier = Modifier.testTag("mcp-health-copy"),
-                )
-            }
-        }
-        Text(stringResource(R.string.mcp_health_test_hint), style = noteStyle, color = noteColor)
-        Text(
-            text = stringResource(
-                R.string.mcp_health_catalog, catalogCount,
-                catalogUpdatedAt?.let(::healthTime) ?: stringResource(R.string.mcp_health_never),
-            ),
-            style = noteStyle,
-            color = noteColor,
-        )
-        if (record != null) {
-            Text(
-                text = stringResource(R.string.eta_taste_mcp_diagnostics_section),
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 16.sp, fontWeight = FontWeight.Medium),
-                modifier = Modifier.padding(top = EtaDesign.Space.SM),
-            )
-            Text(healthAttemptSummary(resources, record.latest), style = noteStyle, color = noteColor)
-            record.lastSuccess?.let {
-                Text(stringResource(R.string.mcp_health_last_success, healthTime(it.endedAt ?: it.startedAt)),
-                    style = noteStyle, color = noteColor)
-            }
-            record.lastFailure?.let {
-                Text(stringResource(R.string.mcp_health_last_failure, healthTime(it.endedAt ?: it.startedAt)),
-                    style = noteStyle, color = noteColor)
-            }
+            Text(healthAttemptSummary(resources, record.latest), style = MiuixTheme.textStyles.body2)
+            Text(healthRecovery(resources, record.latest), style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            record.lastSuccess?.let { Text(stringResource(R.string.mcp_health_last_success, healthTime(it.endedAt ?: it.startedAt)),
+                style = MiuixTheme.textStyles.footnote2) }
+            record.lastFailure?.let { Text(stringResource(R.string.mcp_health_last_failure, healthTime(it.endedAt ?: it.startedAt)),
+                style = MiuixTheme.textStyles.footnote2) }
             record.latest.phases.forEach { phase ->
-                Text(
-                    text = stringResource(
-                        R.string.mcp_health_phase,
-                        resources.getString(healthStageLabel(phase.stage)),
-                        resources.getString(healthStatusLabel(phase.status)),
-                        phase.durationMs?.toString() ?: "—",
-                    ),
-                    style = noteStyle,
-                    color = noteColor,
-                )
+                Text(stringResource(R.string.mcp_health_phase, resources.getString(healthStageLabel(phase.stage)),
+                    resources.getString(healthStatusLabel(phase.status)),
+                    phase.durationMs?.toString() ?: "—"), style = MiuixTheme.textStyles.footnote2)
             }
         }
     }

@@ -51,7 +51,10 @@ internal object EtaPreferenceDefaults {
 internal fun EtaPreferenceTheme(content: @Composable () -> Unit) {
     val colors = MiuixTheme.colorScheme
     val appearance = LocalAppearanceSettings.current
+    val dark = colors.background.luminance() < 0.5f
     val pageColors = colors.copy(
+        background = if (dark) Color(0xFF101622) else Color(0xFFEEF3FA),
+        surface = if (dark) Color(0xFF202938) else Color(0xFFFAFCFF),
         primary = if (appearance.monetEnabled) colors.primary else EtaPreferenceColors.Blue,
     )
     MiuixTheme(colors = pageColors, content = content)
@@ -71,15 +74,11 @@ internal fun EtaPreferenceGroup(
 internal fun EtaPreferenceGroupTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        modifier = modifier.padding(
-            start = EtaPreferenceDefaults.SidePadding,
-            end = EtaPreferenceDefaults.SidePadding,
-            top = EtaDesign.Space.LG,
-            bottom = EtaDesign.Space.SM,
-        ),
+        modifier = modifier.padding(start = 30.dp, end = 30.dp, top = 12.dp, bottom = 8.dp),
         style = MiuixTheme.textStyles.subtitle.copy(
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            letterSpacing = 0.2.sp,
         ),
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
     )
@@ -95,12 +94,12 @@ internal fun EtaPreferenceIcon(
     val colors = MiuixTheme.colorScheme
     val tileColor = if (tint == colors.onBackground) colors.primary else tint
     val disabledColor = colors.disabledOnSurface
-    val glyphColor = if (tileColor.luminance() > 0.45f) colors.onSurface else tileColor
+    val glyphColor = if (tileColor.luminance() > 0.52f) Color(0xFF17243B) else Color.White
     Box(
         modifier = modifier
             .size(EtaPreferenceDefaults.IconSize)
             .background(
-                color = if (enabled) tileColor.copy(alpha = 0.10f) else disabledColor.copy(alpha = 0.08f),
+                color = if (enabled) tileColor else disabledColor.copy(alpha = 0.16f),
                 shape = RoundedCornerShape(7.dp),
             ),
         contentAlignment = Alignment.Center,

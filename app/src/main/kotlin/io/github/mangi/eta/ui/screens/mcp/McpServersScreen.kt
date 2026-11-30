@@ -17,7 +17,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
@@ -50,6 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigationevent.NavigationEventInfo
@@ -78,6 +83,7 @@ import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
+import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.components.InlineAlert
 import io.github.mangi.eta.ui.components.InlineAlertLevel
@@ -191,6 +197,12 @@ internal fun McpServersScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val selectedConnectorId = draft.connectorId
     val connector = selectedConnectorId?.let { ConnectorCatalog.byId(it) }
+    val connectorHint = connector?.hint
+    val connectorCredentialHint = connector?.credentialHint?.takeIf { it.isNotBlank() }
+    // 选中的模板是不是「服务方只给 REST/Bot API，必须自建网关」：决定提示语气与错误解读。
+    val connectorRequiresGateway = connector?.requiresGateway == true
+    // 本地文件类模板：连上去没有任何收益，界面劝阻而不是让用户白填一次地址。
+    val connectorNoConnectorNeeded = connector?.noConnectorNeeded == true
     var discoveryRegion by rememberSaveable { mutableStateOf<McpConnectorRegion?>(null) }
     val overviewListState = rememberLazyListState()
     val customTemplate = remember { requireNotNull(ConnectorCatalog.byId("custom")) }
@@ -246,6 +258,13 @@ internal fun McpServersScreen(
                 }
             },
         ) {
+            // 发现入口在首屏；主页不再展开整个连接器目录。
+            item(key = "connector-menu") {
+                McpConnectorMenu(
+                    onRegion = { discoveryRegion = it },
+                    onCustom = ::configureCustom,
+                )
+            }
             item(key = "servers-title") {
                 EtaPreferenceGroupTitle(stringResource(R.string.mcp_configured_servers, servers.size))
             }
@@ -257,7 +276,7 @@ internal fun McpServersScreen(
                             summary = stringResource(R.string.mcp_empty_summary),
                             icon = Icons.Rounded.Hub,
                             action = {
-                                McpPrimaryButton(
+                                EtaTextButton(
                                     text = stringResource(R.string.mcp_add_server),
                                     onClick = ::configureCustom,
                                 )
@@ -266,23 +285,26 @@ internal fun McpServersScreen(
                     }
                 }
             } else {
-                mcpServersForDisplay(servers).forEach { server ->
+                servers.forEach { server ->
                     item(key = "server-${server.id}") {
-                        McpServerSummaryCard(
-                            server = server,
-                            onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
-                        )
+                        EtaPreferenceGroup {
+                            EtaArrowPreference(
+                                title = server.name,
+                                summary = when {
+                                    server.tools.isNotEmpty() -> stringResource(
+                                        R.string.mcp_server_row_summary,
+                                        server.activeTools.size,
+                                        server.tools.size,
+                                    )
+                                    server.lastRefreshedAt == null -> "已保存，但从未握手成功 · 点开重试"
+                                    else -> "已保存，服务端没有返回工具 · 点开刷新"
+                                },
+                                onClick = { onNavigate(AppRoute.McpServerDetail(server.id)) },
+                            )
+                        }
                     }
                 }
             }
-            // 先管理已有连接，再进入地区目录或自定义添加。
-            item(key = "connector-menu") {
-                McpConnectorMenu(
-                    onRegion = { discoveryRegion = it },
-                    onCustom = ::configureCustom,
-                )
-            }
-
         }
     }
 
@@ -302,24 +324,129 @@ internal fun McpServersScreen(
                     .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
             ) {
-                McpConnectorFormFields(
-                    draft = draft,
-                    connector = connector,
-                    working = working,
-                    error = error,
-                    onDraftChange = { draft = it },
-                    onGuide = ::openGuide,
+                connector?.let { selected ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        ConnectorBrandIcon(selected.badge, selected.brandColor, enabled = !working)
+                        Text(
+                            text = connectorSetupLabel(selected),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.primary,
+                        )
+                    }
+                    if (selected.guideUrl.isNotBlank()) {
+                        EtaTextButton(
+                            text = stringResource(R.string.mcp_discovery_guide),
+                            onClick = { openGuide(selected) },
+                        )
+                    }
+                }
+                // 端点为空的模板不会自动带出地址：明确告诉用户这里要自己填，而不是留个空输入框。
+                // 需要网关的模板把「为什么必须自建」讲在前面，用户才不会去粘官方 API 地址。
+                if (connector?.endpoint?.isEmpty() == true && !connectorNoConnectorNeeded) {
+                    InlineAlert(
+                        text = if (connectorRequiresGateway) {
+                            stringResource(R.string.mcp_discovery_gateway_required)
+                        } else {
+                            stringResource(R.string.mcp_discovery_instance_required)
+                        },
+                        level = InlineAlertLevel.Warning,
+                    )
+                }
+                if (connectorNoConnectorNeeded) {
+                    InlineAlert(
+                        text = stringResource(R.string.mcp_discovery_local_tools_hint),
+                        level = InlineAlertLevel.Info,
+                    )
+                }
+                // 粘了官方 API 域名时当场点出来，不必等一次必然失败的连接。
+                val gatewayHostHint = remember(url) { McpGatewayGuide.hintForEndpoint(url) }
+                gatewayHostHint?.let { hint ->
+                    InlineAlert(text = hint, level = InlineAlertLevel.Warning)
+                }
+                connectorHint?.let { hint ->
+                    Text(
+                        text = hint,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                // 凭据获取指引：只讲去哪里拿、需要什么权限，绝不预置任何凭据。
+                connectorCredentialHint?.let { credential ->
+                    Text(
+                        text = credential,
+                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                TextField(
+                    value = name,
+                    onValueChange = { draft = draft.copy(name = it) },
+                    label = stringResource(R.string.mcp_server_name),
+                    singleLine = true,
+                    enabled = !working,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                TextField(
+                    value = url,
+                    onValueChange = { draft = draft.copy(url = it) },
+                    label = stringResource(R.string.mcp_server_url),
+                    singleLine = true,
+                    enabled = !working,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                // 地址校验是纯本地判断：填错立刻说清原因，不必等连接失败才发现。
+                if (url.isNotBlank()) {
+                    urlCheck.error?.let { reason ->
+                        InlineAlert(text = reason, level = InlineAlertLevel.Error)
+                    }
+                    urlCheck.warning?.let { note ->
+                        InlineAlert(text = note, level = InlineAlertLevel.Warning)
+                    }
+                }
+                TextField(
+                    value = token,
+                    onValueChange = { draft = draft.withToken(it) },
+                    label = stringResource(
+                        if (connector?.let { McpAuthorizationType.queryParameterName(it.authorization) } != null) {
+                            R.string.mcp_discovery_api_key
+                        } else {
+                            R.string.mcp_discovery_access_token
+                        },
+                    ),
+                    singleLine = true,
+                    enabled = !working,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                connector?.let { McpAuthorizationType.queryParameterName(it.authorization) }?.let { parameter ->
+                    Text(
+                        text = stringResource(R.string.mcp_discovery_query_key_hint, parameter),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                }
+                error?.let {
+                    Text(
+                        text = it,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                }
             }
             MiuixDialogActions(
                 modifier = Modifier.padding(top = 16.dp),
                 confirmText = if (working) {
                     stringResource(R.string.mcp_connecting)
                 } else {
-                    stringResource(R.string.eta_taste_mcp_connect_and_save)
+                    stringResource(R.string.mcp_add_server)
                 },
                 confirmEnabled = !working && urlCheck.isValid,
-                onCancel = { if (!working) showAdd = false },
+                onCancel = { showAdd = false },
                 onConfirm = {
                     val normalizedName = name.trim()
                     val normalizedUrl = url.trim()
@@ -470,7 +597,7 @@ internal fun McpConnectorDiscoveryPage(
         item(key = "connector-conditions") {
             Text(
                 text = stringResource(R.string.mcp_health_region_help),
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
+                style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 8.dp),
             )
@@ -482,7 +609,7 @@ internal fun McpConnectorDiscoveryPage(
                         title = stringResource(R.string.mcp_discovery_empty_title),
                         summary = stringResource(R.string.mcp_discovery_empty_summary),
                         action = {
-                            McpSecondaryButton(
+                            EtaTextButton(
                                 text = stringResource(R.string.mcp_discovery_show_all),
                                 onClick = { query = ""; category = null; resetScroll() },
                             )
@@ -569,7 +696,25 @@ internal fun McpServerDetailScreen(
             }
             return@MiuixScaffoldPage
         }
-        item(key = "connection-control") {
+        item(key = "health") {
+            McpConnectionHealthPanel(
+                record = health, catalogCount = server.tools.size, catalogUpdatedAt = server.lastRefreshedAt,
+                busy = working,
+                onTest = { checks.start(serverId, McpHealthOperation.TEST) },
+                onRefresh = { checks.start(serverId, McpHealthOperation.REFRESH) },
+                onCancel = { checks.cancel(serverId) },
+                onCredentials = { showToken = true },
+                onCopy = {
+                    health?.let { record ->
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(ClipData.newPlainText("MCP", mcpHealthSafeReport(resources, record)))
+                        Toast.makeText(context, R.string.mcp_health_copied, Toast.LENGTH_SHORT).show()
+                    }
+                },
+            )
+        }
+        item(key = "server") {
+            EtaPreferenceGroupTitle(stringResource(R.string.mcp_server_settings))
             EtaPreferenceGroup {
                 EtaSwitchPreference(
                     title = stringResource(R.string.mcp_enable_server),
@@ -581,158 +726,8 @@ internal fun McpServerDetailScreen(
                         }
                     },
                 )
-            }
-        }
-        item(key = "health") {
-            EtaPreferenceGroup {
-                McpConnectionHealthPanel(
-                    record = health, catalogCount = server.tools.size, catalogUpdatedAt = server.lastRefreshedAt,
-                    busy = working,
-                    onTest = { checks.start(serverId, McpHealthOperation.TEST) },
-                    onRefresh = { checks.start(serverId, McpHealthOperation.REFRESH) },
-                    onCancel = { checks.cancel(serverId) },
-                    onCredentials = { showToken = true },
-                    onCopy = {
-                        health?.let { record ->
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("MCP", mcpHealthSafeReport(resources, record)))
-                            Toast.makeText(context, R.string.mcp_health_copied, Toast.LENGTH_SHORT).show()
-                        }
-                    },
-                )
-            }
-        }
-        item(key = "connection-notices") {
-            refreshNote?.let { note ->
-                // 放在卡片外：卡片里的 InlineAlert 会被 EtaPreferenceGroup 的内边距裁掉。
-                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
-                    InlineAlert(text = note, level = InlineAlertLevel.Info)
-                }
-            }
-            // 地址指向官方 REST/Bot API 时，无论有没有工具都当场点破：
-            // 这类地址永远连不上 MCP，光靠刷新解决不了，必须换成自建网关。
-            McpGatewayGuide.hintForEndpoint(server.url)?.let { hint ->
-                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
-                    InlineAlert(text = hint, level = InlineAlertLevel.Warning)
-                }
-            }
-        }
-        item(key = "tool-actions") {
-            val current = server
-            if (current.tools.isNotEmpty()) {
-                fun enable(names: Set<String>) {
-                    val toAdd = names.filter { it !in current.enabledToolNames }.toSet()
-                    if (toAdd.isEmpty()) return
-                    val risky = current.tools.filter { it.name in toAdd && it.readOnlyHint != true }
-                    if (risky.isEmpty()) {
-                        scope.launch(Dispatchers.IO) {
-                            McpServerRepository.setToolsEnabled(serverId, toAdd, true)
-                        }
-                    } else {
-                        pendingBulk = PendingBulk(toAdd, risky)
-                    }
-                }
 
-                val readOnly = current.tools.filter { it.readOnlyHint == true }.map { it.name }.toSet()
-                val writable = current.tools.map { it.name }.toSet() - readOnly
-                EtaPreferenceGroupTitle(stringResource(R.string.eta_taste_mcp_tools_section))
-                EtaCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = EtaPreferenceDefaults.SidePadding),
-                    insideMargin = EtaDesign.Insets.Card,
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM)) {
-                        Text(
-                            text = stringResource(R.string.eta_taste_mcp_tools_hint),
-                            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        )
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-                            verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-                        ) {
-                            McpSecondaryButton(text = stringResource(R.string.eta_taste_mcp_enable_read_only, readOnly.size), onClick = { enable(readOnly) })
-                            McpSecondaryButton(
-                                text = stringResource(R.string.eta_taste_mcp_clear_selection),
-                                onClick = {
-                                    scope.launch(Dispatchers.IO) {
-                                        McpServerRepository.setToolsEnabled(
-                                            serverId,
-                                            current.tools.map { it.name },
-                                            false,
-                                        )
-                                    }
-                                },
-                            )
-                            if (isGitHubServer(current)) {
-                                McpSecondaryButton(
-                                    text = stringResource(R.string.eta_taste_mcp_github_preset),
-                                    onClick = { enable(githubPresetNames(current.tools)) },
-                                )
-                            }
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-                            verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.SM),
-                        ) {
-                            toolGroups(current.tools).forEach { group ->
-                                McpSecondaryButton(
-                                    text = "${group.label}（${group.names.size}）",
-                                    onClick = { enable(group.names) },
-                                )
-                            }
-                            if (writable.isNotEmpty()) {
-                                McpSecondaryButton(text = stringResource(R.string.eta_taste_mcp_enable_writable, writable.size), onClick = { enable(writable) })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "tools") {
-            EtaPreferenceGroupTitle(stringResource(R.string.mcp_tools_count, server.tools.size))
-            EtaPreferenceGroup {
-                if (server.tools.isEmpty()) {
-                    // 「从没握手成功」与「握手成功但服务端没有工具」是两种完全不同的处境：
-                    // 前者是地址/网关问题，后者是服务方没发布工具，混成一句话用户无从下手。
-                    val neverHandshook = server.lastRefreshedAt == null
-                    ListEmptyState(
-                        title = stringResource(R.string.mcp_no_tools),
-                        summary = if (neverHandshook) {
-                            stringResource(R.string.eta_taste_mcp_no_handshake_tools_hint)
-                        } else {
-                            stringResource(R.string.mcp_refresh_tools_hint)
-                        },
-                        icon = Icons.Rounded.Refresh,
-                    )
-                } else {
-                    server.tools.forEachIndexed { index, tool ->
-                        if (index > 0) EtaPreferenceDivider(hasLeading = false)
-                        val checked = tool.name in server.enabledToolNames
-                        EtaSwitchPreference(
-                            title = tool.title.ifBlank { tool.name },
-                            summary = toolSummary(tool),
-                            checked = checked,
-                            onCheckedChange = { enabled ->
-                                if (enabled && tool.readOnlyHint != true) {
-                                    pendingRiskyTool = tool
-                                } else {
-                                    scope.launch(Dispatchers.IO) {
-                                        McpServerRepository.setToolEnabled(serverId, tool.name, enabled)
-                                    }
-                                }
-                            },
-                        )
-                    }
-                }
-            }
-        }
-        item(key = "server") {
-            EtaPreferenceGroupTitle(stringResource(R.string.eta_taste_mcp_advanced_section))
-            EtaPreferenceGroup {
+                EtaPreferenceDivider(hasLeading = false)
                 EtaArrowPreference(
                     title = stringResource(R.string.mcp_update_token),
                     summary = stringResource(
@@ -768,6 +763,120 @@ internal fun McpServerDetailScreen(
                             disabledColor = MiuixTheme.colorScheme.disabledOnSurface,
                         ),
                     )
+                }
+            }
+            refreshNote?.let { note ->
+                // 放在卡片外：卡片里的 InlineAlert 会被 EtaPreferenceGroup 的内边距裁掉。
+                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
+                    InlineAlert(text = note, level = InlineAlertLevel.Info)
+                }
+            }
+            // 地址指向官方 REST/Bot API 时，无论有没有工具都当场点破：
+            // 这类地址永远连不上 MCP，光靠刷新解决不了，必须换成自建网关。
+            McpGatewayGuide.hintForEndpoint(server.url)?.let { hint ->
+                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
+                    InlineAlert(text = hint, level = InlineAlertLevel.Warning)
+                }
+            }
+        }
+        item(key = "tool-actions") {
+            val current = server
+            if (current.tools.isNotEmpty()) {
+                fun enable(names: Set<String>) {
+                    val toAdd = names.filter { it !in current.enabledToolNames }.toSet()
+                    if (toAdd.isEmpty()) return
+                    val risky = current.tools.filter { it.name in toAdd && it.readOnlyHint != true }
+                    if (risky.isEmpty()) {
+                        scope.launch(Dispatchers.IO) {
+                            McpServerRepository.setToolsEnabled(serverId, toAdd, true)
+                        }
+                    } else {
+                        pendingBulk = PendingBulk(toAdd, risky)
+                    }
+                }
+
+                val readOnly = current.tools.filter { it.readOnlyHint == true }.map { it.name }.toSet()
+                val writable = current.tools.map { it.name }.toSet() - readOnly
+                EtaPreferenceGroupTitle("快捷勾选")
+                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        EtaTextButton(text = "全选只读（${readOnly.size}）", onClick = { enable(readOnly) })
+                        EtaTextButton(
+                            text = "清空",
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    McpServerRepository.setToolsEnabled(
+                                        serverId,
+                                        current.tools.map { it.name },
+                                        false,
+                                    )
+                                }
+                            },
+                        )
+                        if (isGitHubServer(current)) {
+                            EtaTextButton(
+                                text = "GitHub 常用预设",
+                                onClick = { enable(githubPresetNames(current.tools)) },
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        toolGroups(current.tools).forEach { group ->
+                            EtaTextButton(
+                                text = "${group.label}（${group.names.size}）",
+                                onClick = { enable(group.names) },
+                            )
+                        }
+                        if (writable.isNotEmpty()) {
+                            EtaTextButton(text = "可写（${writable.size}）", onClick = { enable(writable) })
+                        }
+                    }
+                }
+            }
+        }
+        item(key = "tools") {
+            EtaPreferenceGroupTitle(stringResource(R.string.mcp_tools_count, server.tools.size))
+            EtaPreferenceGroup {
+                if (server.tools.isEmpty()) {
+                    // 「从没握手成功」与「握手成功但服务端没有工具」是两种完全不同的处境：
+                    // 前者是地址/网关问题，后者是服务方没发布工具，混成一句话用户无从下手。
+                    val neverHandshook = server.lastRefreshedAt == null
+                    ListEmptyState(
+                        title = stringResource(R.string.mcp_no_tools),
+                        summary = if (neverHandshook) {
+                            "还没有成功握手过：检查地址是否指向 MCP 端点（多数平台需要自建网关），" +
+                                "确认后点右上角刷新"
+                        } else {
+                            stringResource(R.string.mcp_refresh_tools_hint)
+                        },
+                        icon = Icons.Rounded.Refresh,
+                    )
+                } else {
+                    server.tools.forEachIndexed { index, tool ->
+                        if (index > 0) EtaPreferenceDivider(hasLeading = false)
+                        val checked = tool.name in server.enabledToolNames
+                        EtaSwitchPreference(
+                            title = tool.title.ifBlank { tool.name },
+                            summary = toolSummary(tool),
+                            checked = checked,
+                            onCheckedChange = { enabled ->
+                                if (enabled && tool.readOnlyHint != true) {
+                                    pendingRiskyTool = tool
+                                } else {
+                                    scope.launch(Dispatchers.IO) {
+                                        McpServerRepository.setToolEnabled(serverId, tool.name, enabled)
+                                    }
+                                }
+                            },
+                        )
+                    }
                 }
             }
         }
@@ -891,7 +1000,7 @@ internal fun McpServerDetailScreen(
             server?.let { McpAuthorizationType.queryParameterName(it.authorizationType) }?.let { parameter ->
                 Text(
                     text = stringResource(R.string.mcp_discovery_query_key_hint, parameter),
-                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
+                    style = MiuixTheme.textStyles.footnote2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
             }
@@ -1006,7 +1115,7 @@ private fun ConnectorFilterChip(
     )
     Text(
         text = text,
-        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 13.sp),
+        style = MiuixTheme.textStyles.footnote1,
         color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
         modifier = Modifier
             .semantics { this.selected = selected }
@@ -1032,54 +1141,59 @@ private fun ConnectorServiceCard(
     EtaCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = EtaPreferenceDefaults.SidePadding)
-            .padding(bottom = EtaDesign.Space.SM),
-        insideMargin = EtaDesign.Insets.Card,
+            .padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 4.dp),
+        onClick = if (enabled) onConfigure else null,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.MD)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(EtaDesign.Space.MD),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ConnectorServiceIcon(enabled)
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(EtaDesign.Space.XS),
-                ) {
+                ConnectorBrandIcon(template.badge, template.brandColor, enabled)
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = template.name,
-                        style = MiuixTheme.textStyles.body1.copy(fontSize = 16.sp, fontWeight = FontWeight.SemiBold),
+                        style = MiuixTheme.textStyles.body1,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
                         text = connectorPurpose(template.category),
-                        style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
+                        style = MiuixTheme.textStyles.footnote2,
                         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     )
                 }
             }
             Text(
                 text = template.hint,
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 16.sp),
-                color = MiuixTheme.colorScheme.onSurface,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+
+
             )
             Text(
                 text = connectorSetupLabel(template),
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 13.sp),
-                color = if (template.requiresGateway) MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    else MiuixTheme.colorScheme.primary,
+                style = MiuixTheme.textStyles.footnote1,
+                color = if (template.requiresGateway) {
+                    MiuixTheme.colorScheme.onSurfaceVariantSummary
+                } else {
+                    MiuixTheme.colorScheme.primary
+                },
             )
-            McpPrimaryButton(
-                text = stringResource(R.string.mcp_discovery_configure),
-                onClick = onConfigure,
-                enabled = enabled,
-            )
-            if (template.guideUrl.isNotBlank()) {
-                McpSecondaryButton(
-                    text = stringResource(R.string.mcp_discovery_guide),
-                    onClick = onGuide,
-                    modifier = Modifier.fillMaxWidth(),
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                EtaTextButton(
+                    text = stringResource(R.string.mcp_discovery_configure),
+                    onClick = onConfigure,
+                    enabled = enabled,
                 )
+                if (template.guideUrl.isNotBlank()) {
+                    EtaTextButton(
+                        text = stringResource(R.string.mcp_discovery_guide),
+                        onClick = onGuide,
+                    )
+                }
             }
         }
     }
@@ -1116,7 +1230,7 @@ private fun connectorPurpose(category: ConnectorCatalog.Category): String = stri
 
 /** 与目录的 setupLabel 同一条件顺序，文案交给资源保持三语言同步。 */
 @Composable
-internal fun connectorSetupLabel(template: ConnectorCatalog.Template): String = stringResource(
+private fun connectorSetupLabel(template: ConnectorCatalog.Template): String = stringResource(
     when {
         template.noConnectorNeeded -> R.string.mcp_discovery_setup_local
         template.requiresGateway -> R.string.mcp_discovery_setup_gateway
@@ -1126,23 +1240,35 @@ internal fun connectorSetupLabel(template: ConnectorCatalog.Template): String = 
     },
 )
 
-/** A semantic service icon keeps names readable without miniature, recreated brand marks. */
+/**
+ * 连接器品牌图标：品牌色圆角方块 + 白色短标识。
+ *
+ * 尺寸固定 20dp 让整排胶囊图标对齐；标识 1~2 字符用 9sp、3 字符用 7sp，
+ * 保证「PDF」「XL」这类三字母标识不溢出方块。禁用时整体降低不透明度。
+ */
 @Composable
-private fun ConnectorServiceIcon(enabled: Boolean) {
+private fun ConnectorBrandIcon(
+    badge: String,
+    brandColor: Long,
+    enabled: Boolean,
+) {
+    val label = badge.ifBlank { "?" }.take(3)
+    val brand = Color(brandColor).let { if (enabled) it else it.copy(alpha = 0.45f) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .squircleSurface(
-                color = MiuixTheme.colorScheme.primary.copy(alpha = if (enabled) 0.10f else 0.05f),
-                cornerRadius = EtaDesign.Radius.SM,
-            )
-            .size(40.dp),
+            .squircleSurface(color = brand, cornerRadius = 6.dp)
+            .size(EtaDesign.Size.IconSm),
     ) {
-        Icon(
-            imageVector = Icons.Rounded.Hub,
-            contentDescription = null,
-            tint = if (enabled) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            modifier = Modifier.size(24.dp),
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2.copy(
+                fontSize = if (label.length >= 3) 7.sp else 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            ),
+            color = Color.White,
+            maxLines = 1,
         )
     }
 }
@@ -1150,7 +1276,6 @@ private fun ConnectorServiceIcon(enabled: Boolean) {
 private data class ToolGroupSpec(val label: String, val names: Set<String>)
 
 /** 按名字前缀把工具归类，给「一键勾选」用。 */
-@Composable
 private fun toolGroups(tools: List<McpToolDefinition>): List<ToolGroupSpec> {
     fun match(vararg keys: String) = tools
         .filter { tool -> keys.any { tool.name.contains(it) } }
@@ -1159,9 +1284,9 @@ private fun toolGroups(tools: List<McpToolDefinition>): List<ToolGroupSpec> {
     return listOf(
         ToolGroupSpec("Issue", match("issue")),
         ToolGroupSpec("PR", match("pull_request")),
-        ToolGroupSpec(stringResource(R.string.eta_taste_mcp_group_repository), match("repo", "file", "branch", "commit", "gist")),
+        ToolGroupSpec("仓库与文件", match("repo", "file", "branch", "commit", "gist")),
         ToolGroupSpec("Actions", match("workflow", "actions", "check")),
-        ToolGroupSpec(stringResource(R.string.eta_taste_mcp_group_search), match("search")),
+        ToolGroupSpec("搜索", match("search")),
     ).filter { it.names.isNotEmpty() }
 }
 

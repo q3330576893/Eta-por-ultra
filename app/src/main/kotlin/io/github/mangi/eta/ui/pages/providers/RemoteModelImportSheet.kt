@@ -1,10 +1,7 @@
 package io.github.mangi.eta.ui.pages.providers
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -32,7 +30,6 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.repository.RemoteModelCatalog
@@ -44,6 +41,7 @@ import top.yukonga.miuix.kmp.basic.InputField
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.overlay.OverlayBottomSheet
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** The exact local snapshot and bound remote response that the user is reviewing. */
@@ -97,16 +95,12 @@ internal fun RemoteModelImportContent(
     val density = LocalDensity.current
     val sheetHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } * 0.72f
     Column(Modifier.fillMaxWidth().height(sheetHeight).navigationBarsPadding().testTag("catalog_diff_preview")) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = stringResource(R.string.eta_t20_catalog_counts, pending.diff.added.size, pending.diff.updated.size, pending.diff.removed.size),
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            )
-            Text(
-                text = stringResource(R.string.eta_taste_provider_import_summary),
-                style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
             )
             TextButton(
                 text = stringResource(if (allVisibleSelected) R.string.page_select_none_ba20eb else R.string.page_select_all_3e44b2),
@@ -114,16 +108,15 @@ internal fun RemoteModelImportContent(
                     val ids = visible.mapTo(mutableSetOf()) { it.modelId }
                     selectedIds = ArrayList(if (allVisibleSelected) selected - ids else selected + ids)
                 },
-                enabled = enabled && visible.isNotEmpty(), minWidth = 0.dp, minHeight = 48.dp,
-                modifier = Modifier.align(Alignment.End),
+                enabled = enabled && visible.isNotEmpty(), minWidth = 0.dp, minHeight = 32.dp,
                 colors = ButtonDefaults.textButtonColorsPrimary(),
-                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             )
         }
         InputField(
             query = query, onQueryChange = { query = it }, onSearch = {}, expanded = false,
             onExpandedChange = {}, label = stringResource(R.string.ui_search_model_df5586),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 6.dp),
         )
         LazyColumn(contentPadding = PaddingValues(vertical = 4.dp), modifier = Modifier.weight(1f).fillMaxWidth()) {
             if (visible.isEmpty()) item(key = "empty") {
@@ -145,7 +138,7 @@ internal fun RemoteModelImportContent(
                 else stringResource(R.string.eta_t20_catalog_apply_selection, selected.size),
             onClick = { onConfirm(selected) }, enabled = enabled && selected.isNotEmpty(),
             colors = ButtonDefaults.textButtonColorsPrimary(),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 12.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 8.dp, bottom = 12.dp),
         )
     }
 }
@@ -159,35 +152,28 @@ private fun RemoteModelDiffRow(entry: ModelCatalogDiffEntry, checked: Boolean, e
         else -> R.string.eta_t20_catalog_updated
     })
     Row(
-        Modifier.fillMaxWidth()
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+            .squircleSurface(color = Color.Transparent, cornerRadius = 12.dp)
             .clickable(enabled = enabled, onClick = onToggle)
-            .padding(16.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            Text(model.displayName.ifBlank { entry.modelId }, style = MiuixTheme.textStyles.body1)
-            FlowRow(Modifier.padding(top = 8.dp, bottom = 8.dp)) { TagChip(kind) }
-            Text(entry.modelId, style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp), color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
+            Text("$kind · ${model.displayName.ifBlank { entry.modelId }}", style = MiuixTheme.textStyles.body2)
+            Text(entry.modelId, style = MiuixTheme.textStyles.footnote2)
             if (entry.incomingModel == null) {
-                Text(stringResource(R.string.eta_t20_catalog_offline_hint), style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp))
+                Text(stringResource(R.string.eta_t20_catalog_offline_hint), style = MiuixTheme.textStyles.footnote2)
             }
             entry.changedFields.forEach { field ->
-                Column(Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(catalogFieldLabel(field), style = MiuixTheme.textStyles.body1)
-                    Text(
-                        stringResource(R.string.eta_taste_provider_import_before, catalogFieldValue(entry.existingModel, field)),
-                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Text(
-                        stringResource(R.string.eta_taste_provider_import_after, catalogFieldValue(entry.incomingModel, field)),
-                        style = MiuixTheme.textStyles.body2.copy(fontSize = 13.sp),
-                    )
-                }
+                Text(
+                    text = "${catalogFieldLabel(field)}: ${catalogFieldValue(entry.existingModel, field)} → ${catalogFieldValue(entry.incomingModel, field)}",
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
             }
         }
         Spacer(Modifier.width(12.dp))
-        Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, enabled = enabled, modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), onClick = { if (enabled) onToggle() })
+        Checkbox(state = if (checked) ToggleableState.On else ToggleableState.Off, onClick = { if (enabled) onToggle() })
     }
 }
 
