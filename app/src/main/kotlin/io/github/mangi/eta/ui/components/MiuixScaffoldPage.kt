@@ -97,6 +97,7 @@ fun MiuixScaffold(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     actions: @Composable RowScope.() -> Unit = {},
+    compactTitle: Boolean = false,
     content: @Composable (
         paddingValues: PaddingValues,
         scrollBehavior: ScrollBehavior,
@@ -112,7 +113,7 @@ fun MiuixScaffold(
                 topBar = {
                     EtaSettingsGlassNavigation {
                         BrandedTopBar(
-                            compactTitle = false,
+                            compactTitle = compactTitle,
                             title = title,
                             scrollBehavior = scrollBehavior,
                             navigationIcon = { MiuixBackButton(onClick = onBack) },

@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.screens.mcp
 import io.github.mangi.eta.data.model.McpServerSetting
 import io.github.mangi.eta.data.model.McpToolDefinition
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,6 +77,29 @@ class McpServersSearchTest {
             .copy(enabled = false)
         val servers = listOf(first, excluded, disabled, first)
         assertSameServers(listOf(first, disabled, first), filterConfiguredMcpServers(servers, " shared "))
+    }
+
+    @Test
+    fun displayHostExcludesCredentialsPathQueryAndFragment() {
+        assertEquals(
+            "api.example.test",
+            mcpServerDisplayHost(
+                "https://alice:secret@api.example.test:8443/private/mcp?token=query-secret#fragment",
+            ),
+        )
+    }
+
+    @Test
+    fun displayHostParsesIpv6LiteralWithPortAndOmitsThePort() {
+        assertEquals("[2001:db8::1]", mcpServerDisplayHost("https://[2001:db8::1]:9443/private/mcp"))
+        assertEquals("api.example.test", mcpServerDisplayHost("https://api.example.test:9443/private/mcp"))
+    }
+
+    @Test
+    fun displayHostReturnsNullForMalformedOrHostlessUrls() {
+        assertNull(mcpServerDisplayHost("https://bad host/private/mcp"))
+        assertNull(mcpServerDisplayHost("/relative/private/mcp"))
+        assertNull(mcpServerDisplayHost("https:///missing-host/private/mcp"))
     }
 
     private fun server(

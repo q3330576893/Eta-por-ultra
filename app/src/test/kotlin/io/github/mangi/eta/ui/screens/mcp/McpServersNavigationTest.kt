@@ -86,6 +86,7 @@ class McpServersNavigationTest {
                 val savedPosition = saved.position()
                 host.assertTabs("saved")
                 host.captureIfRequested("mcp_navigation_saved_bottom_${fontScale.toInt()}x")
+                host.captureIfRequested("mcp_polish_saved_bottom_${fontScale.toInt()}x")
 
                 for ((tab, listState) in listOf("overseas" to overseas, "domestic" to domestic)) {
                     // No semantic click, bring-into-view, or preliminary scroll-to-top is used.
@@ -136,6 +137,7 @@ class McpServersNavigationTest {
             host.assertQuery("domestic-no-match-zzzz")
             host.assertFilterSelected(domesticFilter)
             assertTrue(host.nodes().any { it.hasText("没有匹配的连接器") })
+            host.captureIfRequested("mcp_polish_catalog_no_match_domestic")
 
             host.tapTab("overseas")
             host.assertQuery("overseas-no-match-zzzz")
@@ -144,6 +146,7 @@ class McpServersNavigationTest {
             host.scrollToLast(overseas)
             host.assertTabs("overseas")
             assertTrue(host.nodes().any { it.hasText("没有匹配的连接器") })
+            host.captureIfRequested("mcp_polish_catalog_no_match_overseas")
             callbacks.assertEmpty()
         }
     }
@@ -358,6 +361,7 @@ class McpServersNavigationTest {
             host.setQuery("no-saved-server-zzzz")
             host.assertCount("mcp-saved-result-count", 0, servers.size)
             assertFalse(host.nodes().any { node -> servers.any { node.hasText(it.name) } })
+            host.captureIfRequested("mcp_polish_saved_no_match")
             val clear = host.tagged("mcp-clear-saved-search")
             assertTrue("The saved empty state must expose a visible clear action", host.isInViewport(clear))
             host.tap(clear.boundsInRoot)
@@ -380,6 +384,131 @@ class McpServersNavigationTest {
             assertEquals(0, callbacks.customClicks)
             assertTrue(callbacks.configuredIds.isEmpty())
             assertTrue(callbacks.guideIds.isEmpty())
+        }
+        navigationHost(emptyList(), Callbacks()).use { emptyHost ->
+            emptyHost.assertCount("mcp-saved-result-count", 0, 0)
+            emptyHost.captureIfRequested("mcp_polish_saved_empty")
+        }
+    }
+
+    @Test
+    fun firstUsefulConnectorCardHasEnoughVisibleViewportAtTwoXOn320DpScreen() {
+        val callbacks = Callbacks()
+        navigationHost(savedServers(), callbacks, fontScale = 2f).use { host ->
+            host.tapTab("domestic")
+            host.advance(30)
+            val firstCard = host.nodes().filter { node ->
+                node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("mcp-connector-card-") == true &&
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+            }.minByOrNull { it.boundsInRoot.top }
+                ?: error("No measured connector card on the 320x568 viewport")
+            val viewportBottom = host.dp(568f)
+            val visibleTop = firstCard.boundsInRoot.top.coerceAtLeast(0f)
+            val visibleBottom = firstCard.boundsInRoot.bottom.coerceAtMost(viewportBottom)
+            val visibleHeight = visibleBottom - visibleTop
+            host.captureIfRequested("mcp_polish_first_card_2x")
+            assertTrue(
+                "The first useful card must contribute visible content at 2x: visible=$visibleHeight " +
+                    "bounds=${firstCard.boundsInRoot}, viewportBottom=$viewportBottom",
+                visibleHeight >= host.dp(120f),
+            )
+            assertTrue("The first connector card must stay horizontally in the viewport: $firstCard",
+                firstCard.boundsInRoot.left >= 0f && firstCard.boundsInRoot.right <= host.dp(320f))
+            callbacks.assertEmpty()
+        }
+    }
+
+    @Test
+    fun nonEmptySearchKeepsFullInputAndA48DpClearTargetWithoutFloatingLabelOverlap() {
+        val callbacks = Callbacks()
+        navigationHost(savedServers(), callbacks).use { host ->
+            host.tapTab("domestic")
+            host.setQuery("高德地图")
+            host.advance(20)
+            val field = host.searchField()
+            assertTrue("The real editable search field must remain measurable",
+                field.config.contains(SemanticsActions.SetText))
+            assertTrue("The search input must preserve a 48dp touch row: $field",
+                field.boundsInRoot.height >= host.dp(48f))
+            assertTrue("The search input must remain inside the 320dp root: $field",
+                field.boundsInRoot.left >= 0f && field.boundsInRoot.right <= host.dp(320f))
+            assertFalse("A legacy floating Search label must not overlap a non-empty input",
+                host.nodes().any { node ->
+                    (node.hasText("搜索") || node.hasText("Search")) &&
+                        node.boundsInRoot.left < field.boundsInRoot.right &&
+                        node.boundsInRoot.right > field.boundsInRoot.left &&
+                        node.boundsInRoot.top < field.boundsInRoot.bottom &&
+                        node.boundsInRoot.bottom > field.boundsInRoot.top
+                })
+            val clear = host.nodes().firstOrNull { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("mcp-clear-") == true &&
+                    node.boundsInRoot.width > 0f && node.boundsInRoot.height > 0f
+            } ?: error("No physical clear target was exposed for the non-empty search")
+            assertTrue("The trailing clear target must be at least 48dp wide: $clear",
+                clear.boundsInRoot.width >= host.dp(48f))
+            assertTrue("The trailing clear target must be at least 48dp high: $clear",
+                clear.boundsInRoot.height >= host.dp(48f))
+            host.tap(clear.boundsInRoot)
+            host.assertQuery("")
+            host.captureIfRequested("mcp_polish_search_clear")
+            callbacks.assertEmpty()
+        }
+    }
+
+    @Test
+    fun catalogGuideExpandsAndCollapsesWithIndependentDomesticAndOverseasState() {
+        val callbacks = Callbacks()
+        val domestic = LazyListState()
+        val overseas = LazyListState()
+        navigationHost(savedServers(), callbacks, domestic = domestic, overseas = overseas).use { host ->
+            fun revealGuide(state: LazyListState) {
+                host.advance(20)
+                state.requestScrollToItem(state.layoutInfo.totalItemsCount - 2)
+                host.advance(30)
+            }
+            host.tapTab("domestic")
+            revealGuide(domestic)
+            val domesticGuide = host.tagged("mcp-catalog-guide-DOMESTIC")
+            assertTrue("The collapsed domestic guide must be a fully visible touch target", host.isInViewport(domesticGuide))
+            assertFalse(host.nodes().any {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-DOMESTIC"
+            })
+            host.tap(domesticGuide.boundsInRoot)
+            host.advance(20)
+            assertTrue("Domestic guide must expose its expanded body after a physical tap",
+                host.nodes().any {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-DOMESTIC"
+                })
+
+            host.tapTab("overseas")
+            revealGuide(overseas)
+            assertFalse("The overseas guide starts collapsed independently",
+                host.nodes().any {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-OVERSEAS"
+                })
+            val overseasGuide = host.tagged("mcp-catalog-guide-OVERSEAS")
+            assertTrue("The collapsed overseas guide must be fully visible", host.isInViewport(overseasGuide))
+            host.tap(overseasGuide.boundsInRoot)
+            host.advance(20)
+            assertTrue(host.nodes().any {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-OVERSEAS"
+            })
+
+            host.tapTab("domestic")
+            revealGuide(domestic)
+            assertTrue("Returning to domestic must preserve its expanded guide state",
+                host.nodes().any {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-DOMESTIC"
+                })
+            host.tap(host.tagged("mcp-catalog-guide-DOMESTIC").boundsInRoot)
+            host.advance(20)
+            assertFalse("A second physical title tap must collapse the domestic body",
+                host.nodes().any {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-catalog-guide-body-DOMESTIC"
+                })
+            callbacks.assertEmpty()
+            host.captureIfRequested("mcp_polish_catalog_guide")
         }
     }
 

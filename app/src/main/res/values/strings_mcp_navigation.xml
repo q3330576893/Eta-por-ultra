@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="mcp_navigation_title">MCP</string>
     <string name="mcp_navigation_saved">已添加</string>
     <string name="mcp_navigation_domestic">国内</string>
     <string name="mcp_navigation_overseas">国外</string>
@@ -9,4 +10,11 @@
     <string name="mcp_navigation_result_count">显示 %1$d / %2$d 项</string>
     <string name="mcp_navigation_saved_empty_title">没有匹配的已添加连接</string>
     <string name="mcp_navigation_saved_empty_summary">请尝试其他名称或地址，或清除搜索。</string>
+    <string name="mcp_catalog_connection_guide">连接前须知</string>
+    <string name="mcp_catalog_expand_guide">展开连接说明</string>
+    <string name="mcp_catalog_collapse_guide">收起连接说明</string>
+    <string name="mcp_saved_status_enabled">已启用</string>
+    <string name="mcp_saved_status_disabled">已停用</string>
+    <string name="mcp_saved_never_connected">尚未握手 · 点击重试</string>
+    <string name="mcp_saved_no_tools">服务端未返回工具 · 点击刷新</string>
 </resources>

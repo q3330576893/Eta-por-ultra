@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="mcp_navigation_title">MCP</string>
     <string name="mcp_navigation_saved">已新增</string>
     <string name="mcp_navigation_domestic">國內</string>
     <string name="mcp_navigation_overseas">國外</string>
@@ -9,4 +10,11 @@
     <string name="mcp_navigation_result_count">顯示 %1$d / %2$d 項</string>
     <string name="mcp_navigation_saved_empty_title">沒有符合的已新增連線</string>
     <string name="mcp_navigation_saved_empty_summary">請嘗試其他名稱或位址，或清除搜尋。</string>
+    <string name="mcp_catalog_connection_guide">連線前須知</string>
+    <string name="mcp_catalog_expand_guide">展開連線說明</string>
+    <string name="mcp_catalog_collapse_guide">收起連線說明</string>
+    <string name="mcp_saved_status_enabled">已啟用</string>
+    <string name="mcp_saved_status_disabled">已停用</string>
+    <string name="mcp_saved_never_connected">尚未握手 · 點擊重試</string>
+    <string name="mcp_saved_no_tools">伺服器未傳回工具 · 點擊重新整理</string>
 </resources>

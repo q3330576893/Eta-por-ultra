@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="mcp_navigation_title">MCP</string>
     <string name="mcp_navigation_saved">Added</string>
     <string name="mcp_navigation_domestic">Domestic</string>
     <string name="mcp_navigation_overseas">Overseas</string>
@@ -9,4 +10,11 @@
     <string name="mcp_navigation_result_count">Showing %1$d / %2$d items</string>
     <string name="mcp_navigation_saved_empty_title">No matching added connections</string>
     <string name="mcp_navigation_saved_empty_summary">Try another name or address, or clear the search.</string>
+    <string name="mcp_catalog_connection_guide">Before connecting</string>
+    <string name="mcp_catalog_expand_guide">Expand connection guide</string>
+    <string name="mcp_catalog_collapse_guide">Collapse connection guide</string>
+    <string name="mcp_saved_status_enabled">Enabled</string>
+    <string name="mcp_saved_status_disabled">Disabled</string>
+    <string name="mcp_saved_never_connected">Not connected yet · Open to retry</string>
+    <string name="mcp_saved_no_tools">No tools returned · Open to refresh</string>
 </resources>

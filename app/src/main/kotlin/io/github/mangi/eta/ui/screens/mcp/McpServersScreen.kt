@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyListScope
@@ -50,6 +51,9 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +73,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -119,6 +124,7 @@ import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.PressFeedbackType
 
 /** 新增连接的草稿：凭据只随当前目标保留，模板重选不覆盖用户输入。 */
 internal data class McpConnectorDraft(
@@ -490,6 +496,7 @@ internal fun McpConnectorDiscoveryPage(
             else R.string.mcp_discovery_overseas_short,
         ),
         onBack = { dismissKeyboard(); onBack() },
+        compactTitle = true,
         modifier = Modifier.imePadding(),
         actions = {
             IconButton(
@@ -536,6 +543,7 @@ internal fun McpConnectorCatalogContent(
     var query by rememberSaveable(region) { mutableStateOf("") }
     var category by rememberSaveable(region) { mutableStateOf<ConnectorCatalog.Category?>(null) }
     var categoryExpanded by remember(region) { mutableStateOf(false) }
+    var guideExpanded by rememberSaveable(region) { mutableStateOf(false) }
     val regionTemplates = remember(region) {
         filterMcpConnectorTemplates(ConnectorCatalog.templates, region)
     }
@@ -563,59 +571,56 @@ internal fun McpConnectorCatalogContent(
                 )
                 // 输入法占据小屏时优先保留搜索和结果，完成搜索后恢复类别与计数。
                 if (!imeVisible) {
-                    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                        ConnectorFilterChip(
-                            text = stringResource(
-                                R.string.mcp_navigation_category,
-                                category?.let { connectorCategoryLabel(it) } ?: stringResource(R.string.mcp_discovery_all),
-                            ),
-                            selected = category != null,
-                            onClick = { dismissKeyboard(); categoryExpanded = true },
-                            modifier = Modifier.fillMaxWidth().testTag("mcp-category-selector-${region.name}"),
-                            role = Role.DropdownList,
-                        )
-                        OverlayDropdownPopup(
-                            entry = DropdownEntry(
-                                (listOf<ConnectorCatalog.Category?>(null) + categories).map { candidate ->
-                                    DropdownItem(
-                                        text = candidate?.let { connectorCategoryLabel(it) }
-                                            ?: stringResource(R.string.mcp_discovery_all),
-                                        selected = category == candidate,
-                                        onClick = {
-                                            category = candidate
-                                            categoryExpanded = false
-                                            dismissKeyboard()
-                                            resetScroll()
-                                        },
-                                    )
-                                },
-                            ),
-                            show = categoryExpanded,
-                            onDismiss = { categoryExpanded = false },
-                            onDismissFinished = {},
-                            maxHeight = null,
-                            dropdownColors = DropdownDefaults.dropdownColors(),
-                            renderInRootScaffold = true,
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            McpCategorySelector(
+                                text = stringResource(
+                                    R.string.mcp_navigation_category,
+                                    category?.let { connectorCategoryLabel(it) } ?: stringResource(R.string.mcp_discovery_all),
+                                ),
+                                selected = category != null,
+                                onClick = { dismissKeyboard(); categoryExpanded = true },
+                                modifier = Modifier.fillMaxWidth().testTag("mcp-category-selector-${region.name}"),
+                            )
+                            OverlayDropdownPopup(
+                                entry = DropdownEntry(
+                                    (listOf<ConnectorCatalog.Category?>(null) + categories).map { candidate ->
+                                        DropdownItem(
+                                            text = candidate?.let { connectorCategoryLabel(it) }
+                                                ?: stringResource(R.string.mcp_discovery_all),
+                                            selected = category == candidate,
+                                            onClick = {
+                                                category = candidate
+                                                categoryExpanded = false
+                                                dismissKeyboard()
+                                                resetScroll()
+                                            },
+                                        )
+                                    },
+                                ),
+                                show = categoryExpanded,
+                                onDismiss = { categoryExpanded = false },
+                                onDismissFinished = {},
+                                maxHeight = null,
+                                dropdownColors = DropdownDefaults.dropdownColors(),
+                                renderInRootScaffold = true,
+                            )
+                        }
+                        McpResultCount(
+                            visible = visibleTemplates.size,
+                            total = regionTemplates.size,
+                            tag = "mcp-result-count-${region.name}",
+                            modifier = Modifier.widthIn(max = 128.dp),
                         )
                     }
-                    Text(
-                        text = stringResource(R.string.mcp_navigation_result_count, visibleTemplates.size, regionTemplates.size),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier.padding(vertical = 8.dp).testTag("mcp-result-count-${region.name}"),
-                    )
                 }
             }
         },
         {
-            item(key = "connector-conditions") {
-                Text(
-                    text = stringResource(R.string.mcp_health_region_help),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 8.dp),
-                )
-            }
             if (visibleTemplates.isEmpty()) {
                 item(key = "connector-search-empty") {
                     EtaPreferenceGroup {
@@ -649,6 +654,13 @@ internal fun McpConnectorCatalogContent(
                         }
                     }
                 }
+            }
+            item(key = "connector-conditions") {
+                McpCatalogGuide(
+                    region = region,
+                    expanded = guideExpanded,
+                    onExpandedChange = { guideExpanded = it },
+                )
             }
         },
     )
@@ -1133,7 +1145,7 @@ internal fun ConnectorFilterChip(
     )
     Text(
         text = text,
-        style = MiuixTheme.textStyles.footnote1,
+        style = MiuixTheme.textStyles.footnote1.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
         color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurface,
         textAlign = textAlign,
         softWrap = true,
@@ -1142,14 +1154,9 @@ internal fun ConnectorFilterChip(
         modifier = modifier
             .semantics { this.selected = selected }
             .heightIn(min = 48.dp)
-            .squircleBorder(
-                width = 1.dp,
-                color = if (selected) Color.Transparent else MiuixTheme.colorScheme.dividerLine,
-                cornerRadius = 16.dp,
-            )
             .squircleSurface(color = container, cornerRadius = 16.dp)
             .clickable(role = role, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(horizontal = 4.dp, vertical = 10.dp),
     )
 }
 
@@ -1163,19 +1170,28 @@ private fun ConnectorServiceCard(
     EtaCard(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 4.dp),
+            .padding(horizontal = EtaPreferenceDefaults.SidePadding)
+            .padding(bottom = 12.dp)
+            .testTag("mcp-connector-card-${template.id}"),
+        insideMargin = PaddingValues(16.dp),
+        pressFeedbackType = if (enabled) PressFeedbackType.Sink else PressFeedbackType.None,
+        showIndication = enabled,
         onClick = if (enabled) onConfigure else null,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ConnectorBrandIcon(template.badge, template.brandColor, enabled)
-                Column(modifier = Modifier.weight(1f)) {
+                ConnectorBrandIcon(
+                    template.badge, template.brandColor, enabled,
+                    size = 32.dp * LocalDensity.current.fontScale.coerceAtLeast(1f),
+                )
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
                         text = template.name,
                         style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.SemiBold,
                         color = MiuixTheme.colorScheme.onSurface,
                     )
                     Text(
@@ -1187,33 +1203,36 @@ private fun ConnectorServiceCard(
             }
             Text(
                 text = template.hint,
-                style = MiuixTheme.textStyles.footnote2,
+                style = MiuixTheme.textStyles.footnote1,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-
-
             )
             Text(
                 text = connectorSetupLabel(template),
-                style = MiuixTheme.textStyles.footnote1,
-                color = if (template.requiresGateway) {
-                    MiuixTheme.colorScheme.onSurfaceVariantSummary
-                } else {
-                    MiuixTheme.colorScheme.primary
-                },
+                style = MiuixTheme.textStyles.footnote2,
+                fontWeight = FontWeight.Medium,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.fillMaxWidth()
+                    .squircleSurface(MiuixTheme.colorScheme.onSurface.copy(alpha = 0.04f), 12.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
             )
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 EtaTextButton(
                     text = stringResource(R.string.mcp_discovery_configure),
                     onClick = onConfigure,
                     enabled = enabled,
+                    minHeight = 48.dp,
+                    colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.testTag("mcp-configure-${template.id}"),
                 )
                 if (template.guideUrl.isNotBlank()) {
                     EtaTextButton(
                         text = stringResource(R.string.mcp_discovery_guide),
                         onClick = onGuide,
+                        minHeight = 48.dp,
+                        modifier = Modifier.testTag("mcp-guide-${template.id}"),
                     )
                 }
             }
@@ -1273,19 +1292,24 @@ private fun ConnectorBrandIcon(
     badge: String,
     brandColor: Long,
     enabled: Boolean,
+    size: androidx.compose.ui.unit.Dp = EtaDesign.Size.IconSm,
 ) {
     val label = badge.ifBlank { "?" }.take(3)
     val brand = Color(brandColor).let { if (enabled) it else it.copy(alpha = 0.45f) }
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .squircleSurface(color = brand, cornerRadius = 6.dp)
-            .size(EtaDesign.Size.IconSm),
+            .squircleSurface(color = brand, cornerRadius = if (size > EtaDesign.Size.IconSm) 10.dp else 6.dp)
+            .size(size),
     ) {
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote2.copy(
-                fontSize = if (label.length >= 3) 7.sp else 9.sp,
+                fontSize = if (size > EtaDesign.Size.IconSm) {
+                    if (label.length >= 3) 9.sp else 12.sp
+                } else {
+                    if (label.length >= 3) 7.sp else 9.sp
+                },
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
             ),

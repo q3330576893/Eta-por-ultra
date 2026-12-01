@@ -1,5 +1,16 @@
 package io.github.mangi.eta.ui.screens.mcp
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import io.github.mangi.eta.ui.components.EtaCard
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleSurface
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -49,10 +60,8 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ConnectorCatalog
 import io.github.mangi.eta.data.model.McpServerSetting
-import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDefaults
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
-import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
 import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.MiuixPageBottomSpacer
@@ -113,9 +122,10 @@ internal fun McpServersContent(
     }
 
     MiuixScaffold(
-        title = stringResource(R.string.route_mcp_servers),
+        title = stringResource(R.string.mcp_navigation_title),
         onBack = navigateBack,
         modifier = Modifier.imePadding(),
+        compactTitle = true,
         actions = {
             IconButton(
                 onClick = { focusManager.clearFocus(force = true); keyboard?.hide(); onCustom() },
@@ -139,10 +149,14 @@ internal fun McpServersContent(
                 .padding(top = paddingValues.calculateTopPadding()),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding, vertical = 8.dp)
+                    .height(IntrinsicSize.Min)
+                    .squircleSurface(MiuixTheme.colorScheme.surface.copy(alpha = 0.65f), 20.dp)
+                    .squircleBorder(0.5.dp, MiuixTheme.colorScheme.dividerLine, 20.dp)
+                    .padding(2.dp)
                     .selectableGroup(),
             ) {
                 McpServersTab.entries.forEach { tab ->
@@ -162,7 +176,7 @@ internal fun McpServersContent(
                         text = label,
                         selected = selectedTab == tab,
                         onClick = { changeTab(tab) },
-                        modifier = Modifier.weight(1f).testTag(tag),
+                        modifier = Modifier.weight(1f).fillMaxHeight().testTag(tag),
                         role = Role.Tab,
                         textAlign = TextAlign.Center,
                     )
@@ -183,13 +197,11 @@ internal fun McpServersContent(
                     modifier = Modifier.padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding),
                 )
                 if (!imeVisible) {
-                    Text(
-                        text = stringResource(R.string.mcp_navigation_result_count, visibleServers.size, servers.size),
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        modifier = Modifier
-                            .padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding, vertical = 8.dp)
-                            .testTag("mcp-saved-result-count"),
+                    McpResultCount(
+                        visible = visibleServers.size,
+                        total = servers.size,
+                        tag = "mcp-saved-result-count",
+                        modifier = Modifier.padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding),
                     )
                 }
                 LazyColumn(
@@ -263,9 +275,6 @@ private fun LazyListScope.mcpConfiguredServerItems(
     onCustom: () -> Unit,
     onServer: (McpServerSetting) -> Unit,
 ) {
-    item(key = "servers-title") {
-        EtaPreferenceGroupTitle(stringResource(R.string.mcp_configured_servers, servers.size))
-    }
     if (servers.isEmpty()) {
         item(key = "servers-empty") {
             EtaPreferenceGroup {
@@ -286,22 +295,76 @@ private fun LazyListScope.mcpConfiguredServerItems(
     } else {
         servers.forEach { server ->
             item(key = "server-${server.id}") {
-                EtaPreferenceGroup {
-                    EtaArrowPreference(
-                        title = server.name,
-                        summary = when {
-                            server.tools.isNotEmpty() -> stringResource(
-                                R.string.mcp_server_row_summary,
-                                server.activeTools.size,
-                                server.tools.size,
-                            )
-                            server.lastRefreshedAt == null -> "已保存，但从未握手成功 · 点开重试"
-                            else -> "已保存，服务端没有返回工具 · 点开刷新"
-                        },
-                        onClick = { onServer(server) },
-                    )
-                }
+                McpSavedServerCard(server = server, onClick = { onServer(server) })
             }
+        }
+    }
+}
+
+@Composable
+private fun McpSavedServerCard(server: McpServerSetting, onClick: () -> Unit) {
+    val colors = MiuixTheme.colorScheme
+    val host = remember(server.url) { mcpServerDisplayHost(server.url) }
+    EtaCard(
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = EtaPreferenceDefaults.SidePadding)
+            .padding(bottom = 12.dp)
+            .testTag("mcp-saved-card-${server.id}")
+            .semantics { role = Role.Button },
+        insideMargin = PaddingValues(16.dp),
+        showIndication = true,
+        onClick = onClick,
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = server.name,
+                    style = MiuixTheme.textStyles.body1,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = Icons.Rounded.ChevronRight,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colors.onSurfaceVariantSummary,
+                )
+            }
+            if (host != null) {
+                Text(
+                    text = host,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(if (server.enabled) R.string.mcp_saved_status_enabled else R.string.mcp_saved_status_disabled),
+                    style = MiuixTheme.textStyles.footnote2,
+                    fontWeight = FontWeight.Medium,
+                    color = if (server.enabled) colors.primary else colors.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .squircleSurface(
+                            if (server.enabled) colors.primary.copy(alpha = 0.08f) else colors.onSurface.copy(alpha = 0.05f),
+                            8.dp,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+            Text(
+                text = when {
+                    server.tools.isNotEmpty() -> stringResource(
+                        R.string.mcp_server_row_summary,
+                        server.activeTools.size,
+                        server.tools.size,
+                    )
+                    server.lastRefreshedAt == null -> stringResource(R.string.mcp_saved_never_connected)
+                    else -> stringResource(R.string.mcp_saved_no_tools)
+                },
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
         }
     }
 }
