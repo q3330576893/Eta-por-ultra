@@ -72,6 +72,7 @@ internal fun McpServersSearchField(
     val keyboard = LocalSoftwareKeyboardController.current
     val colors = MiuixTheme.colorScheme
     val searchLabel = stringResource(R.string.mcp_navigation_search)
+    val searchPlaceholder = stringResource(R.string.mcp_search_placeholder)
     var focused by remember { mutableStateOf(false) }
     fun finishSearch() {
         focusManager.clearFocus()
@@ -85,7 +86,7 @@ internal fun McpServersSearchField(
                 color = if (focused) colors.primary else colors.dividerLine,
                 cornerRadius = 16.dp,
             )
-            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            .padding(start = 12.dp, end = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -111,7 +112,7 @@ internal fun McpServersSearchField(
                 Box(contentAlignment = Alignment.CenterStart) {
                     if (query.isEmpty()) {
                         Text(
-                            text = searchLabel,
+                            text = searchPlaceholder,
                             style = MiuixTheme.textStyles.body1,
                             color = colors.onSurfaceVariantSummary,
                         )
@@ -150,6 +151,6 @@ internal fun McpResultCount(
         style = MiuixTheme.textStyles.footnote1,
         fontWeight = FontWeight.Medium,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        modifier = modifier.padding(vertical = 10.dp).testTag(tag),
+        modifier = modifier.padding(vertical = 2.dp).testTag(tag),
     )
 }

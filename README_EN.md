@@ -1,4 +1,4 @@
-# Eta Ultra
+﻿# Eta Ultra
 
 A system-level AI agent and voice assistant for Android: a transparent bottom capsule wired to free system speech, screen understanding, tool calling and multi-step tasks.
 
@@ -22,7 +22,7 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
-The **3.5.13 series** refines MCP presentation with a compact title, unified section navigation, a search field with a separate clear target, and a neutral outlined category selector. Connection notes start collapsed. Saved cards separate names, hostnames, enabled settings and tool summaries; catalog cards give purpose, setup requirements and configure/guide actions distinct emphasis. Fixed search, real match counts and independent section state are retained. The existing theme and accent remain in use. The release pipeline updates the download panel with the signed build version, source commit and checksum.
+The **3.5.13 series** refines MCP presentation with a compact title, unified section navigation, a search field with a separate clear target, and a neutral outlined category selector. Connection notes start collapsed. Saved cards separate names, hostnames, enabled settings and tool summaries; catalog cards give purpose, setup requirements and configure/guide actions distinct emphasis. Fixed controls reserve less vertical space, search uses a dedicated placeholder, and empty states carry a search icon. The first service card remains substantially visible at 320×568 with 200% text scaling. Fixed search, real match counts and independent section state are retained. The existing theme and accent remain in use. The release pipeline updates the download panel with the signed build version, source commit and checksum.
 
 Other screens retain the v3.5.8.35 interface restored in 3.5.10. Connection, authentication and runtime behavior are unchanged. A higher version code and the existing release certificate support in-place upgrades. The core features below are retained; the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) records their implementation and remaining device checks.
 

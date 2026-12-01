@@ -30,6 +30,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Hub
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -149,10 +150,10 @@ internal fun McpServersContent(
                 .padding(top = paddingValues.calculateTopPadding()),
         ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                horizontalArrangement = Arrangement.spacedBy(1.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding, vertical = 8.dp)
+                    .padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding, vertical = 4.dp)
                     .height(IntrinsicSize.Min)
                     .squircleSurface(MiuixTheme.colorScheme.surface.copy(alpha = 0.65f), 20.dp)
                     .squircleBorder(0.5.dp, MiuixTheme.colorScheme.dividerLine, 20.dp)
@@ -215,6 +216,7 @@ internal fun McpServersContent(
                                 ListEmptyState(
                                     title = stringResource(R.string.mcp_navigation_saved_empty_title),
                                     summary = stringResource(R.string.mcp_navigation_saved_empty_summary),
+                                    icon = Icons.Rounded.Search,
                                     action = {
                                         EtaTextButton(
                                             text = stringResource(R.string.mcp_navigation_clear_search),

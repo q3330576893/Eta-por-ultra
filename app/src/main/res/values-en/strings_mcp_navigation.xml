@@ -5,6 +5,7 @@
     <string name="mcp_navigation_domestic">Domestic</string>
     <string name="mcp_navigation_overseas">Overseas</string>
     <string name="mcp_navigation_search">Search</string>
+    <string name="mcp_search_placeholder">Search name or address</string>
     <string name="mcp_navigation_clear_search">Clear search</string>
     <string name="mcp_navigation_category">Category: %1$s</string>
     <string name="mcp_navigation_result_count">Showing %1$d / %2$d items</string>

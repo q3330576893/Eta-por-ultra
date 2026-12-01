@@ -50,7 +50,7 @@ internal fun McpCategorySelector(
             .squircleBorder(0.5.dp, colors.dividerLine, 14.dp)
             .semantics(mergeDescendants = true) { this.selected = selected }
             .clickable(role = Role.DropdownList, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

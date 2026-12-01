@@ -1,4 +1,4 @@
-# Eta Ultra 发布说明
+﻿# Eta Ultra 发布说明
 
 ## 本次发布摘要 — v3.5.13
 
@@ -10,9 +10,10 @@
 - MCP 页使用紧凑顶部栏与统一分段导航，减少首屏重复标题与边框；标签保留完整文字、选中语义和大字体自然换行。
 - 搜索输入改用占位提示，输入文字与清除按钮独立布局；聚焦描边和 48dp 清除触点让编辑状态更清楚。搜索、分类与匹配数仍固定在结果列表上方。
 - 分类选择采用中性描边和下拉箭头；连接前说明默认折叠，可按国内／国外分别展开和保留状态。目录卡片区分名称、用途、准备条件、配置主操作和接入指引。
-- 已添加卡片分层显示名称、无凭据主机名、实际启用设置和工具摘要；空列表、无匹配及清除操作继续使用原有流程。状态标签代表配置开关，不宣称实时连通。
+- 已添加卡片分层显示名称、无凭据主机名、实际启用设置和工具摘要；空列表、无匹配及清除操作继续使用原有流程，状态标签带搜索图标并明确表达查找条件。状态标签代表配置开关，不宣称实时连通。
+- 进一步压缩导航、搜索、分类与匹配数的固定占位；搜索框使用独立占位提示，320×568、200% 字体下首张服务卡保留足够可见区域。
 - 沿用当前主题、强调色与玻璃卡片；保留三分区独立查找位置、自定义添加、模板配置、连接鉴权、草稿、详情和帮助回调。同步简体、繁体及英文界面文案。
-- English: MCP gets a compact header, unified section navigation, a search field without a floating-label overlap, neutral category controls and collapsible connection notes. Saved and catalog cards give names, settings, requirements and actions distinct emphasis. Existing theme, glass surfaces, independent section state and connection/setup flows are retained.
+- English: MCP gets a compact header, unified section navigation, a search field without a floating-label overlap, neutral category controls and collapsible connection notes. Saved and catalog cards give names, settings, requirements and actions distinct emphasis. Fixed controls reserve less vertical space, search uses a dedicated placeholder, and the first service card remains substantially visible at 320×568 with 200% text scaling. Existing theme, glass surfaces, independent section state and connection/setup flows are retained.
 <!-- eta-release:3.5.13:end -->
 
 ## 历史发布

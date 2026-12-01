@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -572,7 +573,7 @@ internal fun McpConnectorCatalogContent(
                 // 输入法占据小屏时优先保留搜索和结果，完成搜索后恢复类别与计数。
                 if (!imeVisible) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -627,6 +628,7 @@ internal fun McpConnectorCatalogContent(
                         ListEmptyState(
                             title = stringResource(R.string.mcp_discovery_empty_title),
                             summary = stringResource(R.string.mcp_discovery_empty_summary),
+                            icon = Icons.Rounded.Search,
                             action = {
                                 EtaTextButton(
                                     text = stringResource(R.string.mcp_discovery_show_all),
