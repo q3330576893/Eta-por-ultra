@@ -22,7 +22,7 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
-The **3.5.11 series** preserves the existing theme, colors and controls while improving only MCP server navigation. Fixed Saved / Domestic / Overseas sections stay directly tappable while scrolling. Each catalog retains its own search, category and scroll position, and the top-right + continues to open custom setup. The release pipeline updates the download panel with the signed build version, source commit and checksum.
+The **3.5.12 series** keeps MCP search and a compact category selector above the scrolling results, alongside the existing fixed Saved / Domestic / Overseas sections. Saved servers can be searched by name or address, with actual match counts and a clear-search action. Each section retains its own conditions and scroll position; the top-right + still opens custom setup. The existing theme, colors and controls are preserved. The release pipeline updates the download panel with the signed build version, source commit and checksum.
 
 Other screens retain the v3.5.8.35 interface restored in 3.5.10. Connection, authentication and runtime behavior are unchanged. A higher version code and the existing release certificate support in-place upgrades. The core features below are retained; the [24-ticket implementation ledger](docs/research/eta-improvement-20261128/README.md) records their implementation and remaining device checks.
 

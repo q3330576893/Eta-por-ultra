@@ -10,6 +10,27 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
+import io.github.mangi.eta.ui.components.MiuixScaffold
+import io.github.mangi.eta.ui.components.MiuixPageBottomSpacer
+import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
+import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
@@ -449,7 +470,7 @@ internal fun McpConnectorMenu(
     }
 }
 
-/** 地区二级页：每张卡片是独立的懒加载项，底部由页面骨架保留导航栏安全区。 */
+/** 保留旧发现页 API，固定筛选与主导航共用相同内容。 */
 @Composable
 internal fun McpConnectorDiscoveryPage(
     region: McpConnectorRegion,
@@ -460,32 +481,49 @@ internal fun McpConnectorDiscoveryPage(
     onGuide: (ConnectorCatalog.Template) -> Unit,
     listState: LazyListState = rememberLazyListState(),
 ) {
-    McpConnectorCatalogContent(
-        region = region,
-        enabled = enabled,
-        onConfigure = onConfigure,
-        onGuide = onGuide,
-        listState = listState,
-    ) { catalogItems ->
-        MiuixScaffoldPage(
-            title = stringResource(
-                if (region == McpConnectorRegion.DOMESTIC) R.string.mcp_discovery_domestic_short
-                else R.string.mcp_discovery_overseas_short,
-            ),
-            onBack = onBack,
-            listState = listState,
-            compactTitle = true,
-            actions = {
-                IconButton(onClick = onCustom, enabled = enabled) {
-                    Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.mcp_discovery_custom_title))
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    fun dismissKeyboard() { focusManager.clearFocus(force = true); keyboard?.hide() }
+    MiuixScaffold(
+        title = stringResource(
+            if (region == McpConnectorRegion.DOMESTIC) R.string.mcp_discovery_domestic_short
+            else R.string.mcp_discovery_overseas_short,
+        ),
+        onBack = { dismissKeyboard(); onBack() },
+        modifier = Modifier.imePadding(),
+        actions = {
+            IconButton(
+                onClick = { dismissKeyboard(); onCustom() },
+                enabled = enabled,
+                modifier = Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.mcp_discovery_custom_title))
+            }
+        },
+    ) { paddingValues, scrollBehavior, sidePadding ->
+        Column(
+            modifier = Modifier.fillMaxSize().horizontalCutoutPadding()
+                .padding(top = paddingValues.calculateTopPadding()),
+        ) {
+            McpConnectorCatalogContent(region, enabled, onConfigure, onGuide, listState) { controls, catalogItems ->
+                Column(modifier = Modifier.padding(horizontal = sidePadding)) { controls() }
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .testTag("mcp-catalog-list-${region.name}")
+                        .scrollEndHaptic().overScrollVertical()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection),
+                    contentPadding = PaddingValues(horizontal = sidePadding),
+                ) {
+                    catalogItems()
+                    item(key = "bottom_spacer") { MiuixPageBottomSpacer() }
                 }
-            },
-            content = catalogItems,
-        )
+            }
+        }
     }
 }
 
-/** 新导航与兼容发现页共用同一套搜索、筛选和真实服务卡片。 */
+/** 条件按地区保存；固定控件和结果 slot 分离，不随列表滚走。 */
 @Composable
 internal fun McpConnectorCatalogContent(
     region: McpConnectorRegion,
@@ -493,10 +531,11 @@ internal fun McpConnectorCatalogContent(
     onConfigure: (ConnectorCatalog.Template) -> Unit,
     onGuide: (ConnectorCatalog.Template) -> Unit,
     listState: LazyListState,
-    content: @Composable (LazyListScope.() -> Unit) -> Unit,
+    content: @Composable (controls: @Composable () -> Unit, results: LazyListScope.() -> Unit) -> Unit,
 ) {
     var query by rememberSaveable(region) { mutableStateOf("") }
     var category by rememberSaveable(region) { mutableStateOf<ConnectorCatalog.Category?>(null) }
+    var categoryExpanded by remember(region) { mutableStateOf(false) }
     val regionTemplates = remember(region) {
         filterMcpConnectorTemplates(ConnectorCatalog.templates, region)
     }
@@ -507,81 +546,112 @@ internal fun McpConnectorCatalogContent(
         ConnectorCatalog.Category.entries.filter { candidate -> regionTemplates.any { it.category == candidate } }
     }
     val scope = rememberCoroutineScope()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    fun dismissKeyboard() { focusManager.clearFocus(force = true); keyboard?.hide() }
     fun resetScroll() { scope.launch { listState.scrollToItem(0) } }
 
-    content {
-        item(key = "connector-search") {
-            TextField(
-                value = query,
-                onValueChange = { query = it; resetScroll() },
-                label = stringResource(R.string.mcp_discovery_search_hint),
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = EtaPreferenceDefaults.SidePadding),
-            )
-        }
-        item(key = "connector-filters") {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 12.dp),
-            ) {
-                ConnectorFilterChip(
-                    text = stringResource(R.string.mcp_discovery_all),
-                    selected = category == null,
-                    onClick = { category = null; resetScroll() },
+    content(
+        {
+            Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
+                McpServersSearchField(
+                    query = query,
+                    onQueryChange = { query = it; resetScroll() },
+                    searchTag = "mcp-catalog-search-${region.name}",
+                    clearTag = "mcp-clear-catalog-search-${region.name}",
                 )
-                categories.forEach { candidate ->
-                    ConnectorFilterChip(
-                        text = connectorCategoryLabel(candidate),
-                        selected = category == candidate,
-                        onClick = { category = candidate; resetScroll() },
+                // 输入法占据小屏时优先保留搜索和结果，完成搜索后恢复类别与计数。
+                if (!imeVisible) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                        ConnectorFilterChip(
+                            text = stringResource(
+                                R.string.mcp_navigation_category,
+                                category?.let { connectorCategoryLabel(it) } ?: stringResource(R.string.mcp_discovery_all),
+                            ),
+                            selected = category != null,
+                            onClick = { dismissKeyboard(); categoryExpanded = true },
+                            modifier = Modifier.fillMaxWidth().testTag("mcp-category-selector-${region.name}"),
+                            role = Role.DropdownList,
+                        )
+                        OverlayDropdownPopup(
+                            entry = DropdownEntry(
+                                (listOf<ConnectorCatalog.Category?>(null) + categories).map { candidate ->
+                                    DropdownItem(
+                                        text = candidate?.let { connectorCategoryLabel(it) }
+                                            ?: stringResource(R.string.mcp_discovery_all),
+                                        selected = category == candidate,
+                                        onClick = {
+                                            category = candidate
+                                            categoryExpanded = false
+                                            dismissKeyboard()
+                                            resetScroll()
+                                        },
+                                    )
+                                },
+                            ),
+                            show = categoryExpanded,
+                            onDismiss = { categoryExpanded = false },
+                            onDismissFinished = {},
+                            maxHeight = null,
+                            dropdownColors = DropdownDefaults.dropdownColors(),
+                            renderInRootScaffold = true,
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.mcp_navigation_result_count, visibleTemplates.size, regionTemplates.size),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(vertical = 8.dp).testTag("mcp-result-count-${region.name}"),
                     )
                 }
             }
-        }
-        item(key = "connector-conditions") {
-            Text(
-                text = stringResource(R.string.mcp_health_region_help),
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 8.dp),
-            )
-        }
-        if (visibleTemplates.isEmpty()) {
-            item(key = "connector-search-empty") {
-                EtaPreferenceGroup {
-                    ListEmptyState(
-                        title = stringResource(R.string.mcp_discovery_empty_title),
-                        summary = stringResource(R.string.mcp_discovery_empty_summary),
-                        action = {
-                            EtaTextButton(
-                                text = stringResource(R.string.mcp_discovery_show_all),
-                                onClick = { query = ""; category = null; resetScroll() },
-                            )
-                        },
-                    )
-                }
+        },
+        {
+            item(key = "connector-conditions") {
+                Text(
+                    text = stringResource(R.string.mcp_health_region_help),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding, vertical = 8.dp),
+                )
             }
-        }
-        ConnectorCatalog.Category.entries.forEach { group ->
-            val templates = visibleTemplates.filter { it.category == group }
-            if (templates.isNotEmpty()) {
-                item(key = "connector-category-${group.name}") {
-                    EtaPreferenceGroupTitle(connectorCategoryLabel(group))
-                }
-                templates.forEach { template ->
-                    item(key = "connector-${template.id}") {
-                        ConnectorServiceCard(
-                            template = template,
-                            enabled = enabled,
-                            onConfigure = { onConfigure(template) },
-                            onGuide = { onGuide(template) },
+            if (visibleTemplates.isEmpty()) {
+                item(key = "connector-search-empty") {
+                    EtaPreferenceGroup {
+                        ListEmptyState(
+                            title = stringResource(R.string.mcp_discovery_empty_title),
+                            summary = stringResource(R.string.mcp_discovery_empty_summary),
+                            action = {
+                                EtaTextButton(
+                                    text = stringResource(R.string.mcp_discovery_show_all),
+                                    onClick = { query = ""; category = null; dismissKeyboard(); resetScroll() },
+                                )
+                            },
                         )
                     }
                 }
             }
-        }
-    }
+            ConnectorCatalog.Category.entries.forEach { group ->
+                val templates = visibleTemplates.filter { it.category == group }
+                if (templates.isNotEmpty()) {
+                    item(key = "connector-category-${group.name}") {
+                        EtaPreferenceGroupTitle(connectorCategoryLabel(group))
+                    }
+                    templates.forEach { template ->
+                        item(key = "connector-${template.id}") {
+                            ConnectorServiceCard(
+                                template = template,
+                                enabled = enabled,
+                                onConfigure = { dismissKeyboard(); onConfigure(template) },
+                                onGuide = { dismissKeyboard(); onGuide(template) },
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
 }
 
 @Composable

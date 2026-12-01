@@ -59,10 +59,11 @@ class McpConnectorNavigationTest {
                     }
                     host.advance(30)
                     host.captureIfRequested("mcp_${region.name.lowercase()}_title_${if (atBottom) "bottom" else "top"}_2x")
-                    val titleNode = host.nodes().single {
-                        it.hasText(title) && it.config.contains(SemanticsActions.GetTextLayoutResult)
-                    }
-                    val layouts = mutableListOf<TextLayoutResult>()
+                    val titleNode = host.nodes().filter {
+                         it.hasText(title) && it.config.contains(SemanticsActions.GetTextLayoutResult)
+                     }.minByOrNull { it.boundsInRoot.top }
+                         ?: error("No measured region title: $region/$atBottom")
+                     val layouts = mutableListOf<TextLayoutResult>()
                     assertTrue("Title must expose its measured layout: $region/$atBottom",
                         titleNode.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts) == true)
                     assertTrue(layouts.isNotEmpty())
@@ -170,11 +171,32 @@ class McpConnectorNavigationTest {
                 onCustom = {}, onConfigure = {}, onGuide = {},
             )
         }).use { host ->
-            host.tap(host.clickableText("办公文档").boundsInRoot)
-            val selected = host.clickableText("办公文档")
+            fun selector(): SemanticsNode = host.nodes().single {
+                it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-category-selector-DOMESTIC"
+            }
+            fun officeItem(): SemanticsNode {
+                val tagged = host.nodes().filter {
+                    it.config.getOrNull(SemanticsProperties.TestTag) == "mcp-category-DOCS"
+                }
+                return if (tagged.isNotEmpty()) tagged.single() else host.nodes(merged = true).single {
+                    it.hasText("办公文档") && it.config.contains(SemanticsActions.OnClick) &&
+                        it.config.getOrNull(SemanticsProperties.Selected) != null
+                }
+            }
+            val control = selector()
+            assertTrue(control.boundsInRoot.top >= 0f && control.boundsInRoot.bottom <= host.dp(568f))
+            host.tap(control.boundsInRoot)
+            host.tap(officeItem().boundsInRoot)
+            val selected = selector()
+            fun hasOfficeLabel(node: SemanticsNode): Boolean =
+                node.hasText("分类：办公文档") || node.children.any(::hasOfficeLabel)
+            assertTrue("The compact selector must retain the full chosen scene label", hasOfficeLabel(selected))
             assertEquals(true, selected.config.getOrNull(SemanticsProperties.Selected))
             assertFalse(host.nodes().any { it.hasText("高德地图") })
             host.captureIfRequested("mcp_domestic_office")
+            host.tap(selected.boundsInRoot)
+            assertEquals(true, officeItem().config.getOrNull(SemanticsProperties.Selected))
+            host.tap(officeItem().boundsInRoot)
         }
     }
 

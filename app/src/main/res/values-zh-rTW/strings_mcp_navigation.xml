@@ -3,4 +3,10 @@
     <string name="mcp_navigation_saved">已新增</string>
     <string name="mcp_navigation_domestic">國內</string>
     <string name="mcp_navigation_overseas">國外</string>
+    <string name="mcp_navigation_search">搜尋</string>
+    <string name="mcp_navigation_clear_search">清除搜尋</string>
+    <string name="mcp_navigation_category">分類：%1$s</string>
+    <string name="mcp_navigation_result_count">顯示 %1$d / %2$d 項</string>
+    <string name="mcp_navigation_saved_empty_title">沒有符合的已新增連線</string>
+    <string name="mcp_navigation_saved_empty_summary">請嘗試其他名稱或位址，或清除搜尋。</string>
 </resources>

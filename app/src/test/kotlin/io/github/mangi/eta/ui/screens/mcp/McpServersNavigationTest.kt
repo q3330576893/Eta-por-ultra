@@ -118,7 +118,7 @@ class McpServersNavigationTest {
         val overseas = LazyListState()
         navigationHost(savedServers(), callbacks, domestic = domestic, overseas = overseas).use { host ->
             host.tapTab("domestic")
-            host.tap(host.clickableText(domesticFilter).boundsInRoot)
+            host.selectCategory("DOMESTIC", ConnectorCatalog.Category.SEARCH)
             host.setQuery("domestic-no-match-zzzz")
             host.assertQuery("domestic-no-match-zzzz")
             host.assertFilterSelected(domesticFilter)
@@ -126,7 +126,7 @@ class McpServersNavigationTest {
             host.tapTab("overseas")
             host.assertQuery("")
             host.assertFilterSelected("全部场景")
-            host.tap(host.clickableText(overseasFilter).boundsInRoot)
+            host.selectCategory("OVERSEAS", ConnectorCatalog.Category.CODE)
             host.setQuery("overseas-no-match-zzzz")
             host.assertFilterSelected(overseasFilter)
             host.assertQuery("overseas-no-match-zzzz")
@@ -259,6 +259,125 @@ class McpServersNavigationTest {
             host.tap(host.customAction().boundsInRoot)
             assertEquals(1, callbacks.customClicks)
             assertTrue(callbacks.serverIds.isEmpty())
+            assertTrue(callbacks.configuredIds.isEmpty())
+            assertTrue(callbacks.guideIds.isEmpty())
+        }
+    }
+
+    @Test
+    fun pinnedSearchAndCategoryStayOperableAtEveryListBottomAndResetResultsAtBothFontScales() {
+        for (fontScale in listOf(1f, 2f)) {
+            val servers = savedServers()
+            val callbacks = Callbacks()
+            val saved = LazyListState()
+            val domestic = LazyListState()
+            val overseas = LazyListState()
+            navigationHost(servers, callbacks, fontScale, saved, domestic, overseas).use { host ->
+                host.scrollToLast(saved)
+                assertTrue(saved.firstVisibleItemIndex > 0)
+                host.assertPinnedControls("saved", saved)
+                host.assertCount("mcp-saved-result-count", servers.size, servers.size)
+                host.setQuery("SERVER-0.EXAMPLE.TEST")
+                assertEquals("Changing saved search must reset its actual list", 0 to 0, saved.position())
+                host.assertCount("mcp-saved-result-count", 1, servers.size)
+                assertTrue(host.nodes().any { it.hasText(servers.first().name) })
+                host.assertPinnedControls("saved", saved)
+                host.assertTabs("saved")
+                host.captureIfRequested("mcp_saved_pinned_search_${fontScale.toInt()}x")
+
+                for ((region, state) in listOf("DOMESTIC" to domestic, "OVERSEAS" to overseas)) {
+                    val tab = region.lowercase()
+                    val catalogRegion = McpConnectorRegion.valueOf(region)
+                    val templates = filterMcpConnectorTemplates(ConnectorCatalog.templates, catalogRegion)
+                    val query = if (region == "DOMESTIC") "高德地图" else "GitHub"
+                    val category = if (region == "DOMESTIC") ConnectorCatalog.Category.SEARCH
+                        else ConnectorCatalog.Category.PRODUCTIVITY
+                    host.tapTab(tab)
+                    host.scrollToLast(state)
+                    assertTrue("The $region results must actually be at the bottom", state.firstVisibleItemIndex > 0)
+                    host.assertPinnedControls(tab, state)
+                    host.assertCount("mcp-result-count-$region", templates.size, templates.size)
+                    host.setQuery(query)
+                    assertEquals("Changing $region search must reset its actual list", 0 to 0, state.position())
+                    host.assertCount("mcp-result-count-$region",
+                        filterMcpConnectorTemplates(ConnectorCatalog.templates, catalogRegion, query).size, templates.size)
+                    host.assertPinnedControls(tab, state)
+                    host.setQuery("")
+                    host.scrollToLast(state)
+                    assertTrue(state.firstVisibleItemIndex > 0)
+                    host.assertPinnedControls(tab, state)
+                    host.selectCategory(region, category)
+                    assertEquals("Selecting a category at the bottom must reset $region results", 0 to 0, state.position())
+                    host.assertFilterSelected(category.label)
+                    host.assertCount("mcp-result-count-$region",
+                        filterMcpConnectorTemplates(ConnectorCatalog.templates, catalogRegion, category = category).size,
+                        templates.size)
+                    host.assertPinnedControls(tab, state)
+                    host.assertTabs(tab)
+                    host.captureIfRequested("mcp_${tab}_pinned_controls_${fontScale.toInt()}x")
+                }
+                callbacks.assertEmpty()
+            }
+        }
+    }
+
+    @Test
+    fun savedNameAndUrlSearchCountsEmptyClearAndExactDetailsRemainIndependentFromBothCatalogs() {
+        val servers = savedServers()
+        val callbacks = Callbacks()
+        val saved = LazyListState()
+        val domestic = LazyListState()
+        val overseas = LazyListState()
+        navigationHost(servers, callbacks, saved = saved, domestic = domestic, overseas = overseas).use { host ->
+            host.assertCount("mcp-saved-result-count", servers.size, servers.size)
+            host.setQuery("已保存服务器 6")
+            host.assertCount("mcp-saved-result-count", 5, servers.size)
+            assertTrue(host.nodes().any { it.hasText(servers[6].name) })
+            assertFalse(host.nodes().any { it.hasText(servers[5].name) })
+            host.setQuery("  HTTPS://SERVER-42.EXAMPLE.TEST/MCP  ")
+            host.assertCount("mcp-saved-result-count", 1, servers.size)
+            assertTrue(host.nodes().any { it.hasText(servers[42].name) })
+            callbacks.assertEmpty()
+            host.tap(host.clickableText(servers[42].name).boundsInRoot)
+            assertEquals(listOf(servers[42].id), callbacks.serverIds)
+            val savedQuery = "  HTTPS://SERVER-42.EXAMPLE.TEST/MCP  "
+
+            host.tapTab("domestic")
+            host.assertQuery("")
+            host.selectCategory("DOMESTIC", ConnectorCatalog.Category.MAPS)
+            host.setQuery("高德地图")
+            host.tapTab("overseas")
+            host.assertQuery("")
+            host.assertFilterSelected("全部场景")
+            host.selectCategory("OVERSEAS", ConnectorCatalog.Category.CODE)
+            host.setQuery("GitHub")
+
+            host.tapTab("saved")
+            host.assertQuery(savedQuery)
+            host.assertCount("mcp-saved-result-count", 1, servers.size)
+            host.setQuery("no-saved-server-zzzz")
+            host.assertCount("mcp-saved-result-count", 0, servers.size)
+            assertFalse(host.nodes().any { node -> servers.any { node.hasText(it.name) } })
+            val clear = host.tagged("mcp-clear-saved-search")
+            assertTrue("The saved empty state must expose a visible clear action", host.isInViewport(clear))
+            host.tap(clear.boundsInRoot)
+            host.assertQuery("")
+            host.assertCount("mcp-saved-result-count", servers.size, servers.size)
+            assertEquals(0 to 0, saved.position())
+            assertTrue(host.nodes().any { it.hasText(servers.first().name) })
+
+            host.tapTab("domestic")
+            host.assertQuery("高德地图")
+            host.assertFilterSelected(ConnectorCatalog.Category.MAPS.label)
+            val domesticTotal = filterMcpConnectorTemplates(ConnectorCatalog.templates, McpConnectorRegion.DOMESTIC).size
+            host.assertCount("mcp-result-count-DOMESTIC", 1, domesticTotal)
+            host.tapTab("overseas")
+            host.assertQuery("GitHub")
+            host.assertFilterSelected(ConnectorCatalog.Category.CODE.label)
+            val overseasTotal = filterMcpConnectorTemplates(ConnectorCatalog.templates, McpConnectorRegion.OVERSEAS).size
+            host.assertCount("mcp-result-count-OVERSEAS", 1, overseasTotal)
+            assertEquals(listOf(servers[42].id), callbacks.serverIds)
+            assertEquals(0, callbacks.customClicks)
             assertTrue(callbacks.configuredIds.isEmpty())
             assertTrue(callbacks.guideIds.isEmpty())
         }
@@ -401,22 +520,95 @@ class McpServersNavigationTest {
         } ?: error("Custom setup has no physical button ancestor: ${ancestors.map { it.config.toString() }}")
     }
 
+    private fun SettingsComposeTestHost.tagged(tag: String): SemanticsNode = nodes().single {
+        it.config.getOrNull(SemanticsProperties.TestTag) == tag
+    }
+
+    private fun SettingsComposeTestHost.currentTab(): String =
+        listOf("saved", "domestic", "overseas").single {
+            tab(it).config.getOrNull(SemanticsProperties.Selected) == true
+        }
+
+    private fun searchTag(tab: String): String = if (tab == "saved") "mcp-saved-search"
+        else "mcp-catalog-search-${tab.uppercase()}"
+
+    private fun SettingsComposeTestHost.searchField(): SemanticsNode {
+        val container = tagged(searchTag(currentTab()))
+        fun find(node: SemanticsNode): List<SemanticsNode> =
+            listOf(node) + node.children.flatMap(::find)
+        return find(container).single { it.config.contains(SemanticsActions.SetText) }
+    }
+
     private fun SettingsComposeTestHost.setQuery(query: String) {
-        val field = nodes().single { it.config.contains(SemanticsActions.SetText) }
+        val field = searchField()
+        assertTrue("The current search field must remain fully visible", isInViewport(field))
+        tap(field.boundsInRoot)
+        assertTrue("A physical tap must focus the visible search field",
+            searchField().config.getOrNull(SemanticsProperties.Focused) == true)
         assertTrue("Search must accept the user's text",
-            field.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(query)) == true)
+            searchField().config[SemanticsActions.SetText].action?.invoke(AnnotatedString(query)) == true)
         advance(20)
     }
 
     private fun SettingsComposeTestHost.assertQuery(expected: String) {
-        val field = nodes().single { it.config.contains(SemanticsActions.SetText) }
-        assertEquals("Each region must retain its own query", expected,
-            field.config.getOrNull(SemanticsProperties.EditableText)?.text)
+        assertEquals("Each partition must retain its own query", expected,
+            searchField().config.getOrNull(SemanticsProperties.EditableText)?.text)
+    }
+
+    private fun SettingsComposeTestHost.selectCategory(region: String, category: ConnectorCatalog.Category?) {
+        val selector = tagged("mcp-category-selector-$region")
+        assertTrue("Category selector must already be completely visible: $region", isInViewport(selector))
+        tap(selector.boundsInRoot)
+        val label = category?.label ?: "全部场景"
+        val itemTag = "mcp-category-${category?.name ?: "ALL"}"
+        val taggedItems = nodes().filter { it.config.getOrNull(SemanticsProperties.TestTag) == itemTag }
+        val item = if (taggedItems.isNotEmpty()) taggedItems.single() else nodes(merged = true).single {
+            it.hasText(label) && it.config.contains(SemanticsActions.OnClick) &&
+                it.config.getOrNull(SemanticsProperties.Selected) != null
+        }
+        assertTrue("The expanded category item must be fully visible", isInViewport(item))
+        tap(item.boundsInRoot)
+        assertFilterSelected(label)
     }
 
     private fun SettingsComposeTestHost.assertFilterSelected(label: String) {
-        assertEquals("Each region must retain its own scene filter: $label", true,
-            clickableText(label).config.getOrNull(SemanticsProperties.Selected))
+        val selector = tagged("mcp-category-selector-${currentTab().uppercase()}")
+        fun textsIn(node: SemanticsNode): List<String> = node.texts() + node.children.flatMap(::textsIn)
+        assertTrue("Each region must retain its current complete scene label: $label; ${textsIn(selector)}",
+            textsIn(selector).any { it == "分类：$label" })
+        assertEquals("The selector must expose whether a scene filter is active",
+            label != "全部场景", selector.config.getOrNull(SemanticsProperties.Selected))
+    }
+
+    private fun SettingsComposeTestHost.assertCount(tag: String, visible: Int, total: Int) {
+        val count = tagged(tag)
+        assertTrue("The actual result count must stay in the viewport: $tag", isInViewport(count))
+        fun textsIn(node: SemanticsNode): List<String> = node.texts() + node.children.flatMap(::textsIn)
+        assertTrue("The displayed count must describe the actual visible/total results: $tag; ${textsIn(count)}",
+            "显示 $visible / $total 项" in textsIn(count))
+    }
+
+    private fun SettingsComposeTestHost.assertPinnedControls(tab: String, state: LazyListState) {
+        val search = tagged(searchTag(tab))
+        assertTrue("Search must stay fully in the viewport while $tab is scrolled", isInViewport(search))
+        assertTrue("Search must keep a 48dp physical touch height", search.boundsInRoot.height >= dp(48f))
+        val listTag = if (tab == "saved") "mcp-server-list" else "mcp-catalog-list-${tab.uppercase()}"
+        val list = tagged(listTag)
+        assertTrue("Results must keep positive height below the controls: $tab", list.boundsInRoot.height > 0f)
+        assertTrue("The actual lazy-list viewport must retain positive height: $tab", state.layoutInfo.viewportSize.height > 0)
+        assertTrue("Search and results must not overlap", search.boundsInRoot.bottom <= list.boundsInRoot.top + 0.5f)
+        if (tab != "saved") {
+            val selector = tagged("mcp-category-selector-${tab.uppercase()}")
+            assertTrue("Category selector must stay fully in the viewport: $tab", isInViewport(selector))
+            assertTrue("The category selector must retain a 48dp touch height", selector.boundsInRoot.height >= dp(48f))
+            assertTrue("Category selector must not overlap the results", selector.boundsInRoot.bottom <= list.boundsInRoot.top + 0.5f)
+            val labelNodes = nodes().filter { node ->
+                node.config.contains(SemanticsActions.GetTextLayoutResult) &&
+                    generateSequence(node) { it.parent }.any { it.id == selector.id }
+            }
+            assertTrue("The current category must expose a measured complete label", labelNodes.isNotEmpty())
+            labelNodes.forEach { node -> node.texts().forEach { assertLabelFits(it, node) } }
+        }
     }
 
     private fun SettingsComposeTestHost.scrollToLast(state: LazyListState) {

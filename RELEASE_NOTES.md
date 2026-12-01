@@ -1,8 +1,20 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.11
+## 本次发布摘要 — v3.5.12
 
-本区记录保留原主题与配色的 MCP 页面导航优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录 MCP 页面常驻查找入口与已添加服务器搜索；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.12:start -->
+### v3.5.12
+
+- MCP 页继续保留顶部「已添加／国内／国外」切换；搜索与紧凑分类选择固定在结果列表上方，浏览到底部也可直接更换查找条件。
+- 已添加服务器支持按名称、地址搜索，并显示实际匹配数；无匹配时可清除搜索恢复列表，服务器详情仍按原连接打开。
+- 国内与国外目录以紧凑类别选择替代多行场景标签，结果区域独立滚动；各分区分别保留搜索、分类与浏览位置，修改条件后回到结果开头。
+- 沿用当前主题、颜色和控件样式；保留自定义添加、目录配置、帮助指引、连接检查、鉴权与草稿流程。
+- English: MCP search and a compact category selector remain above the scrolling results. Saved servers can be searched by name or address, with actual match counts and a clear-search action. Each section retains its own conditions and position. Existing theme, controls, setup, connection and authentication behavior are preserved.
+<!-- eta-release:3.5.12:end -->
+
+## 历史发布
 
 <!-- eta-release:3.5.11:start -->
 ### v3.5.11
@@ -13,8 +25,6 @@
 - 只调整 MCP 页的信息分区与导航，沿用当前颜色、主题、卡片和控件样式，其他页面保持原样。
 - English: MCP servers now has fixed Saved / Domestic / Overseas sections that remain directly tappable while scrolling. Each catalog retains its search, category and scroll position. Existing colors, theme, controls, custom setup, connection and authentication behavior are preserved; other screens are unchanged.
 <!-- eta-release:3.5.11:end -->
-
-## 历史发布
 
 <!-- eta-release:3.5.10:start -->
 ### v3.5.10
