@@ -138,7 +138,7 @@ import kotlinx.coroutines.withContext
 internal class AgentAppState(
     context: Context,
     private val scope: CoroutineScope,
-    initialConversations: AgentConversationStore.Snapshot = AgentConversationStore.load(context),
+    initialConversations: AgentConversationStore.Snapshot? = AgentConversationStore.preloadedSnapshot(),
     private val quickActionExecutor: suspend (Context, DailyIntent, WeatherCity?, Boolean) -> DailyCommandResult =
         { app, request, city, refresh ->
             QuickActionsExecutor.execute(app, request, selectedCity = city, forceRefresh = refresh)
@@ -150,6 +150,17 @@ internal class AgentAppState(
     },
 ) {
     private val appContext = context.applicationContext
+
+    /**
+     * 首帧用的会话快照：预热命中就是内存快照，未命中先用空快照撑起界面，
+     * 真正的加载在 [init] 里异步完成，主线程不再 runBlocking 等数据库。
+     */
+    private val startupSnapshot = initialConversations ?: AgentConversationStore.emptySnapshot()
+
+    /** 会话快照是否已落地；false 时首帧显示占位，避免「空列表 → 真实列表」闪一下。 */
+    var conversationsReady by mutableStateOf(initialConversations != null)
+        private set
+
     private val runConversationIds = mutableMapOf<String, String>()
     private val runMessageProjector = AgentRunMessageProjector()
     private val replayGate = AgentReplayGate()
@@ -199,7 +210,7 @@ internal class AgentAppState(
     private val conversationLoadMutex = Mutex()
 
     @Volatile
-    private var conversationPersistence = AgentConversationPersistence(initialConversations)
+    private var conversationPersistence = AgentConversationPersistence(startupSnapshot)
     /** 新建会话待落库的分类（会话在首次发送时才真正生成）。 */
     private var pendingConversationCategory: String? = null
     private var currentReasoningCapabilities: ModelReasoningCapabilities? = null
@@ -311,24 +322,24 @@ internal class AgentAppState(
         job.start()
     }
 
-    private var selectedConversationId: String? = initialConversations.selectedConversationId
-    private var conversationsById: Map<String, AgentChatHomeUiState> = initialConversations.conversationsById
+    private var selectedConversationId: String? = startupSnapshot.selectedConversationId
+    private var conversationsById: Map<String, AgentChatHomeUiState> = startupSnapshot.conversationsById
 
     /**
      * 只加载了元数据的会话（#006 内存修复）：启动不再把全库历史读进堆，
      * 用户切过去时由 [ensureConversationLoaded] 按需补载。
      */
     private var partiallyLoadedConversationIds: MutableSet<String> =
-        initialConversations.partiallyLoadedConversationIds.toMutableSet()
+        startupSnapshot.partiallyLoadedConversationIds.toMutableSet()
 
     /** 会话列表预览：占位会话没有 messages，用它兜住摘要。 */
-    private var conversationPreviews: Map<String, String> = initialConversations.previews
+    private var conversationPreviews: Map<String, String> = startupSnapshot.previews
 
     /** 每个会话各自的补载任务；发送前要等目标会话落地，避免用空 history 请求模型。 */
     private val conversationLoadJobs = mutableMapOf<String, Job>()
     private val messageWindows =
         androidx.compose.runtime.mutableStateMapOf<String, AgentConversationStore.MessageWindow>().apply {
-            putAll(initialConversations.messageWindows)
+            putAll(startupSnapshot.messageWindows)
         }
     private val pageLoadJobs = mutableMapOf<String, Job>()
     private var indexRepairJob: Job? = null
@@ -413,17 +424,15 @@ internal class AgentAppState(
     /** 内部最多记 8 条，侧栏只显示 3 条，多的折叠。 */
     private val recentOpenedLimit = 8
 
-    private var recentOpenedIds: List<String> = loadRecentOpenedIds()
-
-    private fun loadRecentOpenedIds(): List<String> = runCatching {
-        runBlocking { SettingsDataStore.recentOpenedConversationIds() }
-    }.getOrDefault(emptyList())
+    /** 先从空表起界面，[init] 里异步读设置回填，避免主线程 runBlocking 等 DataStore。 */
+    private var recentOpenedIds: List<String> = emptyList()
 
     private fun persistRecentOpened(ids: List<String>) {
-        runCatching {
-            runBlocking {
+        val value = ids.joinToString(",")
+        scope.launch(Dispatchers.IO) {
+            runCatching {
                 SettingsDataStore.updateSettings {
-                    it.copy(recentOpenedConversationIds = ids.joinToString(","))
+                    it.copy(recentOpenedConversationIds = value)
                 }
             }
         }
@@ -437,16 +446,16 @@ internal class AgentAppState(
         persistRecentOpened(updated)
     }
 
-    private var conversationTitles: Map<String, String> = initialConversations.titles
-    private var conversationUpdatedAt: Map<String, Long> = initialConversations.updatedAt
-    private var conversationPinned: Map<String, Boolean> = initialConversations.pinned
+    private var conversationTitles: Map<String, String> = startupSnapshot.titles
+    private var conversationUpdatedAt: Map<String, Long> = startupSnapshot.updatedAt
+    private var conversationPinned: Map<String, Boolean> = startupSnapshot.pinned
 
     /** 用户自建的会话分类；数据库为唯一真源。 */
-    var conversationCategories by mutableStateOf(initialConversations.categories)
+    var conversationCategories by mutableStateOf(startupSnapshot.categories)
         private set
 
     /** 会话归属分类（id → categoryId）。 */
-    var conversationCategoryIds by mutableStateOf(initialConversations.categoryIds)
+    var conversationCategoryIds by mutableStateOf(startupSnapshot.categoryIds)
         private set
 
     var homeState by mutableStateOf(
@@ -481,6 +490,32 @@ internal class AgentAppState(
 
     init {
         refreshConversationSummaries()
+        if (initialConversations == null) {
+            // 预热没命中：先把首帧交给占位，再在后台读快照，读完整体替换状态。
+            scope.launch {
+                try {
+                    val snapshot = withContext(Dispatchers.IO) {
+                        runCatching { AgentConversationStore.loadSuspending(appContext) }.getOrNull()
+                    }
+                    if (snapshot != null) applyConversationSnapshot(snapshot)
+                } finally {
+                    conversationsReady = true
+                }
+            }
+        }
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching { SettingsDataStore.recentOpenedConversationIds() }.getOrDefault(emptyList())
+            }
+            if (loaded.isNotEmpty()) {
+                withContext(Dispatchers.Main.immediate) {
+                    if (recentOpenedIds.isEmpty()) {
+                        recentOpenedIds = loaded
+                        conversationPaneState = conversationPaneState.copy(recentOpenedIds = loaded)
+                    }
+                }
+            }
+        }
         if (observeRuntimeOnStart) {
             RunControl.observe { state -> runControlState = state }
             observeRuntimeSelection()
@@ -636,8 +671,13 @@ internal class AgentAppState(
 
     private suspend fun reloadConversationsAfterBackup() {
         val snapshot = withContext(Dispatchers.IO) {
-            AgentConversationStore.load(appContext)
+            AgentConversationStore.loadSuspending(appContext)
         }
+        applyConversationSnapshot(snapshot)
+    }
+
+    /** 把一份快照整体落到界面状态；启动异步加载与备份重载共用这一条路径。 */
+    private suspend fun applyConversationSnapshot(snapshot: AgentConversationStore.Snapshot) {
         withContext(Dispatchers.Main.immediate) {
             cancelImageSubmissions()
             selectedConversationId = snapshot.selectedConversationId
@@ -659,7 +699,7 @@ internal class AgentAppState(
                 ?: emptyChatState(defaultThinkingEnabled)
             refreshConversationModel()
             conversationPaneState = conversationPaneState.copy(
-            recentOpenedIds = recentOpenedIds,
+                recentOpenedIds = recentOpenedIds,
                 selectedConversationId = selectedConversationId,
                 searchQuery = "",
             )

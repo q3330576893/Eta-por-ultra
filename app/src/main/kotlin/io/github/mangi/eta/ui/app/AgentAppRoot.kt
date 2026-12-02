@@ -217,6 +217,16 @@ fun AgentAppRoot(
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
     val appViewModel = viewModel<AgentAppViewModel>()
     val agentState = appViewModel.state
+    // 会话快照还在后台读：先只画底色，等它落地再挂整棵界面树，
+    // 否则「空列表 → 真实列表」会闪一帧，且各入口会在错误状态上抢跑。
+    if (!agentState.conversationsReady) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface),
+        )
+        return
+    }
     val skills = appViewModel.skills
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth

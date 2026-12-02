@@ -537,7 +537,7 @@ class AgentConversationStoreTest {
         )
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
-            val state = AgentAppState(context, scope)
+            val state = AgentAppState(context, scope, initialConversations = AgentConversationStore.load(context))
             assertTrue(state.openAssistantConversation("target",
                 io.github.mangi.eta.agent.runtime.AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE))
             assertEquals("target", state.conversationPaneState.selectedConversationId)
@@ -551,7 +551,7 @@ class AgentConversationStoreTest {
     fun characterGreetingIsLocalAndOrdinaryNewConversationReturnsToEta() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
-            val state = AgentAppState(context, scope)
+            val state = AgentAppState(context, scope, initialConversations = AgentConversationStore.emptySnapshot())
             val binding = RoleplayBinding(
                 "local-character", CharacterCardCodec.encodeJson(CharacterCardCodec.create("旅人")),
                 "旅人", userName = "小林",
@@ -577,7 +577,7 @@ class AgentConversationStoreTest {
     fun creatingConversationKeepsEmptyStateOutOfHistoryAndDatabase() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
         try {
-            val state = AgentAppState(context, scope)
+            val state = AgentAppState(context, scope, initialConversations = AgentConversationStore.emptySnapshot())
 
             state.createConversation()
             state.createConversation()
@@ -623,5 +623,36 @@ class AgentConversationStoreTest {
         val snapshot = AgentConversationStore.load(context)
         assertTrue(snapshot.conversationsById.isEmpty())
         assertEquals(null, snapshot.selectedConversationId)
+    }
+
+    /** 首帧不再同步读库：预热接口必须给出「有没有快照」以及可挂起读取的入口。 */
+    @Test
+    fun preloadedSnapshotIsEmptyUntilSuspendingLoadFillsIt() = runBlocking {
+        AgentConversationStore.save(
+            context = context,
+            selectedConversationId = "async",
+            conversationsById = mapOf(
+                "async" to AgentChatHomeUiState(
+                    messages = listOf(UserMessageUi(id = "async-user", content = "hi")),
+                    input = "",
+                    isStreaming = false,
+                    thinkingEnabled = false,
+                )
+            ),
+            titles = mapOf("async" to "hi"),
+            updatedAt = mapOf("async" to 1L),
+        )
+        // 写入会让快照缓存失效，此时首帧拿不到预热结果，只能走后台上报的路径。
+        assertEquals(null, AgentConversationStore.preloadedSnapshot())
+
+        val loaded = AgentConversationStore.loadSuspending(context)
+        assertEquals(setOf("async"), loaded.conversationsById.keys)
+        assertEquals("async", loaded.selectedConversationId)
+        assertEquals("async", AgentConversationStore.preloadedSnapshot()?.selectedConversationId)
+
+        val empty = AgentConversationStore.emptySnapshot()
+        assertTrue(empty.conversationsById.isEmpty())
+        assertEquals(null, empty.selectedConversationId)
+        assertTrue(empty.messageWindows.isEmpty())
     }
 }

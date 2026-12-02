@@ -77,30 +77,52 @@ internal object AgentConversationStore {
 
     private val saveMutex = Mutex()
 
+    /** 快照加载单飞：启动预热与首帧补载可能并发，同一时刻只读一次库。 */
+    private val loadMutex = Mutex()
+
     @Volatile
     private var cachedSnapshot: Snapshot? = null
     @Volatile
     private var cachedFingerprint: String? = null
 
-    fun load(context: Context): Snapshot = runBlocking(Dispatchers.IO) {
+    fun load(context: Context): Snapshot = runBlocking(Dispatchers.IO) { loadSuspending(context) }
+
+    /**
+     * 挂起版加载：不阻塞线程，供启动路径在协程里读取。
+     *
+     * [load] 里的 runBlocking 只服务旧的同步调用点；新代码一律用这个。
+     */
+    suspend fun loadSuspending(context: Context): Snapshot = loadMutex.withLock {
         val dao = EtaDatabase.get(context.applicationContext).conversationDao()
         val fingerprint = runCatching { dao.conversationFingerprint() }.getOrDefault("")
-        cachedSnapshot?.takeIf { cachedFingerprint == fingerprint }?.let { return@runBlocking it }
+        cachedSnapshot?.takeIf { cachedFingerprint == fingerprint }?.let { return@withLock it }
         loadSnapshot(context.applicationContext).also {
             cachedSnapshot = it
             cachedFingerprint = fingerprint
         }
     }
 
+    /**
+     * 已预热完成的快照；预热还在进行或从未预热时返回 null。
+     *
+     * 调用方拿到 null 应当异步加载而不是阻塞主线程：[load] 里的 runBlocking 只留给
+     * 明确接受同步读取的旧调用点。
+     */
+    fun preloadedSnapshot(): Snapshot? = cachedSnapshot
+
+    /** 空快照：异步加载期间先用它撑起界面状态，加载完成后整体替换。 */
+    fun emptySnapshot(): Snapshot = Snapshot(
+        selectedConversationId = null,
+        conversationsById = emptyMap(),
+        titles = emptyMap(),
+        updatedAt = emptyMap(),
+    )
+
     /** 启动期预热：先在后台线程完成快照读取，AgentAppState 构造时直接命中缓存，
      * 避免主线程 runBlocking 等待数据库。命中前用会话表指纹校验：任何写入路径（含绕过
      * Store 的直写）都会改变指纹，过期缓存自动重读。 */
     suspend fun preload(context: Context) {
-        val dao = EtaDatabase.get(context.applicationContext).conversationDao()
-        val fingerprint = runCatching { dao.conversationFingerprint() }.getOrDefault("")
-        if (cachedSnapshot != null && cachedFingerprint == fingerprint) return
-        cachedSnapshot = loadSnapshot(context.applicationContext)
-        cachedFingerprint = fingerprint
+        loadSuspending(context)
     }
 
     suspend fun save(
