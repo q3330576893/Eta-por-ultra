@@ -11,7 +11,7 @@
 - 长文本分块改为单事务批量写入、一次查询整读；会话列表索引由逐行相关子查询改为分组连接，会话元数据分块按批读取，冷启动数据库往返显著减少。
 - 已添加页面目录预览只读取最近消息的首块；头像按路径与修改时间做 LRU 缓存，避免每次访问重复读图。
 - 远端目录下载去掉响应体的二次拷贝；备份清理单次遍历目录；记忆检索先用单遍正则预筛再计分；任务结果清理改为按保留集合精确删除并限频。
-- 安装包同时分发简体中文、英文与繁体资源；英文界面不再回退到简体中文文案。
+- 安装包 DEX 与原生库采用压缩存储以缩小下载体积，同时分发简体中文、英文与繁体资源；英文界面不再回退到简体中文文案。
 - English: Startup preloads the conversation snapshot off the main thread with a table fingerprint guard so any write invalidates a stale cache. Chunked text is written in one batch transaction and read in a single query, and the conversation list index uses grouped joins instead of per-row correlated subqueries. Catalog previews read only the first chunk of the latest message, avatars are LRU-cached by path and modification time, model downloads avoid a duplicate body copy, backup pruning lists directories once, memory search prefilters with a single-pass regex, and task-result cleanup deletes only unretained runs on a throttle. APKs no longer use legacy dex/jni packaging and ship Simplified Chinese, English and Traditional Chinese resources together.
 <!-- eta-release:3.5.15:end -->
 
