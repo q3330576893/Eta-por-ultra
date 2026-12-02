@@ -36,8 +36,8 @@ val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 // 版本号：测试线独立计号，今天首发 2026102501 / 3.4.0-beta.1。
 val isBetaBuild = providers.gradleProperty("eta.beta").orNull.toBoolean()
 val betaApplicationId = "io.github.mangi.eta.beta"
-val releaseBaseVersionCode = 2026120500
-val releaseBaseVersionName = "3.5.16"
+val releaseBaseVersionCode = 2026120600
+val releaseBaseVersionName = "3.5.17"
 val releaseRunNumber = providers.gradleProperty("eta.releaseRunNumber").orNull?.let { raw ->
     requireNotNull(raw.toIntOrNull()?.takeIf { it > 0 }) { "eta.releaseRunNumber 必须是正整数" }
 }
@@ -203,6 +203,8 @@ dependencies {
     // 侧载安装也要让 ART 消费随包的 baseline profile：Play 之外的渠道没有云端 profile，
     // 只有 ProfileInstaller 会在首启后触发一次 speed-profile 编译。
     implementation(libs.androidx.profileinstaller)
+    // 自动备份/诊断导出/语音上传重试交给 WorkManager：进程被杀或进 Doze 也能补跑。
+    implementation(libs.androidx.work.runtime)
     implementation(libs.jsoup)
     implementation(libs.commons.compress)
     implementation(libs.xz)

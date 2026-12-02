@@ -113,6 +113,8 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
                 AutoBackupRunner.maybeRun(this@EtaApp)
                 // 诊断包每周自动导出一次，直接落到「诊断包备份」。
                 io.github.mangi.eta.core.DiagnosticsAutoExport.refresh(this@EtaApp)
+                // 同一批维护再挂到 WorkManager 上：进程被杀或进 Doze 时仍会被补跑。
+                runCatching { io.github.mangi.eta.agent.automation.EtaMaintenanceWorker.schedule(this@EtaApp) }
             }.onFailure { AndroidAgentLogger.warn("Automation recovery unavailable") }
         }
         XposedServiceHelper.registerListener(this)
