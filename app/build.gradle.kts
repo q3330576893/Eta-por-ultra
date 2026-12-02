@@ -140,14 +140,15 @@ android {
         localeFilters += listOf("b+zh+Hans", "en", "b+zh+Hant")
     }
 
-    // DEX 与原生库压缩入包：正式包 15MB 上限要求压缩存储；原生库 16KiB 对齐由
+    // DEX 与原生库压缩入包：正式包 15MB 上限要求压缩存储（AGP 9 下
+    // useLegacyPackaging=true 即启用压缩条目）；原生库 16KiB 对齐由
     // scripts/verify_assistant_release.py 校验 ELF 程序头，与 zip 条目对齐无关。
     packaging {
         dex {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
         }
         jniLibs {
-            useLegacyPackaging = false
+            useLegacyPackaging = true
             keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
         }
         resources {
