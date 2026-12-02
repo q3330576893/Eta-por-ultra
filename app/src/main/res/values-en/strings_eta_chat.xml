@@ -20,4 +20,7 @@
     <string name="eta_chat_send_mode_append">Add to this run</string>
     <string name="eta_chat_send_mode_stop">Stop and send first</string>
     <string name="eta_chat_send_mode_hint">Use this mode while running; send normally when idle. Additions with attachments are queued.</string>
+    <string name="eta_chat_citations_title">Sources</string>
+    <string name="eta_chat_citation_no_browser">No browser available to open this link</string>
+    <string name="eta_chat_citation_blocked">This link cannot be opened right now</string>
 </resources>

@@ -20,4 +20,7 @@
     <string name="eta_chat_send_mode_append">補充本輪</string>
     <string name="eta_chat_send_mode_stop">停止並優先傳送</string>
     <string name="eta_chat_send_mode_hint">執行時按所選方式傳送；閒置時直接傳送。補充本輪含附件時會排隊。</string>
+    <string name="eta_chat_citations_title">參考資料</string>
+    <string name="eta_chat_citation_no_browser">沒有可開啟連結的瀏覽器</string>
+    <string name="eta_chat_citation_blocked">目前無法開啟連結</string>
 </resources>
