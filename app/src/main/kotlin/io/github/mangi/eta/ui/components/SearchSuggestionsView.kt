@@ -25,19 +25,21 @@ import io.github.mangi.eta.agent.runtime.SearchSuggestionsPayload
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-/** 涓€鏉℃悳绱㈠缓璁紩鐢細鏍囬缁欎汉鐪嬶紝URL 鐢ㄦ潵鎵撳紑娴忚鍣ㄣ€?*/
+/** 一条搜索建议引用：标题给人看，URL 用来打开浏览器。 */
 internal data class CitationLink(val title: String, val url: String) {
     val host: String?
         get() = runCatching { url.toUri().host }.getOrNull()?.takeIf { it.isNotBlank() }
 }
 
-/** 鍗曡疆鏈€澶氬睍绀虹殑寮曠敤鏉℃暟锛涙湇鍔＄鏈潵灏卞彧缁欏嚑鏉★紝杩欓噷鍐嶅厹涓€灞傘€?*/
+/** 单轮最多展示的引用条数；服务端本来只给几条，这里再兜一层。 */
 internal const val MAX_CITATION_LINKS = 8
 
 /**
- * 浠庡畼鏂瑰缓璁殑 HTML 閲屾娊鍑洪摼鎺ャ€? *
- * 浠ュ墠鎶婃暣娈?HTML 濉炶繘 WebView 娓叉煋锛學ebView 鍒濆鍖栧湪閮ㄥ垎鏈哄瀷涓婁細鐩存帴 SIGTRAP锛圴ulkan 椹卞姩锛夛紝
- * 鑰屼笖姣忔潯娑堟伅閮藉涓€涓?WebView 瀹炰緥銆傝繖閲屽彧鍙栭摼鎺ワ紝鍘熺敓鎺掔増锛屼唬浠锋槸涓㈡帀鍘熷 CSS 鏍峰紡銆? */
+ * 从官方建议的 HTML 里抽出链接。
+ *
+ * 以前把整段 HTML 塞进 WebView 渲染，WebView 初始化在部分机型上会直接 SIGTRAP（Vulkan 驱动），
+ * 而且每条消息都多一个 WebView 实例。这里只取链接，原生排版，代价是丢掉原始 CSS 样式。
+ */
 internal fun extractCitationLinks(html: String, limit: Int = MAX_CITATION_LINKS): List<CitationLink> {
     if (html.isBlank() || limit <= 0) return emptyList()
     val spanned = runCatching { Html.fromHtml(html, Html.FROM_HTML_MODE_COMPACT) }.getOrNull() ?: return emptyList()
@@ -57,7 +59,7 @@ internal fun extractCitationLinks(html: String, limit: Int = MAX_CITATION_LINKS)
         .toList()
 }
 
-/** 瀹樻柟寤鸿鐨勫師鐢熸覆鏌擄細涓€琛屾爣棰?+ 鑻ュ共鍙偣閾炬帴銆?*/
+/** 官方建议的原生渲染：一行标题 + 若干可点链接。 */
 @Composable
 internal fun SearchSuggestionsView(html: String, modifier: Modifier = Modifier) {
     if (!SearchSuggestionsPayload.isValidHtml(html)) return
