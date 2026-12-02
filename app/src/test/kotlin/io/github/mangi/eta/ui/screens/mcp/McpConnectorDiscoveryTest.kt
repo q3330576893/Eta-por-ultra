@@ -81,6 +81,21 @@ class McpConnectorDiscoveryTest {
     }
 
     @Test
+    fun searchFindsTemplatesBySetupLabel() {
+        val gateway = ConnectorCatalog.Template(
+            id = "gateway-only", name = "网关服务", category = ConnectorCatalog.Category.CODE,
+            endpoint = "", hint = "自建网关转发", requiresGateway = true, domestic = true,
+        )
+        val plain = ConnectorCatalog.Template(
+            id = "plain-key", name = "密钥服务", category = ConnectorCatalog.Category.SEARCH,
+            endpoint = "https://key.example/mcp", hint = "检索资料", domestic = true,
+        )
+        val templates = listOf(plain, gateway)
+        assertEquals(listOf(gateway), filterMcpConnectorTemplates(templates, query = "需先部署网关"))
+        assertEquals(listOf(plain), filterMcpConnectorTemplates(templates, query = "配置 API 密钥"))
+    }
+
+    @Test
     fun regionsAreDisjointAndCoverEveryNonCustomTemplateExactlyOnce() {
         val domestic = filterMcpConnectorTemplates(ConnectorCatalog.templates, McpConnectorRegion.DOMESTIC)
         val foreign = filterMcpConnectorTemplates(ConnectorCatalog.templates, McpConnectorRegion.OVERSEAS)

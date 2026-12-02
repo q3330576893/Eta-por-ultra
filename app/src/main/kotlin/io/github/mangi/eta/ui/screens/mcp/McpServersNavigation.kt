@@ -192,7 +192,12 @@ internal fun McpServersContent(
             if (selectedTab == McpServersTab.SAVED) {
                 McpServersSearchField(
                     query = savedQuery,
-                    onQueryChange = { savedQuery = it; scope.launch { configuredListState.scrollToItem(0) } },
+                    onQueryChange = {
+                        savedQuery = it
+                        if (configuredListState.firstVisibleItemIndex > 0) {
+                            scope.launch { configuredListState.scrollToItem(0) }
+                        }
+                    },
                     searchTag = "mcp-saved-search",
                     clearTag = "mcp-clear-saved-search",
                     modifier = Modifier.padding(horizontal = sidePadding + EtaPreferenceDefaults.SidePadding),

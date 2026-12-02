@@ -1,8 +1,17 @@
-﻿# Eta Ultra 发布说明
+# Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.13
+## 本次发布摘要 — v3.5.14
 
-本区记录 MCP 页面视觉精修；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录 MCP 页面性能与检索优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.14:start -->
+### v3.5.14
+
+- 目录结果按分类一次性分组，避免每次界面重组重复过滤；搜索与列表复位仅在确实需要时触发，减少无谓协程与滚动抖动。
+- 目录搜索新增按配置方式匹配（网关／API 密钥／服务地址等），可按准备条件快速找到服务；已添加连接搜索仍只按名称与地址匹配，保持原顺序与对象。
+- 沿用 3.5.13 的紧凑顶部栏、分段导航、中性分类选择、可折叠说明与卡片层级；连接、鉴权、草稿与详情流程不变。
+- English: Catalog results are grouped once per filter change instead of re-filtered on every recomposition, and search/scroll resets fire only when needed. Catalog search also matches setup method (gateway / API key / service address) so services can be found by preparation requirements; saved-server search still matches only name and address. The 3.5.13 compact header, section navigation, neutral category selector, collapsible notes and card hierarchy carry over; connection, authentication, draft and detail flows are unchanged.
+<!-- eta-release:3.5.14:end -->
 
 <!-- eta-release:3.5.13:start -->
 ### v3.5.13

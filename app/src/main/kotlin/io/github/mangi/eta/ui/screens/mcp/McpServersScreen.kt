@@ -197,7 +197,7 @@ internal fun filterMcpConnectorTemplates(
         template.id != "custom" &&
             template.domestic == (region == McpConnectorRegion.DOMESTIC) &&
             (category == null || template.category == category) &&
-            (keyword.isEmpty() || listOf(template.name, template.category.label, template.hint)
+            (keyword.isEmpty() || listOf(template.name, template.category.label, template.hint, template.setupLabel)
                 .any { it.contains(keyword, ignoreCase = true) })
     }
 }
@@ -554,12 +554,15 @@ internal fun McpConnectorCatalogContent(
     val categories = remember(region) {
         ConnectorCatalog.Category.entries.filter { candidate -> regionTemplates.any { it.category == candidate } }
     }
+    val groupedTemplates = remember(region, query, category) { visibleTemplates.groupBy { it.category } }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     fun dismissKeyboard() { focusManager.clearFocus(force = true); keyboard?.hide() }
-    fun resetScroll() { scope.launch { listState.scrollToItem(0) } }
+    fun resetScroll() {
+        if (listState.firstVisibleItemIndex > 0) scope.launch { listState.scrollToItem(0) }
+    }
 
     content(
         {
@@ -640,7 +643,7 @@ internal fun McpConnectorCatalogContent(
                 }
             }
             ConnectorCatalog.Category.entries.forEach { group ->
-                val templates = visibleTemplates.filter { it.category == group }
+                val templates = groupedTemplates[group].orEmpty()
                 if (templates.isNotEmpty()) {
                     item(key = "connector-category-${group.name}") {
                         EtaPreferenceGroupTitle(connectorCategoryLabel(group))
