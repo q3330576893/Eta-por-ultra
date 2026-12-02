@@ -1,5 +1,18 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.17
+
+本区记录启动路径、后台维护任务与回答参考来源的优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.17:start -->
+### v3.5.17
+
+- 启动不再在主线程同步读取会话数据库：状态层先取预热快照，未命中时在后台加载并在完成后一次性应用，首帧先出界面骨架；「最近打开」同样改为后台读取，不再在构造期阻塞。
+- 新增 WorkManager 周期维护任务（每 6 小时，电量不低时执行）：自动备份、诊断导出与语音上传重试不再依赖进程存活，单步失败只记日志并按退避重试，最多 3 次。
+- 回答中的搜索建议不再用内嵌 WebView 渲染，改为原生 Compose 链接列表，点击交给系统浏览器；去掉在毛玻璃离屏层下触发系统 WebView Vulkan 崩溃的渲染路径，HTML 解析、协议白名单、按地址去重与数量上限保持不变。
+- English: Startup no longer reads the conversation database synchronously on the main thread. The state layer takes the preloaded snapshot when available, otherwise loads in the background and applies the result in one pass, so the first frame renders a shell immediately; the recently-opened list loads off the main thread too. A WorkManager maintenance job now runs every six hours while the battery is not low, so automatic backup, diagnostics export and speech upload retries survive process death, with per-step failure logging and backoff up to three attempts. Search suggestions in answers are rendered as a native Compose link list opened through the system browser instead of an embedded WebView, removing the rendering path that crashed the system WebView with a Vulkan SIGTRAP under the frosted-glass offscreen layer while keeping the HTML parsing, scheme allow-list, URL de-duplication and item cap unchanged.
+<!-- eta-release:3.5.17:end -->
+
 ## 本次发布摘要 — v3.5.16
 
 本区记录界面流畅度与启动性能优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
