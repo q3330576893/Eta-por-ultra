@@ -140,14 +140,10 @@ android {
         localeFilters += listOf("b+zh+Hans", "en", "b+zh+Hant")
     }
 
+    // DEX 与原生库保持未压缩存储：正式包校验（scripts/verify_assistant_release.py）
+    // 要求 DEX 未压缩、原生库 16KiB 对齐，压缩入包会直接违反发布门禁。
     packaging {
-        // minSdk 33 支持压缩存储条目；DEX 与原生库压缩入包可显著缩减下载体积，
-        // 安装时由系统按需 page cache 解压，不影响运行时加载速度。
-        dex {
-            useLegacyPackaging = false
-        }
         jniLibs {
-            useLegacyPackaging = false
             keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
         }
         resources {
