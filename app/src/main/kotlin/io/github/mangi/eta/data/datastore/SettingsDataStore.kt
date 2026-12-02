@@ -196,6 +196,15 @@ internal object SettingsDataStore {
 
     suspend fun settings(): Settings = settingsFlow().first()
 
+    /** 只读 RECENT_OPENED_IDS 单个键，避免启动时解码全部 ~70 个 Settings 键。 */
+    suspend fun recentOpenedConversationIds(): List<String> {
+        ensureInitialized()
+        return dataStore.data.first()[RECENT_OPENED_IDS].orEmpty()
+            .split(',')
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+
     /** 灵屏应用菜单的收藏（按包名保存，跨会话保留）。 */
     suspend fun favoriteApps(): Set<String> {
         ensureInitialized()

@@ -6,6 +6,7 @@ import io.github.mangi.eta.data.datastore.SettingsDataStore
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.regex.Pattern
 import java.util.TreeSet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -566,9 +567,13 @@ internal class AgentMemoryStore(
         }
 
         // 单遍扫描：为每行累计得分，词频带上限防止长行刷分。
+        // 预筛：合并成一条 quoted 交替正则，无命中行只扫一遍而不是逐 token 全表扫。
+        // 通过预筛的行仍走原来的逐 token 计数，分值与排序语义保持不变。
+        val anyTokenPattern = Pattern.compile(queryTokens.joinToString("|") { Pattern.quote(it.text) })
         val scored = ArrayList<MemoryScoredHit>()
         lines.forEachIndexed { index, line ->
             val lowered = line.lowercase()
+            if (!anyTokenPattern.matcher(lowered).find()) return@forEachIndexed
             var score = 0
             val hitTokens = ArrayList<String>(queryTokens.size)
             queryTokens.forEach { token ->

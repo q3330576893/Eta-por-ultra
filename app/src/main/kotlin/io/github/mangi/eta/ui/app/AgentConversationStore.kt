@@ -77,10 +77,31 @@ internal object AgentConversationStore {
 
     private val saveMutex = Mutex()
 
-    fun load(context: Context): Snapshot =
-        runBlocking(Dispatchers.IO) {
-            loadSnapshot(context.applicationContext)
+    @Volatile
+    private var cachedSnapshot: Snapshot? = null
+    @Volatile
+    private var cachedFingerprint: String? = null
+
+    fun load(context: Context): Snapshot = runBlocking(Dispatchers.IO) {
+        val dao = EtaDatabase.get(context.applicationContext).conversationDao()
+        val fingerprint = runCatching { dao.conversationFingerprint() }.getOrDefault("")
+        cachedSnapshot?.takeIf { cachedFingerprint == fingerprint }?.let { return@runBlocking it }
+        loadSnapshot(context.applicationContext).also {
+            cachedSnapshot = it
+            cachedFingerprint = fingerprint
         }
+    }
+
+    /** 启动期预热：先在后台线程完成快照读取，AgentAppState 构造时直接命中缓存，
+     * 避免主线程 runBlocking 等待数据库。命中前用会话表指纹校验：任何写入路径（含绕过
+     * Store 的直写）都会改变指纹，过期缓存自动重读。 */
+    suspend fun preload(context: Context) {
+        val dao = EtaDatabase.get(context.applicationContext).conversationDao()
+        val fingerprint = runCatching { dao.conversationFingerprint() }.getOrDefault("")
+        if (cachedSnapshot != null && cachedFingerprint == fingerprint) return
+        cachedSnapshot = loadSnapshot(context.applicationContext)
+        cachedFingerprint = fingerprint
+    }
 
     suspend fun save(
         context: Context,
@@ -91,10 +112,11 @@ internal object AgentConversationStore {
         categoryIds: Map<String, String>? = null,
     ) = AgentConversationPersistence().save(
         context, Snapshot(selectedConversationId, conversationsById, titles, updatedAt), categoryIds,
-    )
+    ).also { cachedSnapshot = null }
 
     /** 收藏置顶写入：直写数据库单列，独立事务，与整段会话保存互不覆盖。 */
     suspend fun setPinned(context: Context, conversationId: String, pinned: Boolean) {
+        cachedSnapshot = null
         withContext(Dispatchers.IO) {
             EtaDatabase.get(context.applicationContext).conversationDao()
                 .setConversationPinned(conversationId, pinned)
@@ -103,6 +125,7 @@ internal object AgentConversationStore {
 
     /** 会话分类归属：直写数据库单列，独立事务，与整段会话保存互不覆盖。 */
     suspend fun setCategory(context: Context, conversationId: String, categoryId: String?) {
+        cachedSnapshot = null
         withContext(Dispatchers.IO) {
             EtaDatabase.get(context.applicationContext).conversationDao()
                 .setConversationCategory(conversationId, categoryId)
@@ -111,6 +134,7 @@ internal object AgentConversationStore {
 
     /** 新建或重命名分类。 */
     suspend fun saveCategory(context: Context, category: ConversationCategoryEntity) {
+        cachedSnapshot = null
         withContext(Dispatchers.IO) {
             EtaDatabase.get(context.applicationContext).conversationDao().upsertCategory(category)
         }
@@ -118,6 +142,7 @@ internal object AgentConversationStore {
 
     /** 删除分类并解散其下会话归属，会话本身保留。 */
     suspend fun removeCategory(context: Context, categoryId: String) {
+        cachedSnapshot = null
         withContext(Dispatchers.IO) {
             val database = EtaDatabase.get(context.applicationContext)
             database.withTransaction {
@@ -234,6 +259,9 @@ internal object AgentConversationStore {
                     throw failure
                 }
             }
+            // 本次事务已改动会话表或消息行，启动快照缓存必须作废；下次 load 重读。
+            cachedSnapshot = null
+            cachedFingerprint = null
         }
     }
 
@@ -358,6 +386,9 @@ internal object AgentConversationStore {
 
     /** Existing schema and body data remain intact. Re-discovery on resume provides the durable cursor. */
     suspend fun repairMisalignedIndexes(context: Context) = withContext(Dispatchers.IO) {
+        // 重排 sort_index 会改变消息窗口的读取结果，作废启动快照缓存。
+        cachedSnapshot = null
+        cachedFingerprint = null
         val dao = EtaDatabase.get(context.applicationContext).conversationDao()
         AgentConversationRepair.run(dao.misalignedConversationIds()) { id ->
             saveMutex.withLock { dao.repairMessageIndexes(id) }

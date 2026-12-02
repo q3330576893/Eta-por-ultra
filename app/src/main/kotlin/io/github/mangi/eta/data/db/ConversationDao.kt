@@ -41,17 +41,36 @@ internal interface ConversationDao : ChunkedTextDao {
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, " +
             "(c.roleplay_json != '') AS has_roleplay, " +
             "m.id AS message_id, m.type AS message_type, m.tool_name, " +
-            "COALESCE((SELECT substr(content, 1, 256) FROM agent_text_chunks " +
-            "WHERE owner_table = 'conversation_messages' AND owner_id = m.id AND field = 'content' " +
-            "AND chunk_index = 0), substr(m.content, 1, 256)) AS message_preview " +
-            "FROM conversations c LEFT JOIN conversation_messages m ON m.conversation_id = c.id " +
-            "AND m.sort_index = (SELECT MAX(sort_index) FROM conversation_messages WHERE conversation_id = c.id) " +
+            "COALESCE(chunk.preview, substr(m.content, 1, 256)) AS message_preview " +
+            "FROM conversations c " +
+            "LEFT JOIN (SELECT conversation_id, MAX(sort_index) AS max_sort_index " +
+            "FROM conversation_messages GROUP BY conversation_id) latest " +
+            "ON latest.conversation_id = c.id " +
+            "LEFT JOIN conversation_messages m ON m.conversation_id = latest.conversation_id " +
+            "AND m.sort_index = latest.max_sort_index " +
+            "LEFT JOIN (SELECT owner_id, substr(content, 1, 256) AS preview FROM agent_text_chunks " +
+            "WHERE owner_table = 'conversation_messages' AND field = 'content' AND chunk_index = 0) chunk " +
+            "ON chunk.owner_id = m.id " +
             "ORDER BY c.updated_at DESC, c.id ASC"
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
     @Query("SELECT id, title, created_at, updated_at FROM conversations")
     suspend fun conversationIdentities(): List<ConversationIdentity>
+
+    /** 会话表内容指纹（行数 + 全部元数据列拼接，不含体积较大的 history_json——任何写入
+     * 路径都会同时刷新 updated_at，指纹随之变化），用于启动快照缓存的命中校验，避免读到
+     * 过期快照；单条查询，比整页恢复便宜得多。 */
+    @Query(
+        "SELECT COUNT(*) || ':' || COALESCE(GROUP_CONCAT(" +
+            "id || ':' || updated_at || ':' || title || ':' || thinking_enabled || ':' || reasoning_effort || ':' || " +
+            "applied_runtime_run_ids_json || ':' || roleplay_json || ':' || revisions_json || ':' || " +
+            "last_model_usage_json || ':' || COALESCE(model_id, '') || ':' || pinned || ':' || " +
+            "COALESCE(category_id, '') || ':' || COALESCE(parent_conversation_id, '') || ':' || " +
+            "COALESCE(parent_message_id, '') || ':' || COALESCE(branch_root_id, ''), '|'), '') " +
+            "FROM conversations"
+    )
+    suspend fun conversationFingerprint(): String
 
     @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt WHERE id = :conversationId")
     suspend fun updateConversationTitle(conversationId: String, title: String, updatedAt: Long)
@@ -77,8 +96,60 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationMetadataRows(): List<ConversationMetadata>
 
+    /** 启动路径专用：一次取回整页会话的全部分块，避免每个会话 3 轮独立查询。 */
+    @Query(
+        "SELECT * FROM agent_text_chunks " +
+            "WHERE owner_table = 'conversations' AND owner_id IN (:ids) " +
+            "ORDER BY owner_id, field, chunk_index"
+    )
+    suspend fun conversationTextChunks(ids: List<String>): List<AgentTextChunkEntity>
+
     @Transaction
-    suspend fun conversations(): List<ConversationMetadata> = conversationMetadataRows().map { restoreMetadata(it) }
+    suspend fun conversations(): List<ConversationMetadata> {
+        val rows = conversationMetadataRows()
+        if (rows.isEmpty()) return emptyList()
+        // SQLite 绑定变量数有上限，分批取回后按 (owner, field) 分组，内存里完成与 restoreText 同口径的校验。
+        val chunks = buildMap<Pair<String, String>, MutableList<AgentTextChunkEntity>> {
+            rows.map { it.id }.chunked(CHUNK_ID_BATCH_SIZE).forEach { batch ->
+                conversationTextChunks(batch).forEach { chunk ->
+                    getOrPut(chunk.ownerId to chunk.field) { ArrayList() }.add(chunk)
+                }
+            }
+        }
+        return rows.map { restoreMetadata(it, chunks) }
+    }
+
+    private fun restoreMetadata(
+        row: ConversationMetadata,
+        chunks: Map<Pair<String, String>, List<AgentTextChunkEntity>>,
+    ) = row.copy(
+        appliedRuntimeRunIdsJson = restoreChunked(row.id, "runs", row.appliedRuntimeRunIdsJson, chunks),
+        roleplayJson = restoreChunked(row.id, "roleplay", row.roleplayJson, chunks),
+        revisionsJson = restoreChunked(row.id, "revisions", row.revisionsJson, chunks),
+    )
+
+    /** 与 [ChunkedTextDao.restoreText] 同口径：顺序、块数、字符数全部校验。 */
+    private fun restoreChunked(
+        owner: String,
+        field: String,
+        stored: String,
+        chunks: Map<Pair<String, String>, List<AgentTextChunkEntity>>,
+    ): String {
+        if (!stored.startsWith(ChunkedTextDao.REFERENCE_PREFIX)) return stored
+        val parts = stored.removePrefix(ChunkedTextDao.REFERENCE_PREFIX).split(':')
+        check(parts.size == 2) { "Invalid history payload reference" }
+        val count = parts[0].toInt()
+        val length = parts[1].toInt()
+        check(count > 0 && length > 0) { "Invalid history payload size" }
+        val result = StringBuilder(length)
+        var expected = 0
+        chunks[owner to field].orEmpty().forEach { chunk ->
+            check(chunk.chunkIndex == expected++) { "History payload chunk out of order" }
+            result.append(chunk.content)
+        }
+        check(expected == count && result.length == length) { "History payload length mismatch" }
+        return result.toString()
+    }
 
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
@@ -97,6 +168,11 @@ internal interface ConversationDao : ChunkedTextDao {
         roleplayJson = restoreText("conversations", row.id, "roleplay", row.roleplayJson),
         revisionsJson = restoreText("conversations", row.id, "revisions", row.revisionsJson),
     )
+
+    companion object {
+        /** 批量取分块时按批绑定 owner_id，避开 SQLite 绑定变量上限。 */
+        private const val CHUNK_ID_BATCH_SIZE = 400
+    }
 
     @Query("SELECT roleplay_json FROM conversations WHERE id = :conversationId")
     suspend fun roleplayJsonRow(conversationId: String): String?

@@ -260,12 +260,13 @@ internal object AutoBackupRunner {
     }
 
     private fun prune(keep: Int, customDirectory: String, full: Boolean): Int {
+        // 目录只列一次：删除前后两次 listFiles 在备份多时会重复扫盘。
         val pool = if (full) fullBackups(customDirectory) else backups(customDirectory)
         pool.drop(keep.coerceAtLeast(1)).forEach { stale ->
             if (!stale.delete()) {
                 AndroidAgentLogger.warn("Auto backup prune skipped: ~" + stale.length() + "B")
             }
         }
-        return (if (full) fullBackups(customDirectory) else backups(customDirectory)).size
+        return pool.size
     }
 }

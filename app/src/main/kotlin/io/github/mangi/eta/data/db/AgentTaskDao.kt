@@ -53,6 +53,20 @@ internal interface AgentTaskDao {
     @Query("DELETE FROM agent_task_runs WHERE status NOT IN ('queued','running') AND id NOT IN (SELECT id FROM agent_task_runs ORDER BY queuedAt DESC LIMIT 200)")
     suspend fun pruneRuns()
 
+    companion object {
+        /** 清理低频后台任务：每次 complete 都跑一遍全表子查询没有必要，5 分钟节流一次。 */
+        @Volatile
+        private var lastPruneAtMillis = 0L
+        private const val PRUNE_MIN_INTERVAL_MS = 5 * 60 * 1000
+    }
+
+    private suspend fun maybePruneRuns(now: Long) {
+        val last = lastPruneAtMillis
+        if (now - last < PRUNE_MIN_INTERVAL_MS) return
+        lastPruneAtMillis = now
+        pruneRuns()
+    }
+
     @Transaction
     suspend fun enqueue(
         task: AgentTaskEntity,
@@ -90,7 +104,7 @@ internal interface AgentTaskDao {
                 )
             )
         }
-        pruneRuns()
+        maybePruneRuns(now)
     }
 
     @Transaction

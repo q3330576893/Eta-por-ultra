@@ -60,6 +60,10 @@ internal interface RuntimeRunDao : ChunkedTextDao {
         updateContextSnapshotRow(runId, storeText("runtime_inflight_runs", runId, "contextSnapshotJson", snapshot))
     }
 
+    /** 仅取 run_id 列表：替换流程不需要还原分块正文，避免整表 restoreText。 */
+    @Query("SELECT DISTINCT run_id FROM runtime_results")
+    suspend fun runtimeResultRunIds(): List<String>
+
     @Query("SELECT * FROM runtime_results ORDER BY created_at ASC")
     suspend fun runtimeResultRows(): List<RuntimeResultEntity>
 
@@ -93,9 +97,7 @@ internal interface RuntimeRunDao : ChunkedTextDao {
     @Transaction
     suspend fun replaceRuntimeResults(results: List<RuntimeResultEntity>) {
         val retainedRunIds = results.mapTo(mutableSetOf()) { it.runId }
-        val removedRunIds = runtimeResults()
-            .map { it.runId }
-            .filterNot { it in retainedRunIds }
+        val removedRunIds = runtimeResultRunIds().filterNot { it in retainedRunIds }
         deleteRuntimeResults()
         if (results.isNotEmpty()) {
             insertRuntimeResults(results)

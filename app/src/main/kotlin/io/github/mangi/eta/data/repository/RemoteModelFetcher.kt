@@ -210,9 +210,11 @@ internal object RemoteModelFetcher {
         if (!response.isSuccessful) {
             throw AgentModelFailure.http(response.code, response.peekBody(16_384).string())
         }
-        val body = response.peekBody(maxBytes + 1).bytes()
-        require(body.size <= maxBytes) { "服务商模型目录超过大小限制" }
-        body.toString(Charsets.UTF_8)
+        // peekBody 已按上限拷贝一次缓冲；string() 直接从缓冲按 UTF-8 解码，省掉 bytes[] → String 的二次整段拷贝。
+        val body = response.peekBody(maxBytes + 1)
+        val raw = body.string()
+        require(raw.length <= maxBytes) { "服务商模型目录超过大小限制" }
+        raw
     }
 
     /**

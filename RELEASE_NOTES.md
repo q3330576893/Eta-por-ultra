@@ -1,8 +1,19 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.5.14
+## 本次发布摘要 — v3.5.15
 
-本区记录 MCP 页面性能与检索优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录整体性能优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.15:start -->
+### v3.5.15
+
+- 启动期预热后台完成会话快照读取；快照带会话表指纹校验，任何写入（含绕过 UI 层的直写）都会使过期缓存自动重读，避免读到旧数据。
+- 长文本分块改为单事务批量写入、一次查询整读；会话列表索引由逐行相关子查询改为分组连接，会话元数据分块按批读取，冷启动数据库往返显著减少。
+- 已添加页面目录预览只读取最近消息的首块；头像按路径与修改时间做 LRU 缓存，避免每次访问重复读图。
+- 远端目录下载去掉响应体的二次拷贝；备份清理单次遍历目录；记忆检索先用单遍正则预筛再计分；任务结果清理改为按保留集合精确删除并限频。
+- 安装包不再使用旧版 dex/jni 打包方式，中文简体、英文与繁体资源全部随包分发；英文界面不再回退到简体中文文案。
+- English: Startup preloads the conversation snapshot off the main thread with a table fingerprint guard so any write invalidates a stale cache. Chunked text is written in one batch transaction and read in a single query, and the conversation list index uses grouped joins instead of per-row correlated subqueries. Catalog previews read only the first chunk of the latest message, avatars are LRU-cached by path and modification time, model downloads avoid a duplicate body copy, backup pruning lists directories once, memory search prefilters with a single-pass regex, and task-result cleanup deletes only unretained runs on a throttle. APKs no longer use legacy dex/jni packaging and ship Simplified Chinese, English and Traditional Chinese resources together.
+<!-- eta-release:3.5.15:end -->
 
 <!-- eta-release:3.5.14:start -->
 ### v3.5.14

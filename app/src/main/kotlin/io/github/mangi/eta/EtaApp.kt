@@ -22,6 +22,7 @@ import io.github.mangi.eta.agent.github.GitHubAccountManager
 import io.github.mangi.eta.data.repository.McpServerRepository
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
+import io.github.mangi.eta.ui.app.AgentConversationStore
 import io.github.mangi.eta.ui.app.PredictiveBackController
 import io.github.libxposed.service.XposedService
 import io.github.libxposed.service.XposedServiceHelper
@@ -63,6 +64,10 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         io.github.mangi.eta.data.repository.TestConsentRepository.init(this)
         // 请求快照：只记 system 全文与工具描述，写盘在独立线程，失败不影响对话。
         runCatching { io.github.mangi.eta.agent.model.AgentRequestSnapshot.init(this) }
+        // 会话快照预热：ViewModel 构造时直接命中缓存，避免主线程 runBlocking 等数据库。
+        applicationScope.launch {
+            runCatching { AgentConversationStore.preload(this@EtaApp) }
+        }
         // 崩溃留证：任何进程一启动就装好，写入失败也不影响原有崩溃流程。
         runCatching { CrashRecorder.install(this) }
         // 自留日志：任何进程启动就落盘，诊断包不再依赖 logcat 的 2 分钟缓冲。

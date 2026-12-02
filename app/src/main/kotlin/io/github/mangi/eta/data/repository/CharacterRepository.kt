@@ -32,6 +32,12 @@ internal object CharacterRepository {
     private const val KEY_DEFAULT_CHARACTER_SEEDED = "default_character_seeded"
     @Volatile private var context: Context? = null
 
+    /** 头像字节 LRU 缓存：同一张 PNG 反复访问（列表、导出、绑定）不再每次整文件读取。 */
+    private val avatarCache = LinkedHashMap<String, ByteArray>(16, 0.75f, true)
+    private val avatarCacheLock = Any()
+    private const val AVATAR_CACHE_MAX_ENTRIES = 8
+    private const val AVATAR_CACHE_MAX_BYTES = 16 * 1024 * 1024
+
     /** 仅绑定上下文；普通工作台启动不读取角色库。 */
     fun initialize(context: Context) { this.context = context.applicationContext }
 
@@ -163,7 +169,21 @@ internal object CharacterRepository {
         val file = File(path)
         val root = File(appContext().filesDir, "roleplay").canonicalFile
         require(file.canonicalPath.startsWith(root.path + File.separator)) { "角色图片路径无效" }
-        return if (file.isFile) file.inputStream().use { it.readRoleplayBytes() } else null
+        if (!file.isFile) return null
+        // 缓存键带上 mtime：avatar.png 被覆盖写入后不会命中旧字节。
+        val cacheKey = "$path#${file.lastModified()}"
+        synchronized(avatarCacheLock) {
+            avatarCache[cacheKey]?.let { return it }
+        }
+        val bytes = file.inputStream().use { it.readRoleplayBytes() } ?: return null
+        synchronized(avatarCacheLock) {
+            if (avatarCache.size >= AVATAR_CACHE_MAX_ENTRIES) avatarCache.remove(avatarCache.keys.first())
+            avatarCache[cacheKey] = bytes
+            while (avatarCache.values.sumOf { it.size } > AVATAR_CACHE_MAX_BYTES && avatarCache.size > 1) {
+                avatarCache.remove(avatarCache.keys.first())
+            }
+        }
+        return bytes
     }
 
     internal fun writeAvatar(id: String, bytes: ByteArray, uniqueName: Boolean = false): String {

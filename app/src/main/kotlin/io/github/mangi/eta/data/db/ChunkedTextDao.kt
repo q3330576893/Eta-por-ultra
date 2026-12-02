@@ -22,6 +22,10 @@ internal interface ChunkedTextDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTextChunk(chunk: AgentTextChunkEntity)
 
+    /** 批量落盘：一次事务提交全部分块，避免长文本按块逐条 INSERT。 */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTextChunks(chunks: List<AgentTextChunkEntity>)
+
     @Query("DELETE FROM agent_text_chunks WHERE owner_table = :table AND owner_id = :owner AND field = :field")
     suspend fun deleteTextChunks(table: String, owner: String, field: String)
 
@@ -34,20 +38,26 @@ internal interface ChunkedTextDao {
     @Query("SELECT chunk_index, content FROM agent_text_chunks WHERE owner_table = :table AND owner_id = :owner AND field = :field ORDER BY chunk_index")
     fun textChunkCursor(table: String, owner: String, field: String): Cursor
 
+    /** 完整恢复时一次读取全部分块，避免按 32 块分页产生多轮 SQLite 往返。 */
+    @Query("SELECT * FROM agent_text_chunks WHERE owner_table = :table AND owner_id = :owner AND field = :field ORDER BY chunk_index")
+    suspend fun textChunksAll(table: String, owner: String, field: String): List<AgentTextChunkEntity>
+
     suspend fun storeText(table: String, owner: String, field: String, text: String): String {
         deleteTextChunks(table, owner, field)
         // Persistence retains the complete value; only explicit maintenance policies may call capText.
         val capped = text
         if (capped.length <= CHUNK_CHARS && !capped.startsWith(REFERENCE_PREFIX)) return capped
+        val chunks = ArrayList<AgentTextChunkEntity>()
         var count = 0
         var offset = 0
         while (offset < capped.length) {
             // 不把 UTF-16 代理对拆到两个 SQLite TEXT 中。
             var end = minOf(offset + CHUNK_CHARS, capped.length)
             if (end < capped.length && capped[end - 1].isHighSurrogate()) end--
-            insertTextChunk(AgentTextChunkEntity(table, owner, field, count++, capped.substring(offset, end)))
+            chunks += AgentTextChunkEntity(table, owner, field, count++, capped.substring(offset, end))
             offset = end
         }
+        if (chunks.isNotEmpty()) insertTextChunks(chunks)
         return "$REFERENCE_PREFIX$count:${capped.length}"
     }
 
@@ -90,18 +100,14 @@ internal interface ChunkedTextDao {
         val count = parts[0].toInt()
         val length = parts[1].toInt()
         check(count > 0 && length > 0) { "Invalid history payload size" }
-        // 一次到位，避免边拼边翻倍带来的额外拷贝峰值。
+        // 一次到位，避免边拼边翻倍带来的额外拷贝峰值；SQLite 仍按行读取，不把超大单行塞进 CursorWindow。
         val result = StringBuilder(length)
-        var offset = 0
-        while (offset < count) {
-            val page = textChunks(table, owner, field, minOf(32, count - offset), offset)
-            check(page.isNotEmpty()) { "History payload chunk missing" }
-            page.forEach { chunk ->
-                check(chunk.chunkIndex == offset++) { "History payload chunk out of order" }
-                result.append(chunk.content)
-            }
+        var expected = 0
+        textChunksAll(table, owner, field).forEach { chunk ->
+            check(chunk.chunkIndex == expected++) { "History payload chunk out of order" }
+            result.append(chunk.content)
         }
-        check(result.length == length) { "History payload length mismatch" }
+        check(expected == count && result.length == length) { "History payload length mismatch" }
         return result.toString()
     }
 

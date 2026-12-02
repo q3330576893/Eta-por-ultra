@@ -416,12 +416,8 @@ internal class AgentAppState(
     private var recentOpenedIds: List<String> = loadRecentOpenedIds()
 
     private fun loadRecentOpenedIds(): List<String> = runCatching {
-        runBlocking { SettingsDataStore.settings().recentOpenedConversationIds }
-    }.getOrDefault("")
-        .split(',')
-        .map { it.trim() }
-        .filter { it.isNotEmpty() }
-        .take(recentOpenedLimit)
+        runBlocking { SettingsDataStore.recentOpenedConversationIds() }
+    }.getOrDefault(emptyList())
 
     private fun persistRecentOpened(ids: List<String>) {
         runCatching {

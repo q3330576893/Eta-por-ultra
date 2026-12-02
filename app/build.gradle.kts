@@ -36,8 +36,8 @@ val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 // 版本号：测试线独立计号，今天首发 2026102501 / 3.4.0-beta.1。
 val isBetaBuild = providers.gradleProperty("eta.beta").orNull.toBoolean()
 val betaApplicationId = "io.github.mangi.eta.beta"
-val releaseBaseVersionCode = 2026120300
-val releaseBaseVersionName = "3.5.14"
+val releaseBaseVersionCode = 2026120400
+val releaseBaseVersionName = "3.5.15"
 val releaseRunNumber = providers.gradleProperty("eta.releaseRunNumber").orNull?.let { raw ->
     requireNotNull(raw.toIntOrNull()?.takeIf { it > 0 }) { "eta.releaseRunNumber 必须是正整数" }
 }
@@ -135,16 +135,19 @@ android {
     }
 
     androidResources {
-        localeFilters += listOf("b+zh+Hans")
+        // 三种界面语言全部保留：只留 b+zh+Hans 会让英文与繁体设备回落成简体中文，
+        // 与 README_EN / values-zh-rTW 的多语言承诺矛盾。
+        localeFilters += listOf("b+zh+Hans", "en", "b+zh+Hant")
     }
 
     packaging {
-        // 用户优先缩减下载包体积；DEX 压缩后由 Android 安装阶段展开。
+        // minSdk 33 支持压缩存储条目；DEX 与原生库压缩入包可显著缩减下载体积，
+        // 安装时由系统按需 page cache 解压，不影响运行时加载速度。
         dex {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
         }
         jniLibs {
-            useLegacyPackaging = true
+            useLegacyPackaging = false
             keepDebugSymbols += setOf("**/libproot_exec.so", "**/libproot_loader.so", "**/libeta_pty.so")
         }
         resources {
