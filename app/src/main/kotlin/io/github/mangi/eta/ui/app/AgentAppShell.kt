@@ -139,7 +139,11 @@ internal fun AgentAppShell(
     /** 顶栏放不下的低频状态提示，改在 ⋯ 菜单里以文字列出。 */
     conversationTrimmed: Pair<Int, Int>? = null,
     modifier: Modifier = Modifier,
-    homeCharacter: RoleplayChatUi? = null,
+    /**
+     * 顶栏角色身份。用 lambda 而不是直接传值：调用方（应用根节点）就不必为了这个
+     * 顶栏装饰去读 homeState，流式回答期间每秒数十次的状态更新也就传不到根节点。
+     */
+    homeCharacter: () -> RoleplayChatUi? = { null },
     onOpenCharacter: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -247,6 +251,16 @@ internal fun AgentAppShell(
 }
 
 @Composable
+private fun HomeCharacterSlot(
+    character: () -> RoleplayChatUi?,
+    onClick: () -> Unit,
+) {
+    // 只有这里读 homeState：普通对话时返回 null，什么都不画，也不会把顶栏拖进重组。
+    val current = character() ?: return
+    CharacterTopBarIdentity(character = current, onClick = onClick)
+}
+
+@Composable
 private fun AgentTopBar(
     route: AppRoute?,
     scrollBehavior: ScrollBehavior,
@@ -257,7 +271,7 @@ private fun AgentTopBar(
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
     onOpenBranchGraph: () -> Unit,
-    homeCharacter: RoleplayChatUi?,
+    homeCharacter: () -> RoleplayChatUi?,
     onOpenCharacter: () -> Unit,
     conversationStatus: (@Composable () -> Unit)?,
     conversationTrimmed: Pair<Int, Int>?,
@@ -279,9 +293,7 @@ private fun AgentTopBar(
                 // 语音播报放在会话列表右边：两者都在左起第一个位置会互相压住。
                 SpeechAutoReadToggle()
                 // 角色对话的身份标识放在顶栏左侧，点按进入角色详情；普通对话保持空标题。
-                homeCharacter?.let { character ->
-                    CharacterTopBarIdentity(character = character, onClick = onOpenCharacter)
-                }
+                HomeCharacterSlot(character = homeCharacter, onClick = onOpenCharacter)
             }
         } else {
             MiuixBackButton(onClick = onBack)

@@ -43,25 +43,33 @@ internal object GitHubAccountManager {
     private val _state = MutableStateFlow<GitHubAccountState>(GitHubAccountState.Disconnected)
     val state: StateFlow<GitHubAccountState> = _state.asStateFlow()
 
-    private var store: GitHubAccountStore? = null
+    @Volatile private var store: GitHubAccountStore? = null
     private var pendingJob: Job? = null
 
     fun init(context: Context) {
         appContext = context.applicationContext
-        val store = GitHubAccountStore(appContext!!)
-        this.store = store
-        val account = store.load()
-        _state.value = if (account == null) {
-            GitHubAccountState.Disconnected
-        } else {
-            GitHubAccountState.Connected(login = account.login, scopes = account.scopes)
+        // 首次 getSharedPreferences 要读磁盘，凭据还要过一次 AndroidKeyStore 的
+        // binder 往返（冷启动常见 10–30ms）。这两步都不影响首帧，放到 IO 线程，
+        // 状态先按「未连接」发布，解密完成后由真实凭据覆盖。
+        scope.launch {
+            val account = runCatching {
+                GitHubAccountStore(requireNotNull(appContext)).also { store = it }.load()
+            }.getOrNull()
+            _state.value = if (account == null) {
+                GitHubAccountState.Disconnected
+            } else {
+                GitHubAccountState.Connected(login = account.login, scopes = account.scopes)
+            }
         }
     }
 
     fun syncToTerminalEnabled(): Boolean = store?.syncToTerminal() ?: true
 
     fun connect() {
-        val store = store ?: return
+        // 用户点得比后台解密还快时按需补建，别让这次点击静默丢掉。
+        val store = store ?: appContext?.let { context ->
+            GitHubAccountStore(context).also { store = it }
+        } ?: return
         if (pendingJob?.isActive == true) return
         _state.value = GitHubAccountState.Connecting
         pendingJob = scope.launch {

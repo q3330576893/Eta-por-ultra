@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -129,7 +129,9 @@ internal fun LocalProfileTopBarCapsule(
         )
         Box(
             modifier = Modifier
-                .offset(x = indicatorOffset)
+                // 指示器只有绘制位置在动：用图形层位移代替 offset，动画每一帧只更新这一层，
+                // 不再触发测量/布局，也不会把整条胶囊的重组拖进来。
+                .graphicsLayer { translationX = indicatorOffset.toPx() }
                 .padding(3.dp)
                 .width(CapsuleSegmentWidth - 6.dp)
                 .height(CapsuleSegmentHeight - 6.dp)

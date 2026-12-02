@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -53,6 +54,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -121,9 +123,10 @@ import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun rememberDataUrlBitmap(dataUrl: String, maxPx: Int? = null) = remember(dataUrl, maxPx) {
-    decodeDataUrlBitmap(dataUrl, maxPx)
-}
+internal fun rememberDataUrlBitmap(dataUrl: String, maxPx: Int? = null): ImageBitmap? =
+    rememberCachedBitmap(DecodedBitmapCache.key(dataUrl, maxPx ?: 0)) {
+        decodeDataUrlBitmap(dataUrl, maxPx)
+    }
 
 internal fun decodeDataUrlBitmap(dataUrl: String, maxPx: Int? = null): ImageBitmap? {
     val base64 = dataUrl.substringAfter("base64,", "")
@@ -496,16 +499,22 @@ private fun UserMessageBubble(
                     ) {
                         message.images.forEachIndexed { index, dataUrl ->
                             val bitmap = rememberDataUrlBitmap(dataUrl, 256)
-                            if (bitmap != null) {
-                                Image(
-                                    bitmap = bitmap,
-                                    contentDescription = stringResource(R.string.chat_image_attachment),
-                                    modifier = Modifier
-                                        .size(100.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .clickable { previewIndex = index },
-                                    contentScale = ContentScale.Crop,
-                                )
+                            // 解码在后台进行：先占住缩略图位置，避免图片到达时整行跳动。
+                            Box(
+                                modifier = Modifier
+                                    .size(100.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(MiuixTheme.colorScheme.surfaceContainer)
+                                    .clickable { previewIndex = index },
+                            ) {
+                                if (bitmap != null) {
+                                    Image(
+                                        bitmap = bitmap,
+                                        contentDescription = stringResource(R.string.chat_image_attachment),
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop,
+                                    )
+                                }
                             }
                         }
                     }
@@ -623,7 +632,9 @@ private fun MessageTimestampLabel(
     modifier: Modifier = Modifier,
 ) {
     // createdAt = 0 是老消息：不显示时间，也不占位。
-    val label = formatMessageTimestamp(createdAt) ?: return
+    // 时间戳格式化要开 Calendar + SimpleDateFormat，按 createdAt 记住结果，
+    // 避免流式回答期间每帧重排都重新格式化一遍（列表滚动时同样受益）。
+    val label = remember(createdAt) { formatMessageTimestamp(createdAt) } ?: return
     Text(
         text = label,
         style = MiuixTheme.textStyles.body2,
@@ -742,8 +753,15 @@ private fun AgentMessageBlock(
     val clipboardManager = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     // 只有正在朗读的这条消息才进入高亮分支，其余消息不产生额外重组。
-    val speechProgress = LocalSpeechPlaybackProgress.current.value
-    val speechHighlight = speechProgress.highlight.takeIf { speechProgress.messageId == message.id }
+    // 播放进度每 200–300ms 更新一次；直接用 `.value` 读会让屏幕上每条消息都跟着重组，
+    // 这里收敛成「本条是否处于朗读高亮」的派生值，只有跨过边界的那一次才让本条失效。
+    val speechProgressState = LocalSpeechPlaybackProgress.current
+    val speechHighlight by remember(message.id, speechProgressState) {
+        derivedStateOf {
+            val progress = speechProgressState.value
+            progress.highlight.takeIf { progress.messageId == message.id }
+        }
+    }
     var copied by remember(message.id) { mutableStateOf(false) }
     var showSelectionCopy by remember(message.id) { mutableStateOf(false) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
@@ -910,7 +928,9 @@ private fun AgentMessageBlock(
                         )
                     }
                     val showCandidateSwitcher = message.characterEditable && message.candidateCount > 1
-                    val timestampLabel = formatMessageTimestamp(message.createdAt)
+                    val timestampLabel = remember(message.createdAt) {
+                        formatMessageTimestamp(message.createdAt)
+                    }
                     if (onFork != null || timestampLabel != null) {
                         // 候选切换器也要抢同一段右侧留白，两者同时出现时不重复占位。
                         if (!showCandidateSwitcher) Spacer(Modifier.weight(1f))

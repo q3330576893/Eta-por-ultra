@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,11 +92,17 @@ fun AgentSkillsScreen(
     }
 
     // 评分只用于本地展示排序，绝不改动启用状态或安装状态。
-    fun SkillItemUi.sortRating(): Double = state.ratings[this.id]?.averageRating ?: -1.0
-    val installed = state.skills.filter { it.installed }
-    val builtinInstalled = installed.filter { it.source == "builtin" }.sortedByDescending { it.sortRating() }
-    val userInstalled = installed.filter { it.canDeleteUserSkill }.sortedByDescending { it.sortRating() }
-    val removed = state.skills.filter { !it.installed }
+    // 每次重组都 filter + sortedByDescending 会重复分配并重复比较；技能表或评分没变就复用。
+    val installed = remember(state.skills) { state.skills.filter { it.installed } }
+    val builtinInstalled = remember(installed, state.ratings) {
+        installed.filter { it.source == "builtin" }
+            .sortedByDescending { state.ratings[it.id]?.averageRating ?: -1.0 }
+    }
+    val userInstalled = remember(installed, state.ratings) {
+        installed.filter { it.canDeleteUserSkill }
+            .sortedByDescending { state.ratings[it.id]?.averageRating ?: -1.0 }
+    }
+    val removed = remember(state.skills) { state.skills.filter { !it.installed } }
     val submitRating: (String, Int, String) -> Unit = { skillId, stars, comment ->
         state.onSubmitFeedback?.invoke(SkillFeedbackAction(skillId, stars, comment))
     }
@@ -254,15 +261,19 @@ fun AgentSkillsScreen(
                 ) {
                     builtinInstalled.forEachIndexed { index, skill ->
                         if (index > 0) EtaPreferenceDivider()
-                        SkillSwitchRow(
-                            skill = skill,
-                            enabled = !operationPending,
-                            onToggle = { enabled ->
-                                onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
-                            },
-                            rating = state.ratings[skill.id],
-                            onRate = { stars, comment -> submitRating(skill.id, stars, comment) },
-                        )
+                        // 按 id 认领组合槽位：开关某个 Skill 时，其余行的
+                        // 评分弹窗、展开态等局部状态不必跟着重建。
+                        key(skill.id) {
+                            SkillSwitchRow(
+                                skill = skill,
+                                enabled = !operationPending,
+                                onToggle = { enabled ->
+                                    onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
+                                },
+                                rating = state.ratings[skill.id],
+                                onRate = { stars, comment -> submitRating(skill.id, stars, comment) },
+                            )
+                        }
                     }
                 }
             }
@@ -314,25 +325,27 @@ fun AgentSkillsScreen(
                     userInstalled.forEachIndexed { index, skill ->
                         if (index > 0) EtaPreferenceDivider()
                         val update = state.updateBadgeFor(skill.id)
-                        Column {
-                            SkillSwitchRow(
-                                skill = skill,
-                                enabled = !operationPending,
-                                onToggle = { enabled ->
-                                    onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
-                                },
-                                onDelete = { deleteTarget = skill },
-                                rating = state.ratings[skill.id],
-                                onRate = { stars, comment -> submitRating(skill.id, stars, comment) },
-                            )
-                            if (update != null) {
-                                SkillUpdateRow(
-                                    update = update,
-                                    updating = state.updatingSkillId == skill.id,
-                                    enabled = !operationPending && state.updatingSkillId == null,
-                                    onCheck = { onAction(AgentSkillsAction.CheckUpdate(skill.id)) },
-                                    onUpdate = { onAction(AgentSkillsAction.UpdateSkill(skill.id)) },
+                        key(skill.id) {
+                            Column {
+                                SkillSwitchRow(
+                                    skill = skill,
+                                    enabled = !operationPending,
+                                    onToggle = { enabled ->
+                                        onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
+                                    },
+                                    onDelete = { deleteTarget = skill },
+                                    rating = state.ratings[skill.id],
+                                    onRate = { stars, comment -> submitRating(skill.id, stars, comment) },
                                 )
+                                if (update != null) {
+                                    SkillUpdateRow(
+                                        update = update,
+                                        updating = state.updatingSkillId == skill.id,
+                                        enabled = !operationPending && state.updatingSkillId == null,
+                                        onCheck = { onAction(AgentSkillsAction.CheckUpdate(skill.id)) },
+                                        onUpdate = { onAction(AgentSkillsAction.UpdateSkill(skill.id)) },
+                                    )
+                                }
                             }
                         }
                     }

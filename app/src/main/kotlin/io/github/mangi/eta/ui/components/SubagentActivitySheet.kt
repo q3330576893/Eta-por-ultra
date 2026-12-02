@@ -63,7 +63,6 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun SubagentActivityRow(
     message: ToolActivityMessageUi,
     snapshot: SubagentActivitySnapshot,
-    elapsedSeconds: Int?,
     modifier: Modifier = Modifier,
 ) {
     var showInspector by rememberSaveable(message.id) { mutableStateOf(false) }
@@ -125,14 +124,12 @@ internal fun SubagentActivityRow(
                     )
                 }
             }
-            if (elapsedSeconds != null && elapsedSeconds >= 3) {
-                Text(
-                    text = stringResource(R.string.tool_elapsed_seconds, elapsedSeconds),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            // 计时器自己持有秒数：每秒只让这段文字重组，这一行其余部分保持不动。
+            ToolElapsedLabel(
+                id = message.id,
+                running = running,
+                modifier = Modifier.padding(start = 8.dp),
+            )
             Icon(
                 imageVector = Icons.Rounded.ChevronRight,
                 contentDescription = "查看 Subagent 详情",

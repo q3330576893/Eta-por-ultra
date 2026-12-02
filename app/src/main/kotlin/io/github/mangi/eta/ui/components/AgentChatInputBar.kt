@@ -344,14 +344,30 @@ internal fun AgentChatInputBar(
     var syncedVersion by remember { mutableIntStateOf(inputSyncVersion) }
     // 草稿仍只在本地 TextFieldState 中读取；本地命令放行不伪造已接入的模型状态。
     val modelReady = modelPickerState.hasUsableModel
-    val canSend = (modelReady && (
-        textFieldState.text.isNotBlank() ||
-            pendingImages.isNotEmpty() ||
-            pendingFileReferences.isNotEmpty()
-        )) || (!isStreaming && !isCompacting && !isEditingMessage &&
-            pendingImages.isEmpty() && pendingFileReferences.isEmpty() &&
-            pendingMessageRefs.isEmpty() && allowLocalSubmit(textFieldState.text.toString()))
+    // 只把「能不能发」这个布尔暴露给 body：正文变化只在它翻转时才让输入栏重组，
+    // 逐字输入期间排队条、附件、模型选择器与命令面板都不必重执行。
+    val canSend by remember(
+        modelReady,
+        isStreaming,
+        isCompacting,
+        isEditingMessage,
+        pendingImages,
+        pendingFileReferences,
+        pendingMessageRefs,
+    ) {
+        derivedStateOf {
+            (modelReady && (
+                textFieldState.text.isNotBlank() ||
+                    pendingImages.isNotEmpty() ||
+                    pendingFileReferences.isNotEmpty()
+                )) || (!isStreaming && !isCompacting && !isEditingMessage &&
+                pendingImages.isEmpty() && pendingFileReferences.isEmpty() &&
+                pendingMessageRefs.isEmpty() && allowLocalSubmit(textFieldState.text.toString()))
+        }
+    }
     val density = LocalDensity.current
+    // 占位文字只在「有字 / 没字」翻转时切换，逐字输入不重排输入框这一组。
+    val draftBlank by remember { derivedStateOf { textFieldState.text.isBlank() } }
     val statusBarTopPx = WindowInsets.statusBars.getTop(density)
     var inputContainerTopPx by remember { mutableIntStateOf(0) }
     val thinkingPopupMaxHeight = with(density) {
@@ -597,7 +613,7 @@ internal fun AgentChatInputBar(
                         color = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
                         cornerRadius = 20.dp,
                     )
-                    .focusGlow(progress = focusGlowProgress, radius = EtaDesign.Radius.MD)
+                    .focusGlow(progress = { focusGlowProgress }, radius = EtaDesign.Radius.MD)
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
                 if (liveSubagentIds.isNotEmpty()) {
@@ -719,7 +735,7 @@ internal fun AgentChatInputBar(
                     // 占位文字与输入正文共用同一行高，首字输入时基线不跳动。
                     val inputTextStyle = MiuixTheme.textStyles.body1.copy(lineHeight = 22.sp)
                     val character = LocalRoleplayChat.current
-                    if (textFieldState.text.isBlank()) {
+                    if (draftBlank) {
                         Text(
                             text = when {
                                 // 角色对话的占位文字跟随角色，避免“交给 Eta”打断沉浸感。

@@ -1,5 +1,20 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.16
+
+本区记录界面流畅度与启动性能优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.16:start -->
+### v3.5.16
+
+- 随包下发基线配置文件并接入 ProfileInstaller：通过安装包侧载（非应用商店）的设备也能在后台完成一次 AOT 编译，冷启动、首屏与滚动路径按真实热点预编译。
+- 聊天图片改为后台线程解码，并按「尺寸 + 内容摘要」共享 24MB 位图缓存；缩略图先占位再绘制，解码完成不再顶动消息布局，重复出现或放大预览直接命中缓存。
+- 重组范围收紧：应用根节点不再读取首页角色状态，流式回答期间每秒数十次的状态更新不再带动整棵界面树；输入框的「能否发送」与占位文字改为派生状态，逐字输入只更新必要的分组；聚焦光晕只在绘制层动画。
+- 消息时间戳按创建时间记忆化，朗读高亮收敛为「本条是否在朗读」的派生值，工具与子代理的秒表移入独立文字组件；侧栏「最近打开」改为索引查表并记忆化，拖动条目不再让整行跟随位移状态重组；技能列表的过滤排序在数据未变时复用结果。
+- 胶囊切换指示器改用图形层位移，动画帧只更新一层而不触发测量与布局；GitHub 账号状态的读取移出冷启动主路径。
+- English: The APK now ships a baseline profile with ProfileInstaller so sideloaded installs also get a background AOT pass over cold start, first frame and scrolling hot paths. Chat images decode off the main thread and share a 24 MB bitmap cache keyed by size and content digest, with the thumbnail slot reserved up front so decoding never shifts the message layout and previews reuse cached pixels. Recomposition is scoped tighter: the app root no longer reads the home character state, so streaming updates dozens of times per second stop invalidating the whole tree; the input bar derives "can send" and its placeholder, the focus glow animates purely in the draw layer, message timestamps are memoized per creation time, speech highlighting collapses into a per-message derived flag, tool and subagent timers live in their own text composable, the sidebar's recently-opened list uses an id index and is remembered, dragging a row no longer recomposes the row on every pointer move, and the skills list reuses its filtered order while data is unchanged. The capsule indicator animates through a graphics layer instead of layout offset, and GitHub account state is no longer read on the cold-start path.
+<!-- eta-release:3.5.16:end -->
+
 ## 本次发布摘要 — v3.5.15
 
 本区记录整体性能优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

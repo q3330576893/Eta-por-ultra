@@ -107,7 +107,6 @@ internal fun ToolActivityRow(
     showTitle: Boolean = true,
 ) {
     val running = message.status == ToolActivityStatusUi.Running
-    val elapsedSeconds = rememberRunningSeconds(message.id, running)
     if (message.toolName == AgentSubagentToolCatalog.TOOL_NAME) {
         val snapshot = remember(message.command, message.argumentsSummary, message.resultSummary, message.status) {
             SubagentActivitySnapshot.decode(message.command) ?: SubagentActivitySnapshot(
@@ -154,7 +153,6 @@ internal fun ToolActivityRow(
         SubagentActivityRow(
             message = message,
             snapshot = effective,
-            elapsedSeconds = elapsedSeconds,
             modifier = modifier,
         )
         return
@@ -226,14 +224,11 @@ internal fun ToolActivityRow(
                     )
                 }
             }
-            if (elapsedSeconds != null && elapsedSeconds >= RUNNING_TIMER_THRESHOLD_SECONDS) {
-                Text(
-                    text = stringResource(R.string.tool_elapsed_seconds, elapsedSeconds),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
+            ToolElapsedLabel(
+                id = message.id,
+                running = running,
+                modifier = Modifier.padding(start = 8.dp),
+            )
             if (hasDetail) {
                 ExpandChevron(
                     expanded = expanded,
@@ -407,10 +402,17 @@ private fun ToolActivityDetail(
 /**
  * 运行计时只在工具执行中组合，每秒仅使这一小段文字重组。起点按条目身份保存，
  * 滚出视口再回来时继续计时；它是界面侧的近似值，不写入归档。
+ *
+ * 计时状态刻意留在本函数内：工具卡片主体（标题、状态、参数摘要、详情面板）
+ * 不读秒数，因此不会被每秒一次的 tick 拖进重组。
  */
 @Composable
-private fun rememberRunningSeconds(id: String, running: Boolean): Int? {
-    if (!running) return null
+internal fun ToolElapsedLabel(
+    id: String,
+    running: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    if (!running) return
     val startedAt = rememberSaveable(id) { SystemClock.elapsedRealtime() }
     var seconds by remember(id) { mutableIntStateOf(0) }
     LaunchedEffect(id, startedAt) {
@@ -419,7 +421,13 @@ private fun rememberRunningSeconds(id: String, running: Boolean): Int? {
             delay(1_000)
         }
     }
-    return seconds
+    if (seconds < RUNNING_TIMER_THRESHOLD_SECONDS) return
+    Text(
+        text = stringResource(R.string.tool_elapsed_seconds, seconds),
+        style = MiuixTheme.textStyles.footnote2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+        modifier = modifier,
+    )
 }
 
 private fun ToolActivityMessageUi.isTerminalTool(): Boolean =

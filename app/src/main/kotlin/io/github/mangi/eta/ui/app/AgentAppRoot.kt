@@ -526,7 +526,10 @@ fun AgentAppRoot(
             onOpenRootSettings = { focusManager.clearFocus(); pushRoute(AppRoute.SystemEnhance) },
             onOpenAccessibilitySettings = ::openAccessibilitySettings,
             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
-            homeCharacter = if (route is AppRoute.Home) agentState.homeState.roleplayChatUi() else null,
+            // 角色身份用 lambda 下发：根节点不读 homeState，流式输出期间整棵树不再跟着重组。
+            homeCharacter = {
+                if (route is AppRoute.Home) agentState.homeState.roleplayChatUi() else null
+            },
             onOpenCharacter = {
                 agentState.homeState.roleplay?.let { pushRoute(AppRoute.CharacterDetail(it.characterId)) }
             },

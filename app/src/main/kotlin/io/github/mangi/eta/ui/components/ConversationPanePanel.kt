@@ -183,8 +183,12 @@ internal fun ConversationPanePanel(
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     // 最近打开过的会话：越靠前越新；搜索和批量模式下不显示，免得干扰结果。
-    val recentOpened = state.recentOpenedIds
-        .mapNotNull { id -> state.conversations.firstOrNull { it.id == id } }
+    // 先建 id→会话 索引再线性回填，避免对每条最近记录都整表扫一遍；
+    // 会话集合或最近记录没变时直接复用上次结果，搜索框逐字输入也不再重算。
+    val recentOpened = remember(state.recentOpenedIds, state.conversations) {
+        val byId = state.conversations.associateBy { it.id }
+        state.recentOpenedIds.mapNotNull { byId[it] }
+    }
     var batchMode by remember { mutableStateOf(false) }
     // 侧栏内联分类：新建/重命名共用一个输入对话框，不再跳分类页。
     var categoryEditing by remember { mutableStateOf<CategoryEditTarget?>(null) }
@@ -461,7 +465,6 @@ internal fun ConversationPanePanel(
                                 onPin = { onConversationPin(conversation) },
                                 onMoveToCategory = { onMoveToCategory(conversation) },
                                 dragging = draggingConversation?.id == conversation.id,
-                                dragTranslation = if (draggingConversation?.id == conversation.id) dragTranslateY else 0f,
                                 menuOpen = menuConversationId == conversation.id,
                                 onRequestMenu = { menuConversationId = conversation.id },
                                 onDismissMenu = { if (menuConversationId == conversation.id) menuConversationId = null },
@@ -829,7 +832,6 @@ private fun ConversationTextRow(
     onPin: () -> Unit,
     onMoveToCategory: () -> Unit,
     dragging: Boolean = false,
-    dragTranslation: Float = 0f,
     menuOpen: Boolean = false,
     onRequestMenu: () -> Unit = {},
     onDismissMenu: () -> Unit = {},

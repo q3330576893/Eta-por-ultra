@@ -74,15 +74,22 @@ internal fun Modifier.userBubbleTint(): Modifier = this.drawBehind {
     )
 }
 
-/** 输入框聚焦光晕：[progress] 0..1，由调用方用 EtaDesign.Motion 动画驱动。 */
+/**
+ * 输入框聚焦光晕：[progress] 0..1，由调用方用 EtaDesign.Motion 动画驱动。
+ *
+ * 进度以 lambda 传入、只在绘制阶段读取：tween 的每一帧只让这一层重绘，
+ * 不会把整条输入栏（排队条、附件、模型选择器）拖进重组——聚焦恰好发生在
+ * IME 弹起的那一刻，那一帧最不该做组合工作。
+ */
 internal fun Modifier.focusGlow(
-    progress: Float,
+    progress: () -> Float,
     radius: Dp = EtaDesign.Radius.MD,
 ): Modifier = this.drawWithContent {
     drawContent()
-    if (progress > 0f) {
+    val value = progress()
+    if (value > 0f) {
         drawRoundRect(
-            brush = EtaChatVisuals.gradient(EtaDesign.Brand.GlowAlpha * progress),
+            brush = EtaChatVisuals.gradient(EtaDesign.Brand.GlowAlpha * value),
             topLeft = androidx.compose.ui.geometry.Offset.Zero,
             size = size,
             cornerRadius = CornerRadius(radius.toPx()),

@@ -292,7 +292,9 @@ internal fun shareDataUrlImage(context: Context, dataUrl: String) {
 @Composable
 private fun rememberMediaBitmap(source: String): ImageBitmap? {
     val context = LocalContext.current
-    return remember(source) { decodeMediaBitmap(context, source) }
+    return rememberCachedBitmap(DecodedBitmapCache.key(source, 2048)) {
+        decodeMediaBitmap(context, source)
+    }
 }
 
 private fun decodeMediaBitmap(

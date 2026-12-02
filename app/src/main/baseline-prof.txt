@@ -1,11 +1,40 @@
-# Curated startup paths; package validation does not establish a measured device speedup.
-Lio/github/mangi/eta/EtaApp;
-Lio/github/mangi/eta/ui/MainActivity;
-Lio/github/mangi/eta/agent/voice/EtaVoiceInteractionService;
-Lio/github/mangi/eta/agent/voice/EtaAssistantOverlayService;
-HSPLio/github/mangi/eta/EtaApp;->onCreate()V
-HSPLio/github/mangi/eta/ui/MainActivity;->onCreate(Landroid/os/Bundle;)V
-HSPLio/github/mangi/eta/agent/voice/EtaVoiceInteractionService;->onReady()V
-HSPLio/github/mangi/eta/agent/voice/EtaVoiceInteractionService;->onLaunchVoiceAssistFromKeyguard()V
+# Hand-curated startup and first-interaction paths.
+#
+# 这些规则只声明「首屏一定会执行到」的类，作用是让 ART 在安装后把对应方法
+# AOT 编译成 speed-profile，而不是每次都靠解释执行 + JIT 预热。
+# 规则按类粒度声明（HSPL<class>;）：类名由 R8 自动改写到混淆后的名字，
+# 不存在的类只会被忽略，不会让构建失败。
+HSPLio/github/mangi/eta/EtaApp;
+HSPLio/github/mangi/eta/ui/MainActivity;
+HSPLio/github/mangi/eta/agent/voice/EtaVoiceInteractionService;
+HSPLio/github/mangi/eta/agent/voice/EtaAssistantOverlayService;
 HSPLio/github/mangi/eta/agent/voice/EtaAssistantOverlayService;->onCreate()V
 HSPLio/github/mangi/eta/agent/voice/EtaAssistantOverlayService;->onStartCommand(Landroid/content/Intent;II)I
+
+# 启动状态机：会话索引、设置读取、运行时初始化都从这里进入。
+HSPLio/github/mangi/eta/ui/app/AgentAppState;
+HSPLio/github/mangi/eta/ui/app/AgentAppViewModel;
+HSPLio/github/mangi/eta/ui/app/AgentConversationStore;
+HSPLio/github/mangi/eta/ui/app/AgentConversationPersistence;
+HSPLio/github/mangi/eta/data/datastore/SettingsDataStore;
+
+# 首屏组合与聊天列表。
+HSPLio/github/mangi/eta/ui/app/AgentAppRootKt;
+HSPLio/github/mangi/eta/ui/app/AgentAppShellKt;
+HSPLio/github/mangi/eta/ui/components/AgentChatBodyKt;
+HSPLio/github/mangi/eta/ui/components/ChatMessageItemKt;
+HSPLio/github/mangi/eta/ui/components/AgentChatInputBarKt;
+HSPLio/github/mangi/eta/ui/markdown/MarkdownContentKt;
+
+# Room 打开数据库与首轮查询走这些生成类。
+HSPLio/github/mangi/eta/data/db/EtaDatabase;
+HSPLio/github/mangi/eta/data/db/EtaDatabase_Impl;
+HSPLio/github/mangi/eta/data/db/ConversationDao_Impl;
+HSPLio/github/mangi/eta/data/db/ChunkedTextDao_Impl;
+HSPLio/github/mangi/eta/data/db/RuntimeRunDao_Impl;
+
+# Compose 运行时自身也是首帧成本的一部分。
+HSPLandroidx/compose/runtime/ComposerImpl;
+HSPLandroidx/compose/runtime/Recomposer;
+HSPLandroidx/compose/ui/platform/AndroidComposeView;
+HSPLandroidx/room/RoomDatabase;
