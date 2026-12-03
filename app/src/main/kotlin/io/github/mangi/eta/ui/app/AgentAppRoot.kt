@@ -610,7 +610,6 @@ fun AgentAppRoot(
                             canLoadEarlierMessages = agentState.canLoadEarlierMessages,
                             onLoadEarlierMessages = agentState::loadEarlierMessages,
                             onCancelConversationLoading = agentState::cancelConversationLoading,
-                            onResumeConversationIndexRepair = agentState::resumeConversationIndexRepair,
                             isPaused = agentState.runPaused,
                             state = agentState.homeState,
                             modelPickerState = agentState.modelPickerState,

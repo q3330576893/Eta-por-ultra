@@ -180,6 +180,7 @@
   <string name="appearance_interface_scale_input_label">百分比</string>
   <string name="conversation_unnamed">新對話</string>
   <string name="conversation_search_hint">搜尋對話</string>
+  <string name="conversation_search_match_hint">逐條切換命中</string>
   <string name="conversation_navigator_title">對話導覽</string>
   <string name="conversation_navigator_search_hint">搜尋本對話，點選跳轉，長按引用</string>
   <string name="conversation_navigator_empty">這個對話還沒有可跳轉的內容</string>
@@ -1569,6 +1570,8 @@
   <string name="context_panel_conversation">對話訊息</string>
   <string name="data_usage_title">資料佔用</string>
   <string name="data_usage_summary">資料庫大小與清理</string>
+  <string name="settings_show_reasoning">顯示思考過程</string>
+  <string name="settings_show_reasoning_summary">在聊天中顯示模型的思考過程</string>
   <string name="data_usage_version">版本</string>
   <string name="data_usage_database">資料庫大小</string>
   <string name="data_usage_conversations">對話</string>

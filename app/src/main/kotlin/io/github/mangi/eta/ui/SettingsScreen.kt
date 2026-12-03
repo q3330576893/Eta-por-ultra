@@ -134,7 +134,6 @@ import io.github.mangi.eta.ui.components.MiuixScaffoldPage
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.settings.SettingsDestination
 import io.github.mangi.eta.ui.settings.AboutIdentityPreference
-import io.github.mangi.eta.ui.settings.AboutWhatsNewPreference
 import io.github.mangi.eta.ui.settings.SettingsInlineTarget
 import io.github.mangi.eta.ui.settings.SettingsSearchModel
 import io.github.mangi.eta.ui.settings.settingsSearchResults
@@ -305,6 +304,7 @@ private fun SettingsPageContent(
     }
 
     val browser = rememberSettingsBrowserState()
+    val settings by SettingsDataStore.settingsFlow().collectAsStateWithLifecycle(initialValue = null)
     val browserListState = rememberLazyListState()
     val inlineListState = rememberLazyListState()
     val searchResources = LocalResources.current
@@ -416,6 +416,15 @@ private fun SettingsPageContent(
                                 EtaPreferenceIcon(icon = Icons.Rounded.Inventory2, tint = EtaPreferenceColors.Blue)
                             },
                             onClick = { onNavigate(AppRoute.DataUsage) },
+                        )
+                        EtaPreferenceDivider()
+                        EtaSwitchPreference(
+                            title = stringResource(R.string.settings_show_reasoning),
+                            summary = stringResource(R.string.settings_show_reasoning_summary),
+                            checked = settings?.showReasoning ?: true,
+                            onCheckedChange = { enabled ->
+                                coroutineScope.launch { SettingsDataStore.setShowReasoning(enabled) }
+                            },
                         )
                     }
                 }
@@ -991,11 +1000,6 @@ private fun SettingsPageContent(
                 section(SettingsSection.ABOUT_DOWNLOADS) {
                     EtaPreferenceGroupTitle(stringResource(R.string.settings_priority_about_downloads))
                     EtaPreferenceGroup {
-                        SettingsInlineTarget("about.whats_new", browser.focusedSettingId) {
-                            AboutWhatsNewPreference(onNavigate = onNavigate)
-                        }
-
-                        EtaPreferenceDivider()
                         SettingsInlineTarget("about.identity", browser.focusedSettingId) {
                             AboutIdentityPreference(onNavigate = onNavigate)
                         }

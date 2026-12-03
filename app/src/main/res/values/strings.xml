@@ -180,6 +180,7 @@
   <string name="appearance_interface_scale_input_label">百分比</string>
   <string name="conversation_unnamed">新对话</string>
   <string name="conversation_search_hint">搜索对话</string>
+  <string name="conversation_search_match_hint">逐条切换命中</string>
   <string name="conversation_navigator_title">会话导航</string>
   <string name="conversation_navigator_search_hint">搜索本会话，点击跳转，长按引用</string>
   <string name="conversation_navigator_empty">这个会话还没有可跳转的内容</string>
@@ -1569,6 +1570,8 @@
   <string name="context_panel_conversation">对话消息</string>
   <string name="data_usage_title">数据占用</string>
   <string name="data_usage_summary">数据库大小与清理</string>
+  <string name="settings_show_reasoning">显示思考过程</string>
+  <string name="settings_show_reasoning_summary">在聊天中展示模型的思考过程</string>
   <string name="data_usage_version">版本</string>
   <string name="data_usage_database">数据库大小</string>
   <string name="data_usage_conversations">会话</string>

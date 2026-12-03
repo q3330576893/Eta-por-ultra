@@ -2,7 +2,6 @@
 <resources>
     <string name="eta_chat_load_earlier">加载更早消息</string>
     <string name="eta_chat_cancel_loading">取消加载</string>
-    <string name="eta_chat_resume_index_repair">继续修复会话索引</string>
     <string name="eta_chat_plan_expand">展开计划</string>
     <string name="eta_chat_plan_collapse">收起计划</string>
     <string name="eta_chat_plan_progress">已验证完成 %1$d/%2$d · %3$d%%</string>

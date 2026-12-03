@@ -272,6 +272,16 @@ internal fun ConversationPanePanel(
     val groups = remember(visibleConversations, state.categories) {
         visibleConversations.groupForDrawer(state.categories)
     }
+    // 命中导航：搜索过滤后逐条切换会话（当前命中 / 总数 + 上/下）。
+    val matchCount = if (query.isBlank()) 0 else visibleConversations.size
+    val currentMatchIndex = visibleConversations.indexOfFirst { it.id == state.selectedConversationId }
+    fun cycleMatch(delta: Int) {
+        if (matchCount <= 1) return
+        val base = if (currentMatchIndex < 0) 0 else currentMatchIndex
+        val next = ((base + delta) % matchCount + matchCount) % matchCount
+        onConversationSelected(visibleConversations[next].id)
+        dragScope.launch { listState.animateScrollToItem(next) }
+    }
 
     Surface(
         modifier = modifier
@@ -511,6 +521,9 @@ internal fun ConversationPanePanel(
                         onSearchChange = onSearchChange,
                         onOpenSettings = onOpenSettings,
                         onNewCategory = { categoryEditing = CategoryEditTarget.New },
+                        matchCount = matchCount,
+                        currentMatchIndex = currentMatchIndex,
+                        onCycleMatch = ::cycleMatch,
                     )
                     Spacer(Modifier.height(ConversationPanelMetrics.BottomInset))
                 }
@@ -551,46 +564,93 @@ private fun PaneSearchAndSettings(
     onSearchChange: (String) -> Unit,
     onOpenSettings: () -> Unit,
     onNewCategory: () -> Unit,
+    matchCount: Int = 0,
+    currentMatchIndex: Int = -1,
+    onCycleMatch: (Int) -> Unit = {},
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        SearchBar(
-            modifier = Modifier.weight(1f),
-            insideMargin = DpSize.Zero,
-            expanded = false,
-            onExpandedChange = {},
-            inputField = {
-                InputField(
-                    query = query,
-                    onQueryChange = onSearchChange,
-                    onSearch = onSearchChange,
-                    expanded = false,
-                    onExpandedChange = {},
-                    label = stringResource(R.string.conversation_search_hint),
-                    // 深色下侧栏已抬高到 surfaceContainer，搜索框需再高一档才能显出轮廓；
-                    // 浅色的 surfaceContainerHigh 与 surfaceContainerHighest 相同，观感不变。
-                    color = MiuixTheme.colorScheme.surfaceContainerHighest,
-                )
-            },
-            content = {},
-        )
-        // 新建分类就地弹输入框，不再跳分类页。
-        IconButton(
-            onClick = onNewCategory,
-            modifier = Modifier.size(48.dp).clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.conversation_category_new), modifier = Modifier.size(22.dp))
+            SearchBar(
+                modifier = Modifier.weight(1f),
+                insideMargin = DpSize.Zero,
+                expanded = false,
+                onExpandedChange = {},
+                inputField = {
+                    InputField(
+                        query = query,
+                        onQueryChange = onSearchChange,
+                        onSearch = onSearchChange,
+                        expanded = false,
+                        onExpandedChange = {},
+                        label = stringResource(R.string.conversation_search_hint),
+                        // 深色下侧栏已抬高到 surfaceContainer，搜索框需再高一档才能显出轮廓；
+                        // 浅色的 surfaceContainerHigh 与 surfaceContainerHighest 相同，观感不变。
+                        color = MiuixTheme.colorScheme.surfaceContainerHighest,
+                    )
+                },
+                content = {},
+            )
+            // 新建分类就地弹输入框，不再跳分类页。
+            IconButton(
+                onClick = onNewCategory,
+                modifier = Modifier.size(48.dp).clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.conversation_category_new), modifier = Modifier.size(22.dp))
+            }
+            IconButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.size(48.dp).clip(CircleShape)
+                    .background(MiuixTheme.colorScheme.surfaceContainerHighest),
+            ) {
+                Icon(MiuixIcons.Settings, contentDescription = stringResource(R.string.sidebar_settings), modifier = Modifier.size(22.dp))
+            }
         }
-        IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.size(48.dp).clip(CircleShape)
-                .background(MiuixTheme.colorScheme.surfaceContainerHighest),
-        ) {
-            Icon(MiuixIcons.Settings, contentDescription = stringResource(R.string.sidebar_settings), modifier = Modifier.size(22.dp))
+        // 命中导航：搜索过滤后逐条切换会话（当前命中 / 总数 + 上/下）。
+        if (matchCount > 1) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    IconButton(onClick = { onCycleMatch(-1) }) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowUp,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    Text(
+                        "${currentMatchIndex.coerceAtLeast(0) + 1}/$matchCount",
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    IconButton(onClick = { onCycleMatch(1) }) {
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.conversation_search_match_hint),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
         }
     }
 }

@@ -180,6 +180,7 @@
   <string name="appearance_interface_scale_input_label">Percentage</string>
   <string name="conversation_unnamed">New conversation</string>
   <string name="conversation_search_hint">Search conversations</string>
+  <string name="conversation_search_match_hint">Cycle through matches</string>
   <string name="conversation_navigator_title">Conversation navigator</string>
   <string name="conversation_navigator_search_hint">Search this conversation; tap to jump or long-press to quote</string>
   <string name="conversation_navigator_empty">There is nothing to jump to in this conversation yet</string>
@@ -1588,6 +1589,8 @@
   <string name="context_panel_conversation">Conversation messages</string>
   <string name="data_usage_title">Data usage</string>
   <string name="data_usage_summary">Database size and cleanup</string>
+  <string name="settings_show_reasoning">Show reasoning process</string>
+  <string name="settings_show_reasoning_summary">Display the model\'s reasoning process in chat</string>
   <string name="data_usage_version">Version</string>
   <string name="data_usage_database">Database size</string>
   <string name="data_usage_conversations">Conversations</string>

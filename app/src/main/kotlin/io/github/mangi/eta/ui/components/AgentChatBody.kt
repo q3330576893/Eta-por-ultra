@@ -173,6 +173,8 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @OptIn(ExperimentalLayoutApi::class)
 internal fun AgentChatBody(
     messages: List<AgentChatMessageUi>,
+    /** 关闭后隐藏思考过程（ThinkingMessageUi），只保留工具活动与最终回答。 */
+    showReasoning: Boolean = true,
     modelPickerState: AgentModelPickerUiState,
     isCompacting: Boolean,
     input: String,
@@ -263,7 +265,6 @@ internal fun AgentChatBody(
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
     onCancelConversationLoading: (() -> Unit)? = null,
-    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
     val taskPlan = remember(taskPlanSnapshot, taskPlanRunId, messages) {
         TaskPlanProjection.project(taskPlanSnapshot, taskPlanRunId, messages)
@@ -293,9 +294,12 @@ internal fun AgentChatBody(
     // 直接复用上一次的 AgentContextUsageUi，不再每个增量做两次反向扫描并新建对象，
     // 输入框上那圈 token 用量 chip 也就不会因为参数变化而重组。
     val contextUsageProjection = remember { arrayOfNulls<ContextUsageProjection>(1) }
+    // 设置页「显示思考过程」关闭时整条剔除 ThinkingMessageUi：时间线里纯思考的
+    // 工作过程组随之消失，混合组只剩工具活动与总结。
+    val displayedMessages = if (showReasoning) messages else messages.filterNot { it is ThinkingMessageUi }
     val contextUsage = remember(messages, modelPickerState.selectedModel) {
         projectContextUsage(
-            messages = messages,
+            messages = displayedMessages,
             selectedModel = modelPickerState.selectedModel,
             previous = contextUsageProjection[0],
         ).also { contextUsageProjection[0] = it }.usage
@@ -306,7 +310,7 @@ internal fun AgentChatBody(
     val visibleProjection = remember { arrayOfNulls<VisibleMessagesProjection>(1) }
     val visibleMessages = remember(messages, messageEdit?.targetMessageId, messageEdit?.preserveFollowingMessages) {
         projectVisibleMessages(
-            messages = messages,
+            messages = displayedMessages,
             targetMessageId = messageEdit?.takeUnless { it.preserveFollowingMessages }?.targetMessageId,
             previous = visibleProjection[0],
         ).also { visibleProjection[0] = it }.visible
@@ -348,7 +352,7 @@ internal fun AgentChatBody(
 
 
     SpeechPlaybackHost {
-        SpeechAutoReadAloud(messages = messages, isStreaming = isStreaming)
+        SpeechAutoReadAloud(messages = displayedMessages, isStreaming = isStreaming)
         AgentChatScaffold(
             visibleMessages = visibleMessages,
             draftKey = draftKey,
@@ -449,7 +453,6 @@ internal fun AgentChatBody(
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
             onCancelConversationLoading = onCancelConversationLoading,
-            onResumeConversationIndexRepair = onResumeConversationIndexRepair,
             modifier = modifier,
         )
     }
@@ -548,7 +551,6 @@ private fun AgentChatScaffold(
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
     onCancelConversationLoading: (() -> Unit)? = null,
-    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
     var planEvidenceJump by remember(draftKey) { mutableStateOf<SearchJumpUiState?>(null) }
     var planJumpToken by remember(draftKey) { mutableStateOf(0L) }
@@ -647,7 +649,7 @@ private fun AgentChatScaffold(
         Column(modifier = Modifier.fillMaxSize()) {
             // 聊天区顶部极细品牌渐变分隔线：与顶栏在视觉上分层，不占可交互高度。
             EtaBrandDivider()
-            if (canLoadEarlierMessages || onCancelConversationLoading != null || onResumeConversationIndexRepair != null) {
+            if (canLoadEarlierMessages || onCancelConversationLoading != null) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -664,13 +666,6 @@ private fun AgentChatScaffold(
                             text = stringResource(R.string.eta_chat_cancel_loading),
                             onClick = onCancel,
                             modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_cancel_loading"),
-                        )
-                    }
-                    onResumeConversationIndexRepair?.let { onRepair ->
-                        EtaTextButton(
-                            text = stringResource(R.string.eta_chat_resume_index_repair),
-                            onClick = onRepair,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_resume_index_repair"),
                         )
                     }
                 }
@@ -700,7 +695,7 @@ private fun AgentChatScaffold(
                     )
                     EtaTextButton(
                         text = stringResource(R.string.chat_completion_continue_answered),
-                        onClick = { draftKey?.let(onContinueAnsweredQuestions) },
+                        onClick = { onContinueAnsweredQuestions(draftKey) },
                         enabled = !isStreaming && !isCompacting && messageEdit == null && modelPickerState.hasUsableModel,
                         modifier = Modifier.heightIn(min = 48.dp),
                     )

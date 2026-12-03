@@ -11,6 +11,11 @@ class SettingsTest {
     }
 
     @Test
+    fun showReasoningIsEnabledByDefault() {
+        assertTrue(Settings().showReasoning)
+    }
+
+    @Test
     fun appearanceUsesBackwardCompatibleDefaults() {
         assertEquals(AppearanceSettings(), Settings().appearance)
     }

@@ -98,6 +98,7 @@ internal object SettingsDataStore {
     private val MEMORY_ENABLED = booleanPreferencesKey("memory_enabled")
     private val AUTO_MEMORY_ENABLED = booleanPreferencesKey("auto_memory_enabled")
     private val MEMORY_AUTO_COMPACT_ENABLED = booleanPreferencesKey("memory_auto_compact_enabled")
+    private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
     private val AUTO_SKILLS_ENABLED = booleanPreferencesKey("auto_skills_enabled")
     private val VIRTUAL_SCREEN_ENABLED = booleanPreferencesKey("virtual_screen_enabled")
     private val VIRTUAL_SCREEN_OFF_ENABLED = booleanPreferencesKey("virtual_screen_off_enabled")
@@ -252,6 +253,7 @@ internal object SettingsDataStore {
             prefs[MEMORY_ENABLED] = updated.memoryEnabled
             prefs[AUTO_MEMORY_ENABLED] = updated.autoMemoryEnabled
             prefs[MEMORY_AUTO_COMPACT_ENABLED] = updated.memoryAutoCompactEnabled
+            prefs[SHOW_REASONING] = updated.showReasoning
             prefs[AUTO_SKILLS_ENABLED] = updated.autoSkillsEnabled
             prefs[VIRTUAL_SCREEN_ENABLED] = updated.virtualScreenEnabled
             prefs[VIRTUAL_SCREEN_OFF_ENABLED] = updated.virtualScreenOffEnabled
@@ -352,6 +354,9 @@ internal object SettingsDataStore {
     fun memoryEnabledFlow(): Flow<Boolean> =
         settingsFlow().map { it.memoryEnabled }
 
+    fun showReasoningFlow(): Flow<Boolean> =
+        settingsFlow().map { it.showReasoning }
+
     fun linuxDistributionFlow(): Flow<String?> {
         ensureInitialized()
         return dataStore.data
@@ -419,6 +424,10 @@ internal object SettingsDataStore {
         updateSettings { it.copy(memoryEnabled = enabled) }
     }
 
+    suspend fun setShowReasoning(enabled: Boolean) {
+        updateSettings { it.copy(showReasoning = enabled) }
+    }
+
     suspend fun setLinuxDistribution(value: String?) {
         ensureInitialized()
         dataStore.edit { preferences -> preferences.putOrRemove(LINUX_DISTRIBUTION, value) }
@@ -457,6 +466,7 @@ internal object SettingsDataStore {
         memoryEnabled = this[MEMORY_ENABLED] ?: true,
         autoMemoryEnabled = this[AUTO_MEMORY_ENABLED] ?: true,
         memoryAutoCompactEnabled = this[MEMORY_AUTO_COMPACT_ENABLED] ?: true,
+        showReasoning = this[SHOW_REASONING] ?: true,
         autoSkillsEnabled = this[AUTO_SKILLS_ENABLED] ?: true,
         virtualScreenEnabled = this[VIRTUAL_SCREEN_ENABLED] ?: false,
         virtualScreenOffEnabled = this[VIRTUAL_SCREEN_OFF_ENABLED] ?: false,

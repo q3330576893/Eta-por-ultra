@@ -3,10 +3,13 @@ package io.github.mangi.eta.ui.screens.home
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
 import io.github.mangi.eta.agent.planning.TaskPlanSnapshot
+import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.ui.app.AgentCommands
 import io.github.mangi.eta.ui.components.AgentChatBody
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
@@ -52,16 +55,17 @@ internal fun AgentHomeScreen(
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
     onCancelConversationLoading: (() -> Unit)? = null,
-    onResumeConversationIndexRepair: (() -> Unit)? = null,
 ) {
     // 审批卡按会话归属：切会话时告诉 Guard「现在看的是哪个」，别的会话的卡不在这里显示。
     LaunchedEffect(conversationKey) {
         AgentConfirmGuard.bindConversation(conversationKey.orEmpty())
     }
+    val showReasoning by SettingsDataStore.showReasoningFlow().collectAsStateWithLifecycle(initialValue = true)
     key(chatConversationCompositionKey(conversationKey)) {
         CompositionLocalProvider(LocalRoleplayChat provides state.roleplayChatUi()) {
         AgentChatBody(
             messages = state.messages,
+            showReasoning = showReasoning,
             draftKey = conversationKey,
             modelPickerState = modelPickerState,
             onOpenModelProviders = onOpenModelProviders,
@@ -153,7 +157,6 @@ internal fun AgentHomeScreen(
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
             onCancelConversationLoading = onCancelConversationLoading,
-            onResumeConversationIndexRepair = onResumeConversationIndexRepair,
             modifier = modifier,
         )
         }

@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.settings
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,10 +52,15 @@ class AboutVersionPanelTest {
     }
 
     @Test
-    fun everyVersionHighlightKeepsReadablePairAndOptionalEntry() {
-        assertTrue("本版更新至少要列出 5 条可见变化", VERSION_HIGHLIGHTS.size >= 5)
-        val titles = VERSION_HIGHLIGHTS.map { it.title }
-        assertEquals("同一能力不应重复列出", titles.size, titles.distinct().size)
-        assertTrue("摘要必须各自独立", VERSION_HIGHLIGHTS.map { it.summary }.distinct().size == VERSION_HIGHLIGHTS.size)
+    fun versionHighlightsAreGoneFromTheAboutPanel() {
+        val panel = Class.forName("io.github.mangi.eta.ui.settings.AboutVersionPanelKt")
+        assertTrue(
+            "关于页不应再暴露 VERSION_HIGHLIGHTS",
+            panel.declaredMethods.none { it.name.contains("VERSION_HIGHLIGHTS") },
+        )
+        assertNull(
+            "VersionHighlight 应随本版更新一并删除",
+            runCatching { Class.forName("io.github.mangi.eta.ui.settings.VersionHighlight") }.getOrNull(),
+        )
     }
 }

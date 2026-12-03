@@ -8,6 +8,8 @@ data class Settings(
     val selectedModelId: String? = null,
     val memoryEnabled: Boolean = true,
     val memoryAutoCompactEnabled: Boolean = true,
+    /** 聊天页显示思考过程；关闭后只保留工具活动与最终回答。 */
+    val showReasoning: Boolean = true,
     val autoMemoryEnabled: Boolean = true,
     val autoSkillsEnabled: Boolean = true,
     val virtualScreenEnabled: Boolean = false,

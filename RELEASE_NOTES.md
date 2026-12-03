@@ -1,5 +1,19 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.18
+
+本区记录界面精简与聊天易用性改进；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.18:start -->
+### v3.5.18
+
+- 设置「外观与数据」新增「显示思考过程」开关：关闭后聊天不再渲染模型的思考过程，界面更干净；开启时保持原有展开/折叠行为。
+- 侧栏搜索命中导航：过滤出多条会话时，搜索框下方显示「当前命中/总数」与上/下箭头，逐条切换会话并自动滚动到对应条目。
+- 关于页移除「本版更新」区块，只保留应用身份信息；旧版本更新说明仍可从发布说明与设置页搜索历史入口查看。
+- 聊天页移除「继续修复会话索引」按钮；索引失配的会话在启动加载后自动在后台修复，修复失败仅记日志，不再打断对话。
+- English: Appearance & data gains a "Show reasoning process" switch that hides the model's thinking process in chat when disabled. The sidebar search bar now shows the current match index with up/down navigation so you can cycle through filtered conversations and scroll to each one. The About page drops the per-version highlights block and keeps only app identity; conversation index repair is no longer a chat button — mismatched conversations are repaired automatically in the background after startup, with failures only logged.
+<!-- eta-release:3.5.18:end -->
+
 ## 本次发布摘要 — v3.5.17
 
 本区记录启动路径、后台维护任务与回答参考来源的优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

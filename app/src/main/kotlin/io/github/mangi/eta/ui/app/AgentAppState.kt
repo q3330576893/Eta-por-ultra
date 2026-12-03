@@ -376,14 +376,28 @@ internal class AgentAppState(
         indexRepairJob?.cancel()
     }
 
-    fun resumeConversationIndexRepair() {
-        selectedConversationId?.let { loadVisibleMessagePage(it) }
+    /**
+     * 静默自愈：会话索引错位时在后台修一次，不再向用户暴露常驻按钮。
+     *
+     * 只在启动快照落地后由 [init] 触发；[cancelConversationLoading] 是用户点「取消加载」时才走，
+     * 因此不会与这里的自动修复互相取消。
+     */
+    private fun scheduleConversationIndexRepair() {
         if (indexRepairJob?.isActive == true) return
         indexRepairJob = scope.launch(Dispatchers.IO) {
             try { AgentConversationStore.repairMisalignedIndexes(appContext) }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (failure: Exception) { AndroidAgentLogger.warn("Conversation index repair deferred: ${failure.safeLogType()}") }
         }
+    }
+
+    /**
+     * 分页回归用入口：重试当前会话的可见消息页，并顺带发起一次索引自愈。
+     * 仅供测试调用，不再接到任何界面控件上。
+     */
+    internal fun resumeConversationIndexRepair() {
+        selectedConversationId?.let { loadVisibleMessagePage(it) }
+        scheduleConversationIndexRepair()
     }
 
     /** Tail first, followed by explicit keyset pages; context is loaded only by full-content operations. */
@@ -497,11 +511,18 @@ internal class AgentAppState(
                     val snapshot = withContext(Dispatchers.IO) {
                         runCatching { AgentConversationStore.loadSuspending(appContext) }.getOrNull()
                     }
-                    if (snapshot != null) applyConversationSnapshot(snapshot)
+                    if (snapshot != null) {
+                        applyConversationSnapshot(snapshot)
+                        // 索引错位时静默自愈：不弹按钮，直接在后台修一次。
+                        if (snapshot.unalignedConversationIds.isNotEmpty()) scheduleConversationIndexRepair()
+                    }
                 } finally {
                     conversationsReady = true
                 }
             }
+        } else if (startupSnapshot.unalignedConversationIds.isNotEmpty()) {
+            // 预热命中：快照已经在内存里，直接按同一规则静默自愈。
+            scheduleConversationIndexRepair()
         }
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {

@@ -2,7 +2,6 @@
 <resources>
     <string name="eta_chat_load_earlier">Load earlier messages</string>
     <string name="eta_chat_cancel_loading">Cancel loading</string>
-    <string name="eta_chat_resume_index_repair">Resume conversation index repair</string>
     <string name="eta_chat_plan_expand">Expand plan</string>
     <string name="eta_chat_plan_collapse">Collapse plan</string>
     <string name="eta_chat_plan_progress">Verified complete: %1$d/%2$d · %3$d%%</string>

@@ -1,20 +1,12 @@
 package io.github.mangi.eta.ui.settings
 
-import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import io.github.mangi.eta.BuildConfig
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.EtaArrowPreference
-import io.github.mangi.eta.ui.components.EtaPreference
-import io.github.mangi.eta.ui.components.EtaPreferenceDivider
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.screens.diagnostics.InstalledBuildIdentity
 
@@ -51,84 +43,6 @@ internal fun aboutIdentitySummary(snapshot: AboutIdentitySnapshot, unknown: Stri
         if (dirty) append("*")
         append(" · ")
         append(signer)
-    }
-}
-
-/** 「本版更新」一条：用户能感知的能力，附带可直达的入口。 */
-internal data class VersionHighlight(
-    @StringRes val title: Int,
-    @StringRes val summary: Int,
-    val destination: AppRoute? = null,
-)
-
-/**
- * 本版可见变化。只列已经落地并且用户点得到的能力，调研结论与实现位置见
- * `docs/research/eta-improvement-20261128/README.md`。
- */
-internal val VERSION_HIGHLIGHTS: List<VersionHighlight> = listOf(
-    VersionHighlight(
-        R.string.eta_about_highlight_input_ack_title,
-        R.string.eta_about_highlight_input_ack_summary,
-        AppRoute.VirtualScreen,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_float_anchor_title,
-        R.string.eta_about_highlight_float_anchor_summary,
-        AppRoute.VirtualScreen,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_mcp_health_title,
-        R.string.eta_about_highlight_mcp_health_summary,
-        AppRoute.McpServers,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_network_route_title,
-        R.string.eta_about_highlight_network_route_summary,
-        AppRoute.DiagnosticsCenter,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_search_jump_title,
-        R.string.eta_about_highlight_search_jump_summary,
-        AppRoute.Settings,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_vision_route_title,
-        R.string.eta_about_highlight_vision_route_summary,
-        AppRoute.ModelProviders,
-    ),
-    VersionHighlight(
-        R.string.eta_about_highlight_identity_title,
-        R.string.eta_about_highlight_identity_summary,
-        AppRoute.DiagnosticsCenter,
-    ),
-)
-
-/**
- * 关于页「本版更新」：默认收起，展开后逐条列出本版能力，可点直达。
- * 展开状态跨重组与返回保持，避免用户每次回到设置都要重新打开。
- */
-@Composable
-internal fun AboutWhatsNewPreference(onNavigate: (AppRoute) -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    Column {
-        EtaArrowPreference(
-            title = stringResource(R.string.eta_about_whats_new_title),
-            summary = stringResource(
-                if (expanded) R.string.eta_about_whats_new_summary_expanded
-                else R.string.eta_about_whats_new_summary,
-            ),
-            onClick = { expanded = !expanded },
-        )
-        if (!expanded) return@Column
-        VERSION_HIGHLIGHTS.forEachIndexed { index, highlight ->
-            if (index > 0) EtaPreferenceDivider()
-            EtaPreference(
-                title = stringResource(highlight.title),
-                summary = stringResource(highlight.summary),
-                summaryMaxLines = 3,
-                onClick = highlight.destination?.let { route -> { onNavigate(route) } },
-            )
-        }
     }
 }
 

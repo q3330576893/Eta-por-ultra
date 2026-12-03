@@ -2,7 +2,6 @@
 <resources>
     <string name="eta_chat_load_earlier">載入更早訊息</string>
     <string name="eta_chat_cancel_loading">取消載入</string>
-    <string name="eta_chat_resume_index_repair">繼續修復對話索引</string>
     <string name="eta_chat_plan_expand">展開計畫</string>
     <string name="eta_chat_plan_collapse">收起計畫</string>
     <string name="eta_chat_plan_progress">已驗證完成 %1$d/%2$d · %3$d%%</string>
