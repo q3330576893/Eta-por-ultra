@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.core.AndroidAgentLogger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -18,13 +19,48 @@ internal class AgentTextCompleter(
         val messages = JSONArray()
             .put(JSONObject().put("role", "system").put("content", systemPrompt))
             .put(AgentConversationCodec.userTextMessage(userText))
-        val response = provider.complete(
-            ProviderRequest(config, messages, JSONArray(), purpose = ProviderRequestPurpose.REPLY_REWRITE),
-            AgentRunController(),
-        )
-        val text = response.assistantMessage.optString("content").trim()
+        val response = try {
+            provider.complete(
+                ProviderRequest(config, messages, JSONArray(), purpose = ProviderRequestPurpose.REPLY_REWRITE),
+                AgentRunController(),
+            )
+        } catch (error: Exception) {
+            AndroidAgentLogger.warn("一次性文本补全失败 type=${error.javaClass.simpleName} msg=${error.message}")
+            throw error
+        }
+        val text = extractAssistantText(response.assistantMessage).trim()
         return text.takeUnless { it.isBlank() || it == "null" || it.length > maxChars }
             ?: throw IllegalStateException("模型未返回有效文本")
+    }
+
+    /** 不同家协议字段不一：content 字符串优先，其次 output/text 数组，最后整体转字符串。 */
+    private fun extractAssistantText(message: JSONObject): String {
+        message.optString("content").takeIf { it.isNotBlank() }?.let { return it }
+        listOf("output", "text").forEach { field ->
+            message.optJSONArray(field)?.let { array ->
+                val parts = ArrayList<String>(array.length())
+                for (index in 0 until array.length()) {
+                    val item = array.opt(index)
+                    parts.add(
+                        when (item) {
+                            is JSONObject -> item.optString("text").ifBlank { item.toString() }
+                            is String -> item
+                            else -> item.toString()
+                        },
+                    )
+                }
+                parts.joinToString("").takeIf { it.isNotBlank() }?.let { return stripCodeFence(it) }
+            }
+        }
+        return message.toString()
+    }
+
+    /** 模型有时会多包一层代码围栏，剥掉只留正文。 */
+    private fun stripCodeFence(text: String): String {
+        val trimmed = text.trim()
+        if (!trimmed.startsWith("```")) return trimmed
+        val body = trimmed.removePrefix("```").removeSuffix("```").trim()
+        return body.ifBlank { trimmed }
     }
 }
 

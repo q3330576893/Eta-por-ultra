@@ -8,7 +8,7 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 
 /** 结构版本的唯一来源：@Database 与自检页共用，文案里不再写字面量。 */
-internal const val ETA_DB_SCHEMA_VERSION = 38
+internal const val ETA_DB_SCHEMA_VERSION = 39
 
 @Database(
     entities = [
@@ -32,6 +32,7 @@ internal const val ETA_DB_SCHEMA_VERSION = 38
         UserPersonaEntity::class,
         AgentTaskEntity::class,
         AgentTaskRunEntity::class,
+        TokenUsageRecordEntity::class,
     ],
     version = ETA_DB_SCHEMA_VERSION,
     exportSchema = false,
@@ -44,6 +45,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun mcpServerDao(): McpServerDao
     abstract fun characterDao(): CharacterDao
     abstract fun agentTaskDao(): AgentTaskDao
+    abstract fun tokenUsageDao(): TokenUsageDao
 
     companion object {
         @Volatile
@@ -89,6 +91,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_35_36,
                         MIGRATION_36_37,
                         MIGRATION_37_38,
+                        MIGRATION_38_39,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -281,6 +284,12 @@ internal abstract class EtaDatabase : RoomDatabase() {
         /** 38：视觉元数据来源独立于条目来源；旧条目保留 null，读取时兼容回退。 */
         internal val MIGRATION_37_38 = Migration(37, 38) { database ->
             database.execSQL("ALTER TABLE provider_models ADD COLUMN vision_metadata_source TEXT")
+        }
+
+        /** 39：用量台账重建。28 建表、32→33 移除；现按模型/时间聚合回补，设置页可查可清。 */
+        internal val MIGRATION_38_39 = Migration(38, 39) { database ->
+            database.execSQL("CREATE TABLE IF NOT EXISTS token_usage_records (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, conversation_id TEXT, model_id TEXT NOT NULL, created_at INTEGER NOT NULL, kind TEXT NOT NULL, context_tokens INTEGER NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, reasoning_tokens INTEGER NOT NULL, cached_tokens INTEGER NOT NULL, duration_ms INTEGER NOT NULL)")
+            database.execSQL("CREATE INDEX IF NOT EXISTS index_token_usage_records_created_at ON token_usage_records (created_at)")
         }
 
         private fun createTextChunkCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {

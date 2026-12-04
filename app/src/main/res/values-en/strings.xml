@@ -1607,6 +1607,15 @@
   <string name="data_usage_conversations">Conversations</string>
   <string name="data_usage_messages">Messages</string>
   <string name="data_usage_archive">Archived runs</string>
+  <string name="data_usage_token_title">Model usage (7 days)</string>
+  <string name="data_usage_token_empty">No usage records in the last 7 days</string>
+  <string name="data_usage_token_requests_value">%1$d requests</string>
+  <string name="data_usage_token_input">Input tokens</string>
+  <string name="data_usage_token_output">Output tokens</string>
+  <string name="data_usage_token_reasoning">Reasoning tokens</string>
+  <string name="data_usage_token_cached">Cached tokens</string>
+  <string name="data_usage_token_model_value">%1$d requests · ↑%2$d · ↓%3$d</string>
+  <string name="data_usage_clear_tokens">Clear usage records</string>
   <string name="data_usage_count_value">%1$d entries</string>
   <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">Clear archived runs</string>

@@ -16,6 +16,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.db.TokenUsageModelShare
+import io.github.mangi.eta.data.db.TokenUsageTotals
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDivider
@@ -38,9 +40,11 @@ private data class DataUsageInfo(
     val conversations: Int,
     val messages: Int,
     val archiveRuns: Int,
+    val tokenTotals: TokenUsageTotals? = null,
+    val modelShares: List<TokenUsageModelShare> = emptyList(),
 )
 
-private enum class DataUsageAction { ClearArchive }
+private enum class DataUsageAction { ClearArchive, ClearTokenUsage }
 
 /** 设置 → 数据占用：看数据库体积与条数，并做一次性清理。 */
 @Composable
@@ -58,6 +62,7 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
     val doneTemplate = stringResource(R.string.data_usage_done)
     val confirmText = when (pending) {
         DataUsageAction.ClearArchive -> stringResource(R.string.data_usage_clear_archive)
+        DataUsageAction.ClearTokenUsage -> stringResource(R.string.data_usage_clear_tokens)
         null -> ""
     }
     val runAction: (DataUsageAction) -> Unit = { action ->
@@ -100,6 +105,57 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
                 EtaPreference(
                     title = stringResource(R.string.data_usage_archive),
                     summary = current?.let { stringResource(R.string.data_usage_count_value, it.archiveRuns) } ?: "-",
+                )
+            }
+        }
+        item(key = "data-usage-tokens") {
+            val totals = current?.tokenTotals
+            EtaPreferenceGroup {
+                EtaPreference(
+                    title = stringResource(R.string.data_usage_token_title),
+                    summary = if (totals == null || totals.requests == 0) {
+                        stringResource(R.string.data_usage_token_empty)
+                    } else {
+                        stringResource(R.string.data_usage_token_requests_value, totals.requests)
+                    },
+                )
+                if (totals != null && totals.requests > 0) {
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = stringResource(R.string.data_usage_token_input),
+                        summary = totals.inputTokens.toString(),
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = stringResource(R.string.data_usage_token_output),
+                        summary = totals.outputTokens.toString(),
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = stringResource(R.string.data_usage_token_reasoning),
+                        summary = totals.reasoningTokens.toString(),
+                    )
+                    EtaPreferenceDivider()
+                    EtaPreference(
+                        title = stringResource(R.string.data_usage_token_cached),
+                        summary = totals.cachedTokens.toString(),
+                    )
+                    current.modelShares.take(6).forEach { share ->
+                        EtaPreferenceDivider()
+                        EtaPreference(
+                            title = share.modelId,
+                            summary = stringResource(R.string.data_usage_token_model_value, share.requests, share.inputTokens, share.outputTokens),
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "data-usage-token-actions") {
+            EtaPreferenceGroup {
+                EtaArrowPreference(
+                    title = stringResource(R.string.data_usage_clear_tokens),
+                    enabled = !busy && (current?.tokenTotals?.requests ?: 0) > 0,
+                    onClick = { pending = DataUsageAction.ClearTokenUsage },
                 )
             }
         }
@@ -150,12 +206,20 @@ private suspend fun loadDataUsage(context: Context): DataUsageInfo {
     val version = runCatching {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
     }.getOrNull().orEmpty()
+    val since7d = System.currentTimeMillis() - 7L * 24 * 60 * 60 * 1000
+    val (totals, shares) = withContext(Dispatchers.IO) {
+        database.tokenUsageDao().let { dao ->
+            dao.totalsSince(since7d) to dao.byModelSince(since7d, 8)
+        }
+    }
     return DataUsageInfo(
         version = version,
         databaseBytes = bytes,
         conversations = database.conversationDao().conversationCount(),
         messages = database.conversationDao().messageCount(),
         archiveRuns = database.runtimeRunDao().archivedRunRows().size,
+        tokenTotals = totals,
+        modelShares = shares,
     )
 }
 
@@ -167,6 +231,7 @@ private suspend fun clearDataUsage(context: Context, action: DataUsageAction): I
             database.runtimeRunDao().deleteAllArchivedRuns()
             count
         }
+        DataUsageAction.ClearTokenUsage -> database.tokenUsageDao().pruneBefore(0)
     }
 }
 

@@ -176,6 +176,20 @@ internal object ConnectorCatalog {
             guideUrl = "https://help.aliyun.com/zh/model-studio/official-and-third-party-mcp",
         ),
         Template(
+            id = "modelscope_mcp",
+            name = "ModelScope MCP 广场",
+            category = Category.AUTOMATION,
+            endpoint = "",
+            hint = "浏览并接入国内模型与工具服务；从具体服务安装区域复制 HTTP MCP 地址。",
+            badge = "魔搭",
+            brandColor = 0xFF722ED1,
+            credentialHint = "ModelScope（modelscope.cn）→ MCP 广场，选择服务并按页面要求开通，" +
+                "在安装区域复制 Streamable HTTP 地址；多数服务需要对应平台的 API Key，" +
+                "密钥栏按服务方说明填写（Bearer 或 Query Key），部分服务端点自带凭据时令牌留空。",
+            domestic = true,
+            guideUrl = "https://www.modelscope.cn/mcp",
+        ),
+        Template(
             id = "notion",
             name = "Notion",
             category = Category.PRODUCTIVITY,
@@ -252,6 +266,35 @@ internal object ConnectorCatalog {
             brandColor = 0xFF3ECF8E,
             credentialHint = "Supabase 控制台 → Account → Access Tokens 生成个人访问令牌（sbp_ 开头）；" +
                 "数据库密码与 service_role key 都不要填这里，需先在项目侧部署网关，端点填网关地址。",
+            requiresGateway = true,
+        ),
+        Template(
+            id = "aliyun_oss",
+            domestic = true,
+            guideUrl = "https://help.aliyun.com/zh/oss/",
+            name = "阿里云 OSS",
+            category = Category.DATA,
+            endpoint = "",
+            hint = "列举、读取、上传对象存储文件；平台只公开 REST API，需自建 MCP 网关。",
+            badge = "OSS",
+            brandColor = 0xFF1E6FFF,
+            credentialHint = "阿里云 RAM 控制台创建 AccessKey（建议只授予 OSS 只读或限定 Bucket 的权限）；" +
+                "OSS 无官方 MCP，需自建网关（如官方开源的 OSS MCP Server）部署后，把网关地址与网关令牌填到这里，" +
+                "不要把 AccessKey Secret 直接填进 App。",
+            requiresGateway = true,
+        ),
+        Template(
+            id = "tencent_cos",
+            domestic = true,
+            guideUrl = "https://cloud.tencent.com/document/product/436",
+            name = "腾讯云 COS",
+            category = Category.DATA,
+            endpoint = "",
+            hint = "管理对象存储桶与对象；平台只公开 REST API，需自建 MCP 网关。",
+            badge = "COS",
+            brandColor = 0xFF0052D9,
+            credentialHint = "腾讯云 CAM 控制台创建子账号 SecretId/SecretKey（限定到具体 Bucket 的只读/读写策略）；" +
+                "COS 无官方 MCP，自建网关转发后填网关地址与令牌；密钥只放在网关侧，不要填进 App。",
             requiresGateway = true,
         ),
         Template(

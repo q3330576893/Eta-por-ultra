@@ -1,5 +1,19 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.20
+
+本区记录模型用量台账、翻译兼容性修复、国内 MCP 扩展与 Linux 环境镜像优化；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.20:start -->
+### v3.5.20
+
+- 模型用量台账：每次请求的上下文/输入/输出/思考/缓存 Token 与耗时写入本地数据库（Room 39 迁移），设置「数据占用」新增「模型用量（近 7 天）」面板，展示请求数、Token 分类合计与各模型占比，并可一键清除用量记录；台账由后台维护任务每 90 天自动清理。
+- 修复聊天翻译无效果：一次性文本补全现在兼容 OpenAI/Gemini/Anthropic 等多种返回结构（content / output / text 数组），自动剥离代码围栏，provider 失败记录日志后给出重试提示。
+- MCP 连接器目录新增国内服务：ModelScope MCP 广场（HTTP + API Key）、阿里云 OSS 与腾讯云 COS（REST 平台需自建网关转发，均附获取指引与安全提示）。
+- Linux 环境镜像优先级确认：Alpine rootfs 下载优先阿里云镜像（官方源兜底），Debian 以清华 TUNA 优先（含 security 仓），Node 二进制优先 npmmirror 镜像。
+- English: A local token usage ledger records context/input/output/reasoning/cached tokens and duration per request via a Room 39 migration, exposed as a "Model usage (7 days)" panel in Settings → Data usage with per-model shares and a clear-records action, pruned automatically every 90 days. Chat translation now works across OpenAI/Gemini/Anthropic response shapes (content / output / text arrays) and strips code fences, logging provider failures for retry. The MCP catalog adds ModelScope MCP Plaza plus Alibaba Cloud OSS and Tencent Cloud COS (gateway templates with security guidance). Linux environment mirror priorities confirmed: Alpine rootfs downloads prefer the Aliyun mirror, Debian prefers TUNA, Node prefers npmmirror, official sources as fallback.
+<!-- eta-release:3.5.20:end -->
+
 ## 本次发布摘要 — v3.5.19
 
 本区记录聊天翻译能力的引入；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

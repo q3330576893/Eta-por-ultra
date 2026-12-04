@@ -143,7 +143,7 @@ class EtaDatabaseMigrationTest {
                 provider.models.map { it.source },
             )
             assertEquals(ETA_DB_SCHEMA_VERSION, database.openHelper.readableDatabase.version)
-            assertTokenStatisticsRemoved(database.openHelper.readableDatabase)
+            assertTokenUsageTablePresent(database.openHelper.readableDatabase)
         } finally {
             database.close()
             context.deleteDatabase(databaseName)
@@ -210,7 +210,7 @@ class EtaDatabaseMigrationTest {
                 if (vivoBranch) assertEquals(2, tasks.single().runCount)
             }
             assertEquals(ETA_DB_SCHEMA_VERSION, database.openHelper.readableDatabase.version)
-            assertTokenStatisticsRemoved(database.openHelper.readableDatabase)
+            assertTokenUsageTablePresent(database.openHelper.readableDatabase)
         } finally {
             database.close()
             context.deleteDatabase(databaseName)
@@ -370,6 +370,7 @@ class EtaDatabaseMigrationTest {
                     EtaDatabase.MIGRATION_35_36,
                     EtaDatabase.MIGRATION_36_37,
                     EtaDatabase.MIGRATION_37_38,
+                    EtaDatabase.MIGRATION_38_39,
                 )
                 .build()
             try {
@@ -424,7 +425,7 @@ class EtaDatabaseMigrationTest {
         try {
             FrameworkSQLiteOpenHelperFactory().create(version36).use { it.writableDatabase }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_36_37, EtaDatabase.MIGRATION_37_38)
+                .addMigrations(EtaDatabase.MIGRATION_36_37, EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39)
                 .build()
             try {
                 runBlocking(Dispatchers.IO) {
@@ -451,6 +452,69 @@ class EtaDatabaseMigrationTest {
                     }
                 assertTrue(nullable)
                 assertEquals(ETA_DB_SCHEMA_VERSION, database.openHelper.readableDatabase.version)
+            } finally {
+                database.close()
+            }
+        } finally {
+            context.deleteDatabase(databaseName)
+        }
+    }
+
+    @Test
+    fun migration38To39RecreatesTokenUsageTableAndDaoRoundTrips() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val databaseName = "m38.db"
+        createVersion6Database(context, databaseName)
+        val version38 = SupportSQLiteOpenHelper.Configuration.builder(context).name(databaseName)
+            .callback(object : SupportSQLiteOpenHelper.Callback(38) {
+                override fun onCreate(db: SupportSQLiteDatabase) = error("Expected version 6 fixture")
+                override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) {
+                    assertEquals(6, oldVersion)
+                    val migrationsTo25 = listOf(
+                        EtaDatabase.MIGRATION_6_7, EtaDatabase.MIGRATION_7_8, EtaDatabase.MIGRATION_8_9,
+                        EtaDatabase.MIGRATION_9_10, EtaDatabase.MIGRATION_10_11, EtaDatabase.MIGRATION_11_12,
+                        EtaDatabase.MIGRATION_12_13, EtaDatabase.MIGRATION_13_14, EtaDatabase.MIGRATION_14_15,
+                        EtaDatabase.MIGRATION_15_16, EtaDatabase.MIGRATION_16_17, EtaDatabase.MIGRATION_17_18,
+                        EtaDatabase.MIGRATION_18_19, EtaDatabase.MIGRATION_19_20, EtaDatabase.MIGRATION_20_21,
+                        EtaDatabase.MIGRATION_21_22, EtaDatabase.MIGRATION_22_23, EtaDatabase.MIGRATION_23_24,
+                        EtaDatabase.MIGRATION_24_25,
+                    )
+                    (migrationsTo25 + MIGRATIONS_25_TO_CURRENT.filter { it.endVersion <= 38 })
+                        .forEach { it.migrate(db) }
+                }
+            }).build()
+        try {
+            FrameworkSQLiteOpenHelperFactory().create(version38).use { helper ->
+                val db = helper.writableDatabase
+                assertEquals(38, db.version)
+                db.query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'token_usage_records'")
+                    .use { assertFalse("38 版本不应存在用量表", it.moveToFirst()) }
+            }
+            val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
+                .addMigrations(EtaDatabase.MIGRATION_38_39)
+                .build()
+            try {
+                val inserted = runBlocking(Dispatchers.IO) {
+                    database.tokenUsageDao().insert(
+                        TokenUsageRecordEntity(
+                            conversationId = "conv-1", modelId = "model-1", createdAt = 1_000L,
+                            kind = "chat", contextTokens = 512, inputTokens = 120, outputTokens = 80,
+                            reasoningTokens = 30, cachedTokens = 40, durationMs = 1_500L,
+                        ),
+                    )
+                }
+                assertTrue(inserted > 0)
+                val totals = runBlocking(Dispatchers.IO) { database.tokenUsageDao().totalsSince(0L) }
+                assertEquals(1, totals?.requests)
+                assertEquals(120, totals?.inputTokens)
+                assertEquals(80, totals?.outputTokens)
+                val shares = runBlocking(Dispatchers.IO) { database.tokenUsageDao().byModelSince(0L, 8) }
+                assertEquals(listOf("model-1"), shares.map { it.modelId })
+                assertEquals(120, shares.single().inputTokens)
+                val pruned = runBlocking(Dispatchers.IO) { database.tokenUsageDao().pruneBefore(2_000L) }
+                assertEquals(1, pruned)
+                val after = runBlocking(Dispatchers.IO) { database.tokenUsageDao().totalsSince(0L) }
+                assertEquals(0, after?.requests)
             } finally {
                 database.close()
             }
@@ -496,7 +560,7 @@ class EtaDatabaseMigrationTest {
                 }
             }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_37_38)
+                .addMigrations(EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39)
                 .build()
             try {
                 runBlocking(Dispatchers.IO) {
@@ -666,14 +730,23 @@ class EtaDatabaseMigrationTest {
             EtaDatabase.MIGRATION_35_36,
             EtaDatabase.MIGRATION_36_37,
             EtaDatabase.MIGRATION_37_38,
+            EtaDatabase.MIGRATION_38_39,
         )
 
-        /** 32 → 33 之后统计表必须消失，会话与消息数据不受影响。 */
-        fun assertTokenStatisticsRemoved(database: SupportSQLiteDatabase) {
-            val tables = database.query(
+        /** 32→33 删表、38→39 重建：全量升级到当前版本后用量表必须存在且列齐全。 */
+        fun assertTokenUsageTablePresent(database: SupportSQLiteDatabase) {
+            val columns = database.query(
                 "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'token_usage_records'",
             ).use { cursor -> buildList { while (cursor.moveToNext()) add(cursor.getString(0)) } }
-            assertTrue("token_usage_records 应已删除，实际 $tables", tables.isEmpty())
+            assertTrue("token_usage_records 应在 38→39 重建，实际 $columns", columns.isNotEmpty())
+            val names = database.query("PRAGMA table_info(token_usage_records)").use { cursor ->
+                val name = cursor.getColumnIndexOrThrow("name")
+                buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+            }
+            assertTrue(
+                "用量表列齐全，实际 $names",
+                listOf("id", "conversation_id", "model_id", "created_at", "kind", "context_tokens", "input_tokens", "output_tokens", "reasoning_tokens", "cached_tokens", "duration_ms").all { it in names },
+            )
         }
 
         fun providerModelInsert(id: String, modelId: String, builtIn: Int, sortOrder: Int): String =

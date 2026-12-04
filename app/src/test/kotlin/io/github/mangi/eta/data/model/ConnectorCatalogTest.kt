@@ -188,6 +188,7 @@ class ConnectorCatalogTest {
                 "postgres", "supabase", "slack",
                 "qq", "wechat", "wecom", "dingtalk", "telegram", "discord",
                 "google_drive", "onedrive",
+                "aliyun_oss", "tencent_cos",
             ),
             gatewayIds,
         )

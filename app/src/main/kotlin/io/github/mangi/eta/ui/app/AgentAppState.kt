@@ -61,6 +61,8 @@ import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.db.ConversationCategoryEntity
+import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.db.TokenUsageRecordEntity
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ReasoningEffort
@@ -3833,6 +3835,25 @@ internal class AgentAppState(
                 val usage = event.usage.toUi()
                 if (!usage.isEmpty) conversationIdForRun(runId)?.let { id -> conversationsById[id]?.let {
                     updateConversation(id, it.copy(lastModelUsage = usage))
+                    // 用量台账：按回合落一条记录，供设置页按模型/时间聚合查看。
+                    scope.launch(Dispatchers.IO) {
+                        runCatching {
+                            EtaDatabase.get(appContext).tokenUsageDao().insert(
+                                TokenUsageRecordEntity(
+                                    conversationId = id,
+                                    modelId = it.modelId ?: "unknown",
+                                    createdAt = System.currentTimeMillis(),
+                                    kind = "chat",
+                                    contextTokens = (usage.contextTokens ?: 0).coerceAtLeast(0),
+                                    inputTokens = (usage.inputTokens ?: 0).coerceAtLeast(0),
+                                    outputTokens = (usage.outputTokens ?: 0).coerceAtLeast(0),
+                                    reasoningTokens = (usage.reasoningTokens ?: 0).coerceAtLeast(0),
+                                    cachedTokens = (usage.cachedTokens ?: 0).coerceAtLeast(0),
+                                    durationMs = (usage.requestDurationMs ?: 0L).coerceAtLeast(0L),
+                                ),
+                            )
+                        }.onFailure { AndroidAgentLogger.warn("用量台账写入失败: ${it.message}") }
+                    }
                 } }
                 updateRunTrace(runId) { messages -> runMessageProjector.applyEvent(runId, event, messages) }
             }

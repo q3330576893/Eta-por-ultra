@@ -10,6 +10,7 @@ import androidx.work.WorkerParameters
 import io.github.mangi.eta.agent.voice.SpeechOssUpload
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.DiagnosticsAutoExport
+import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.repository.AutoBackupRunner
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
@@ -35,6 +36,7 @@ internal class EtaMaintenanceWorker(
         if (!runStep("speech_upload_retry") { SpeechOssUpload(applicationContext).retryPending(applicationContext) }) {
             failed = true
         }
+        if (!runStep("token_usage_prune") { pruneTokenUsage(applicationContext) }) failed = true
         return if (failed && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
     }
 
@@ -53,6 +55,7 @@ internal class EtaMaintenanceWorker(
         private const val UNIQUE_NAME = "eta-maintenance"
         private const val MAX_ATTEMPTS = 3
         private const val PERIOD_HOURS = 6L
+        private const val TOKEN_USAGE_RETENTION_MS = 90L * 24 * 60 * 60 * 1000
 
         /**
          * 排一轮周期维护。
@@ -74,6 +77,12 @@ internal class EtaMaintenanceWorker(
         /** 诊断包导出是同步文件 IO，挪到 IO 线程；其他两步本身是挂起函数。 */
         private suspend fun exportDiagnostics(context: Context) = withContext(Dispatchers.IO) {
             DiagnosticsAutoExport.refresh(context)
+        }
+
+        /** 用量台账只保留 90 天，避免表无限增长。 */
+        private suspend fun pruneTokenUsage(context: Context) {
+            EtaDatabase.get(context.applicationContext).tokenUsageDao()
+                .pruneBefore(System.currentTimeMillis() - TOKEN_USAGE_RETENTION_MS)
         }
     }
 }
