@@ -615,6 +615,13 @@ fun AgentAppRoot(
                             modelPickerState = agentState.modelPickerState,
                             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
                             conversationKey = agentState.conversationPaneState.selectedConversationId,
+                            onTranslateMessage = { text, language ->
+                                agentState.translateMessage(
+                                    text = text,
+                                    modelId = agentState.modelPickerState.selectedModel?.modelId,
+                                    targetLanguage = language,
+                                )
+                            },
                             commands = agentState.agentCommands,
                             commandResult = agentState.homeState.commandResult,
                             commandPalette = agentState.commandPalette,

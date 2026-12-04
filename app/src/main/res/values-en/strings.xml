@@ -181,6 +181,17 @@
   <string name="conversation_unnamed">New conversation</string>
   <string name="conversation_search_hint">Search conversations</string>
   <string name="conversation_search_match_hint">Cycle through matches</string>
+  <string name="chat_translate">Translate</string>
+  <string name="chat_translate_title">Translation result</string>
+  <string name="chat_translate_hint">Pick a language and translate</string>
+  <string name="chat_translate_lang_auto">System</string>
+  <string name="chat_translate_lang_zh">Chinese</string>
+  <string name="chat_translate_lang_en">English</string>
+  <string name="chat_translate_lang_ja">Japanese</string>
+  <string name="chat_translate_copy">Copy translation</string>
+  <string name="chat_translate_copied">Translation copied</string>
+  <string name="chat_translate_failed">Translation failed, please retry</string>
+  <string name="chat_translate_loading">Translating…</string>
   <string name="conversation_navigator_title">Conversation navigator</string>
   <string name="conversation_navigator_search_hint">Search this conversation; tap to jump or long-press to quote</string>
   <string name="conversation_navigator_empty">There is nothing to jump to in this conversation yet</string>

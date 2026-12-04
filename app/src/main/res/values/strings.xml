@@ -181,6 +181,17 @@
   <string name="conversation_unnamed">新对话</string>
   <string name="conversation_search_hint">搜索对话</string>
   <string name="conversation_search_match_hint">逐条切换命中</string>
+  <string name="chat_translate">翻译</string>
+  <string name="chat_translate_title">翻译结果</string>
+  <string name="chat_translate_hint">选择目标语言，点翻译即可</string>
+  <string name="chat_translate_lang_auto">跟随系统</string>
+  <string name="chat_translate_lang_zh">中文</string>
+  <string name="chat_translate_lang_en">English</string>
+  <string name="chat_translate_lang_ja">日本語</string>
+  <string name="chat_translate_copy">复制译文</string>
+  <string name="chat_translate_copied">已复制译文</string>
+  <string name="chat_translate_failed">翻译失败，请稍后重试</string>
+  <string name="chat_translate_loading">正在翻译…</string>
   <string name="conversation_navigator_title">会话导航</string>
   <string name="conversation_navigator_search_hint">搜索本会话，点击跳转，长按引用</string>
   <string name="conversation_navigator_empty">这个会话还没有可跳转的内容</string>

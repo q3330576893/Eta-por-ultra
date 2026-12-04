@@ -27,6 +27,9 @@ import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.agent.model.AgentFileReferencePolicy
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.AgentTextCompleter
+import io.github.mangi.eta.agent.model.MAX_TRANSLATION_CHARS
+import io.github.mangi.eta.agent.model.translationSystemPrompt
 import io.github.mangi.eta.agent.tool.AgentVisionPreflight
 import io.github.mangi.eta.ui.components.AgentInputDrafts
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
@@ -112,6 +115,7 @@ import io.github.mangi.eta.ui.model.navEntries
 import io.github.mangi.eta.ui.model.parseAgentCommand
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -259,6 +263,28 @@ internal class AgentAppState(
             thinkingEnabled = permittedEffort.enablesReasoning,
             reasoningEffort = permittedEffort,
         )
+    }
+
+    /**
+     * 一次性翻译一段文本：复用当前选中模型，走 [AgentTextCompleter] 的无工具直连通道。
+     * targetLanguage 为语言标签（如 "zh"/"en"）；缺省或无法识别时跟随系统语言。
+     * 失败抛异常，由调用方决定提示。
+     */
+    suspend fun translateMessage(text: String, modelId: String?, targetLanguage: String? = null): String {
+        val config = resolveRunConfig(modelId, ReasoningEffort.OFF)
+            ?: runtimeConfigResolver(modelId)
+            ?: throw IllegalStateException("尚未选择可用模型")
+        val target = targetLanguage?.takeIf { it.isNotBlank() }?.let { tag ->
+            runCatching { Locale.forLanguageTag(tag).displayName }.getOrNull()
+        }.orEmpty()
+        val language = target.ifBlank { Locale.getDefault().displayName.ifBlank { "中文" } }
+        return withContext(Dispatchers.IO) {
+            AgentTextCompleter(config).completeText(
+                systemPrompt = translationSystemPrompt(language),
+                userText = text,
+                maxChars = MAX_TRANSLATION_CHARS,
+            )
+        }
     }
 
     /** Resolve before consuming anything. A late result owns neither a new draft nor another run. */

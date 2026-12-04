@@ -43,6 +43,8 @@ internal fun AgentHomeScreen(
     commandPalette: CommandPaletteUi? = null,
     isPaused: Boolean = false,
     onAction: (AgentHomeAction) -> Unit,
+    /** AI 翻译回调：走模型直连通道，结果直接回到翻译面板。 */
+    onTranslateMessage: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     /** 输入框上方两个入口用的工具/技能开关状态。 */
     toolAccess: ToolAccessUiState = ToolAccessUiState(),
     onRefreshToolAccess: () -> Unit = {},
@@ -108,6 +110,7 @@ internal fun AgentHomeScreen(
             onDismissInterruptedRun = { onAction(AgentHomeAction.DismissInterruptedRun) },
             onDeleteMessage = { id -> onAction(AgentHomeAction.DeleteMessage(id)) },
             onRegenerateMessage = { id -> onAction(AgentHomeAction.RegenerateMessage(id)) },
+            onTranslateMessage = onTranslateMessage,
             onSelectReplyCandidate = { id, index -> onAction(AgentHomeAction.SelectReplyCandidate(id, index)) },
             onForkMessage = { id -> onAction(AgentHomeAction.ForkMessage(id)) },
             onOpenNavigator = { onAction(AgentHomeAction.OpenConversationNavigator) },

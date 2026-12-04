@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.19
+
+本区记录聊天翻译能力的引入；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.19:start -->
+### v3.5.19
+
+- 聊天消息新增「翻译」按钮：一键把助手回复（或任意消息）交给当前模型翻译成指定语言，目标语言可选跟随系统/中文/English/日本語，译文弹窗内可直接复制；翻译走无工具、无 AgentLoop 的一次性文本补全（REPLY_REWRITE 用途），失败仅提示重试，不打断当前对话。
+- English: A translate button on chat messages sends the text through the current model with a translate-only prompt (no tools, no agent loop) and shows the result in a dialog where you pick the target language (system / Chinese / English / Japanese) and copy the translation; failures only show a retry hint and never interrupt the conversation.
+<!-- eta-release:3.5.19:end -->
+
 ## 本次发布摘要 — v3.5.18
 
 本区记录界面精简与聊天易用性改进；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

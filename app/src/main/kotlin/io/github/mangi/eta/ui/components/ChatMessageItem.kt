@@ -35,6 +35,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.runtime.Composable
@@ -58,6 +61,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -110,6 +114,7 @@ import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.voice.SpeechReadAloudButton
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.RichTooltip
@@ -219,6 +224,7 @@ internal fun ChatMessageItem(
     onEditMessage: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
+    onTranslateMessage: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     /** 非空时才在卡片末尾出现「新建分支」；工作过程里的中间条目传 null。 */
     onForkMessage: ((String) -> Unit)? = null,
@@ -252,6 +258,7 @@ internal fun ChatMessageItem(
             messageActionsEnabled = messageActionsEnabled,
             onDelete = { onDeleteMessage(message.id) },
             onRegenerate = { onRegenerateMessage(message.id) },
+            onTranslate = onTranslateMessage,
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
             onFork = onForkMessage?.let { callback -> { callback(message.id) } },
@@ -744,6 +751,7 @@ private fun AgentMessageBlock(
     messageActionsEnabled: Boolean,
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
+    onTranslate: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     onFork: (() -> Unit)? = null,
@@ -764,6 +772,7 @@ private fun AgentMessageBlock(
     }
     var copied by remember(message.id) { mutableStateOf(false) }
     var showSelectionCopy by remember(message.id) { mutableStateOf(false) }
+    var showTranslation by remember(message.id) { mutableStateOf(false) }
     val keepStreamingMarkdown = remember(message.id) { message.isStreaming }
     var streamingRevealComplete by remember(message.id) {
         mutableStateOf(!keepStreamingMarkdown)
@@ -855,6 +864,13 @@ private fun AgentMessageBlock(
                 onDismiss = { showSelectionCopy = false },
             )
         }
+        if (showTranslation) {
+            TranslationResultDialog(
+                text = message.content,
+                onTranslate = onTranslate,
+                onDismiss = { showTranslation = false },
+            )
+        }
         message.searchSuggestionsHtml.forEach { html ->
             SearchSuggestionsView(html = html, modifier = Modifier.padding(top = 8.dp))
         }
@@ -897,6 +913,18 @@ private fun AgentMessageBlock(
                     Icon(
                         imageVector = Icons.Rounded.TextFields,
                         contentDescription = stringResource(R.string.selection_copy_entry),
+                        modifier = Modifier.size(15.dp),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    )
+                }
+                IconButton(
+                    onClick = { showTranslation = true },
+                    minWidth = 30.dp,
+                    minHeight = 30.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Language,
+                        contentDescription = stringResource(R.string.chat_translate),
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
                     )
@@ -1377,6 +1405,142 @@ private fun SuggestionChipsRow(
                     color = MiuixTheme.colorScheme.onSurface,
                 )
             }
+        }
+    }
+}
+
+/** 翻译状态：loading / done / error；language 为目标语言标签（"auto" 表示跟随系统）。 */
+private data class TranslationState(
+    val status: String,
+    val text: String,
+    val language: String,
+)
+
+/**
+ * AI 翻译面板：选目标语言 → 用当前模型直连翻译（无工具）→ 结果可整段复制。
+ * 翻译走 [io.github.mangi.eta.agent.model.AgentTextCompleter] 的 REPLY_REWRITE 通道，
+ * 不经过 AgentLoop，因此不会触发工具调用或改写会话。
+ */
+@Composable
+private fun TranslationResultDialog(
+    text: String,
+    onTranslate: suspend (text: String, targetLanguage: String) -> String,
+    onDismiss: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+    var state by remember { mutableStateOf<TranslationState?>(null) }
+    var selectedLanguage by remember { mutableStateOf("auto") }
+    var copied by remember { mutableStateOf(false) }
+    val languages = listOf(
+        "auto" to R.string.chat_translate_lang_auto,
+        "zh" to R.string.chat_translate_lang_zh,
+        "en" to R.string.chat_translate_lang_en,
+        "ja" to R.string.chat_translate_lang_ja,
+    )
+    // 协程体内不能调用 @Composable 函数，失败兜底文案在这里先取好。
+    val translateFailedMessage = stringResource(R.string.chat_translate_failed)
+    LaunchedEffect(copied) {
+        if (copied) {
+            kotlinx.coroutines.delay(1_400)
+            copied = false
+        }
+    }
+
+    EtaWindowDialog(
+        show = true,
+        title = stringResource(R.string.chat_translate_title),
+        summary = stringResource(R.string.chat_translate_hint),
+        onDismissRequest = onDismiss,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 460.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                languages.forEach { (tag, resId) ->
+                    val selected = selectedLanguage == tag
+                    EtaTextButton(
+                        text = stringResource(resId),
+                        onClick = {
+                            if (state?.status == "loading") return@EtaTextButton
+                            selectedLanguage = tag
+                            state = null
+                            copied = false
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            EtaTextButton(
+                text = stringResource(R.string.chat_translate),
+                onClick = {
+                    scope.launch {
+                        state = TranslationState("loading", "", selectedLanguage)
+                        copied = false
+                        runCatching { onTranslate(text, selectedLanguage) }
+                            .onSuccess { result ->
+                                state = TranslationState("done", result, selectedLanguage)
+                            }
+                            .onFailure { error ->
+                                state = TranslationState(
+                                    "error",
+                                    error.message?.takeIf { it.isNotBlank() } ?: translateFailedMessage,
+                                    selectedLanguage,
+                                )
+                            }
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+            state?.let { current ->
+                when (current.status) {
+                    "loading" -> Text(
+                        text = stringResource(R.string.chat_translate_loading),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    "error" -> Text(
+                        text = current.text,
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.error,
+                    )
+                    else -> {
+                        SelectionContainer {
+                            Text(
+                                text = current.text,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            EtaTextButton(
+                                text = stringResource(
+                                    if (copied) R.string.chat_translate_copied
+                                    else R.string.chat_translate_copy,
+                                ),
+                                onClick = {
+                                    @Suppress("DEPRECATION")
+                                    clipboardManager.setText(AnnotatedString(current.text))
+                                    copied = true
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+            EtaTextButton(
+                text = stringResource(R.string.action_close),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
