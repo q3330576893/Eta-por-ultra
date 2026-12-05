@@ -492,11 +492,18 @@ internal class AgentAppState(
     private var conversationUpdatedAt: Map<String, Long> = startupSnapshot.updatedAt
     private var conversationPinned: Map<String, Boolean> = startupSnapshot.pinned
     private var conversationArchived: Map<String, Boolean> = emptyMap()
+    var messageRatings by mutableStateOf(emptyMap<String, Boolean>())
+        private set
 
     init {
         scope.launch {
             SettingsDataStore.archivedConversationIdsFlow().collect { ids ->
                 conversationArchived = ids.associateWith { true }
+            }
+        }
+        scope.launch {
+            SettingsDataStore.messageRatingsFlow().collect { ratings ->
+                messageRatings = ratings
             }
         }
     }
@@ -2329,6 +2336,22 @@ internal class AgentAppState(
                 )
             }.onFailure { error ->
                 AndroidAgentLogger.warn("Conversation archive persist failed: type=${error.safeLogType()}")
+            }
+        }
+    }
+
+    /** 消息点赞/点踩：会话内反馈标记，持久化走 DataStore。 */
+    fun setMessageRating(messageId: String, up: Boolean?) {
+        if (up == null) {
+            messageRatings = messageRatings - messageId
+        } else {
+            messageRatings = messageRatings + (messageId to up)
+        }
+        scope.launch {
+            runCatching {
+                SettingsDataStore.setMessageRatings(messageRatings)
+            }.onFailure { error ->
+                AndroidAgentLogger.warn("Message rating persist failed: type=${error.safeLogType()}")
             }
         }
     }

@@ -55,6 +55,8 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.ThumbDown
+import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -227,6 +229,9 @@ internal fun ChatMessageItem(
     onTranslateMessage: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     /** 上次翻译使用的目标语言标签（BCP-47），打开对话框时默认选中对应芯片。 */
     initialTranslationLanguage: String? = null,
+    /** 助手消息反馈：true=赞 false=踩 null=未评价。 */
+    messageRating: Boolean? = null,
+    onRateMessage: (Boolean) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     /** 非空时才在卡片末尾出现「新建分支」；工作过程里的中间条目传 null。 */
     onForkMessage: ((String) -> Unit)? = null,
@@ -262,6 +267,8 @@ internal fun ChatMessageItem(
             onRegenerate = { onRegenerateMessage(message.id) },
             onTranslate = onTranslateMessage,
             initialTranslationLanguage = initialTranslationLanguage,
+            messageRating = messageRating,
+            onRate = { onRateMessage(it) },
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
             onFork = onForkMessage?.let { callback -> { callback(message.id) } },
@@ -756,6 +763,8 @@ private fun AgentMessageBlock(
     onRegenerate: () -> Unit,
     onTranslate: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     initialTranslationLanguage: String? = null,
+    messageRating: Boolean? = null,
+    onRate: (Boolean) -> Unit = {},
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     onFork: (() -> Unit)? = null,
@@ -932,6 +941,30 @@ private fun AgentMessageBlock(
                         contentDescription = stringResource(R.string.chat_translate),
                         modifier = Modifier.size(15.dp),
                         tint = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    )
+                }
+                IconButton(
+                    onClick = { onRate(true) },
+                    minWidth = 30.dp,
+                    minHeight = 30.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ThumbUp,
+                        contentDescription = stringResource(R.string.chat_rate_up),
+                        modifier = Modifier.size(15.dp),
+                        tint = if (messageRating == true) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
+                    )
+                }
+                IconButton(
+                    onClick = { onRate(false) },
+                    minWidth = 30.dp,
+                    minHeight = 30.dp,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ThumbDown,
+                        contentDescription = stringResource(R.string.chat_rate_down),
+                        modifier = Modifier.size(15.dp),
+                        tint = if (messageRating == false) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.75f),
                     )
                 }
                 if (allowSpeech) SpeechReadAloudButton(message.id, message.content)

@@ -192,6 +192,8 @@
   <string name="chat_translate_copy">複製譯文</string>
   <string name="chat_translate_copied">已複製譯文</string>
   <string name="chat_translate_failed">翻譯失敗，請稍後重試</string>
+  <string name="chat_rate_up">按讚</string>
+  <string name="chat_rate_down">點踩</string>
   <string name="chat_translate_loading">正在翻譯…</string>
   <string name="chat_new_messages_count">%1$d 則新訊息</string>
   <string name="conversation_navigator_title">對話導覽</string>

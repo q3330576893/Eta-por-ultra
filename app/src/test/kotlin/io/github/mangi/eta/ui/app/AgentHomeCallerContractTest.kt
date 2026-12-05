@@ -79,6 +79,15 @@ class AgentHomeCallerContractTest {
         val root = source("ui/app/AgentAppRoot.kt")
         assertTrue(root.contains("onConversationArchive = {"))
         assertTrue(root.contains("setConversationArchived"))
+
+        // 消息点赞/点踩按钮与接线必须存在。
+        assertTrue(body.contains("messageRatings"))
+        assertTrue(body.contains("onRateMessage"))
+        val item = source("ui/components/ChatMessageItem.kt")
+        assertTrue(item.contains("chat_rate_up"))
+        assertTrue(item.contains("chat_rate_down"))
+        assertTrue(root.contains("onRateMessage = {"))
+        assertTrue(root.contains("setMessageRating"))
     }
 
     @Test

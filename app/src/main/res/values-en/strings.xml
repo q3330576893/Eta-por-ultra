@@ -192,6 +192,8 @@
   <string name="chat_translate_copy">Copy translation</string>
   <string name="chat_translate_copied">Translation copied</string>
   <string name="chat_translate_failed">Translation failed, please retry</string>
+  <string name="chat_rate_up">Like</string>
+  <string name="chat_rate_down">Dislike</string>
   <string name="chat_translate_loading">Translating…</string>
   <string name="chat_new_messages_count">%1$d new messages</string>
   <string name="conversation_navigator_title">Conversation navigator</string>

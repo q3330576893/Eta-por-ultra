@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.27
+
+本区记录消息点赞/点踩；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.27:start -->
+### v3.5.27
+
+- 消息反馈：助手回复下方新增点赞/点踩按钮，选中态高亮（点赞主色、点踩错误色），同一消息再次点击同方向即取消；反馈持久化到 DataStore，重启仍在。
+- English: Assistant replies gain like/dislike buttons below the message — selected state is highlighted (primary for like, error for dislike), tapping the same direction again cancels; ratings persist to DataStore and survive restarts.
+<!-- eta-release:3.5.27:end -->
+
 ## 本次发布摘要 — v3.5.26
 
 本区记录全库死代码清理；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

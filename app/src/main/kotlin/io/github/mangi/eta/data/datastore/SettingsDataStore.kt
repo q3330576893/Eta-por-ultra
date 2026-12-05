@@ -102,6 +102,7 @@ internal object SettingsDataStore {
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
     private val QUICK_PHRASES = stringPreferencesKey("quick_phrases")
     private val ARCHIVED_CONVERSATIONS = stringPreferencesKey("archived_conversation_ids")
+    private val MESSAGE_RATINGS = stringPreferencesKey("message_ratings")
     private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
     private val USAGE_BUDGET_DAILY_TOKENS = intPreferencesKey("usage_budget_daily_tokens")
     private val LAST_TRANSLATION_LANGUAGE = stringPreferencesKey("last_translation_language")
@@ -478,6 +479,41 @@ internal object SettingsDataStore {
     suspend fun setLastTranslationLanguage(tag: String?) {
         updateSettings { it.copy(lastTranslationLanguage = tag?.takeIf { it.isNotBlank() }) }
     }
+
+    /** 消息点赞/点踩集合：{messageId: true/false}，JSON 对象落盘。 */
+    fun messageRatingsFlow(): Flow<Map<String, Boolean>> {
+        ensureInitialized()
+        return dataStore.data
+            .catch { cause ->
+                if (cause is IOException) emit(emptyPreferences()) else throw cause
+            }
+            .map { preferences -> parseStringMap(preferences[MESSAGE_RATINGS]) }
+            .distinctUntilChanged()
+    }
+
+    suspend fun setMessageRatings(ratings: Map<String, Boolean>) {
+        ensureInitialized()
+        dataStore.edit { prefs -> prefs.putOrRemove(MESSAGE_RATINGS, stringMapJson(ratings)) }
+    }
+
+    /** 通用键值映射序列化（消息点赞集合）。 */
+    private fun stringMapJson(items: Map<String, Boolean>): String = runCatching {
+        val array = org.json.JSONObject()
+        items.forEach { (key, value) -> array.put(key, value) }
+        array.toString()
+    }.getOrDefault("{}")
+
+    private fun parseStringMap(raw: String?): Map<String, Boolean> = runCatching {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val array = org.json.JSONObject(raw)
+        val result = mutableMapOf<String, Boolean>()
+        val keys = array.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            result[key] = array.getBoolean(key)
+        }
+        result
+    }.getOrDefault(emptyMap())
 
     /** 快捷短语以 JSON 数组落盘：短语里可能含逗号，不能用逗号串接。 */
     private fun quickPhrasesJson(phrases: List<String>): String = runCatching {

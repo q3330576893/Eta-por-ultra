@@ -634,6 +634,8 @@ fun AgentAppRoot(
                                 }
                                 result
                             },
+                            messageRatings = agentState.messageRatings,
+                            onRateMessage = { messageId, rating -> agentState.setMessageRating(messageId, rating) },
                             commands = agentState.agentCommands,
                             commandResult = agentState.homeState.commandResult,
                             commandPalette = agentState.commandPalette,
