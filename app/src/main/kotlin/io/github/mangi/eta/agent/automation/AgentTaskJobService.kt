@@ -13,7 +13,6 @@ import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.agent.runtime.AgentExternalArchivePayload
-import io.github.mangi.eta.agent.display.VirtualScreenSession
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.EtaTrace
 import io.github.mangi.eta.core.safeLogType

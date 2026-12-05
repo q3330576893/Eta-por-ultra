@@ -7,7 +7,6 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.NotificationListenerService.RankingMap
 import android.service.notification.StatusBarNotification
 import io.github.mangi.eta.agent.display.dashboard.AgentControlMode
-import io.github.mangi.eta.agent.display.dashboard.AgentLiveActivityBridge
 import io.github.mangi.eta.agent.display.dashboard.AgentLiveCoordinator
 import io.github.mangi.eta.data.repository.NotificationHistoryRepository
 

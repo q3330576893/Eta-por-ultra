@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.26
+
+本区记录全库死代码清理；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.26:start -->
+### v3.5.26
+
+- 代码清理：全库扫描未使用 import，删除 10 个文件中的 23 条死 import（ProviderModelsTab 6 条提示词/工具策略相关、ProviderConnectionFields、EtaVoicePanel 7 条等），编译与全量测试保持全绿。
+- English: Dead-code sweep across the codebase: 23 unused imports removed from 10 files; compile and the full unit-test suite stay green.
+<!-- eta-release:3.5.26:end -->
+
 ## 本次发布摘要 — v3.5.25
 
 本区记录会话归档；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

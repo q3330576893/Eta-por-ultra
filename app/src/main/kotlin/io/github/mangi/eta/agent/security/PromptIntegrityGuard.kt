@@ -4,7 +4,6 @@ import android.content.Context
 import io.github.mangi.eta.agent.model.AgentRequestSnapshot
 import io.github.mangi.eta.agent.prompt.AgentToolPolicyStore
 import io.github.mangi.eta.agent.prompt.PromptCustomizationStore
-import io.github.mangi.eta.config.Prefs
 import org.json.JSONObject
 import java.io.File
 import java.text.SimpleDateFormat

@@ -3,7 +3,6 @@ package io.github.mangi.eta.agent.voice
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.ui.layout.ContentScale
@@ -11,7 +10,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import io.github.mangi.eta.ui.components.EtaDesign
 import io.github.mangi.eta.ui.components.rememberDataUrlBitmap
-import io.github.mangi.eta.ui.components.EtaTextButton
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -21,7 +19,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -79,10 +75,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.AgentConversationMessages
 import io.github.mangi.eta.ui.components.QuickActionResultCard
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
-import io.github.mangi.eta.agent.quickactions.QuickActionsExecutor
-import io.github.mangi.eta.agent.quickactions.DailyIntent
 import io.github.mangi.eta.agent.quickactions.WeatherCity
-import kotlinx.coroutines.launch
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import kotlinx.coroutines.delay
 import top.yukonga.miuix.kmp.basic.Icon

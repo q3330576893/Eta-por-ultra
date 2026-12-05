@@ -82,12 +82,6 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.auth.ProviderAuthException
 import io.github.mangi.eta.data.model.Model
-import io.github.mangi.eta.agent.prompt.AgentToolPolicy
-import io.github.mangi.eta.agent.prompt.AgentToolPolicyStore
-import io.github.mangi.eta.agent.prompt.PromptConflictAnalyzer
-import io.github.mangi.eta.agent.prompt.PromptConflictLevel
-import io.github.mangi.eta.agent.prompt.PromptCustomization
-import io.github.mangi.eta.agent.prompt.PromptCustomizationStore
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.GeminiProviderSetting
