@@ -193,6 +193,7 @@
   <string name="chat_translate_copied">Translation copied</string>
   <string name="chat_translate_failed">Translation failed, please retry</string>
   <string name="chat_translate_loading">Translating…</string>
+  <string name="chat_new_messages_count">%1$d new messages</string>
   <string name="conversation_navigator_title">Conversation navigator</string>
   <string name="conversation_navigator_search_hint">Search this conversation; tap to jump or long-press to quote</string>
   <string name="conversation_navigator_empty">There is nothing to jump to in this conversation yet</string>

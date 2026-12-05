@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.24
+
+本区记录新消息悬浮提示；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.24:start -->
+### v3.5.24
+
+- 新消息悬浮提示：聊天历史较长时向上翻看，期间收到新消息会在右下角弹出「N 条新消息」胶囊，点击直接跳回最新一条；滚回底部后自动消失，不打断正在查看的历史。
+- English: While browsing older messages in a long chat, new arrivals now raise a floating "N new messages" pill at the bottom-right; tap it to jump back to the latest message. It clears automatically once you scroll back to the bottom.
+<!-- eta-release:3.5.24:end -->
+
 ## 本次发布摘要 — v3.5.23
 
 本区记录会话行消息数；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

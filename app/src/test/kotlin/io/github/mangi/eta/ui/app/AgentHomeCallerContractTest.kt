@@ -67,6 +67,10 @@ class AgentHomeCallerContractTest {
         )
         // 保留的「加载更早」按钮必须照旧存在。
         assertTrue(body.contains("eta_chat_load_earlier"))
+
+        // 翻看历史时的新消息悬浮胶囊必须存在。
+        assertTrue(body.contains("chat_new_messages_count"))
+        assertTrue(body.contains("unreadNewCount"))
     }
 
     @Test

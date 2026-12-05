@@ -974,6 +974,17 @@ internal fun AgentConversationMessages(
     val isAtBottom by remember(scrollState) {
         derivedStateOf { !scrollState.canScrollForward }
     }
+    // 翻看历史时新消息到达：悬浮「N 条新消息」，点一下跳回最新。
+    var lastSeenMessageCount by remember(conversationKey) { mutableStateOf(visibleMessages.size) }
+    var unreadNewCount by remember { mutableStateOf(0) }
+    LaunchedEffect(visibleMessages.size, isAtBottom) {
+        if (isAtBottom) {
+            lastSeenMessageCount = visibleMessages.size
+            unreadNewCount = 0
+        } else if (visibleMessages.size > lastSeenMessageCount) {
+            unreadNewCount = visibleMessages.size - lastSeenMessageCount
+        }
+    }
     val densityScale = LocalDensity.current.density
     val coroutineScope = rememberCoroutineScope()
     val approvalLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
@@ -1439,6 +1450,49 @@ internal fun AgentConversationMessages(
                     contentDescription = stringResource(R.string.ui_back_to_bottom_32282e),
                     modifier = Modifier.size(18.dp),
                     tint = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+        }
+
+        AnimatedVisibility(
+            visible = unreadNewCount > 0,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = bottomInset + 62.dp),
+            enter = fadeIn(tween(160)) + scaleIn(tween(180), initialScale = 0.82f),
+            exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.86f),
+        ) {
+            Row(
+                modifier = Modifier
+                    .dropShadow(
+                        shape = CircleShape,
+                        shadow = Shadow(radius = 8.dp, color = Color.Black, alpha = 0.08f),
+                    )
+                    .squircleBorder(
+                        width = 0.5.dp,
+                        color = MiuixTheme.colorScheme.outline.copy(alpha = 0.55f),
+                        cornerRadius = 8.dp,
+                    )
+                    .background(MiuixTheme.colorScheme.primaryContainer)
+                    .clip(CircleShape)
+                    .clickable {
+                        coroutineScope.launch {
+                            scrollState.animateScrollToItem(bottomItemIndex)
+                        }
+                    }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.ArrowDownward,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = MiuixTheme.colorScheme.onPrimaryContainer,
+                )
+                Text(
+                    text = stringResource(R.string.chat_new_messages_count, unreadNewCount),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
