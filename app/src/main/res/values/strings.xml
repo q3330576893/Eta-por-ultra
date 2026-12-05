@@ -180,6 +180,7 @@
   <string name="appearance_interface_scale_input_label">百分比</string>
   <string name="conversation_unnamed">新对话</string>
   <string name="conversation_search_hint">搜索对话</string>
+  <string name="conversation_message_count">%1$d 条消息</string>
   <string name="conversation_search_match_hint">逐条切换命中</string>
   <string name="chat_translate">翻译</string>
   <string name="chat_translate_title">翻译结果</string>

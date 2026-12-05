@@ -180,6 +180,7 @@
   <string name="appearance_interface_scale_input_label">Percentage</string>
   <string name="conversation_unnamed">New conversation</string>
   <string name="conversation_search_hint">Search conversations</string>
+  <string name="conversation_message_count">%1$d messages</string>
   <string name="conversation_search_match_hint">Cycle through matches</string>
   <string name="chat_translate">Translate</string>
   <string name="chat_translate_title">Translation result</string>

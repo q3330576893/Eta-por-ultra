@@ -962,6 +962,15 @@ private fun ConversationTextRow(
                 overflow = TextOverflow.Ellipsis,
             )
             }
+            if (conversation.messageCount > 0) {
+                Text(
+                    text = stringResource(R.string.conversation_message_count, conversation.messageCount),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             // 标题与角色名相同（如未改名的角色会话）时不再重复第二行。
             conversation.characterName?.takeIf { it != title }?.let { name ->
                 Text(name, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary, maxLines = 1, overflow = TextOverflow.Ellipsis)

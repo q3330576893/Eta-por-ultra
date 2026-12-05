@@ -4170,6 +4170,7 @@ internal class AgentAppState(
                     },
                     updatedAtMillis = conversationUpdatedAt[id] ?: 0L,
                     mode = ConversationModeUi.Chat,
+                    messageCount = state.messages.size,
                     characterName = state.roleplay?.characterName,
                     characterAvatarPath = state.roleplay?.avatarPath,
                     isPinned = conversationPinned[id] == true,

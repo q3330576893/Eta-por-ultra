@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.23
+
+本区记录会话行消息数；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.23:start -->
+### v3.5.23
+
+- 会话列表消息数：侧栏每条会话标题下方显示「N 条消息」，消息数取自当前已加载的消息列表，随会话打开与消息追加实时刷新；空会话不显示。
+- English: Each conversation row in the sidebar now shows a "N messages" count under the title, taken from the currently loaded messages and refreshed as the conversation grows; empty conversations show nothing.
+<!-- eta-release:3.5.23:end -->
+
 ## 本次发布摘要 — v3.5.22
 
 本区记录每日 Token 预算与翻译语言记忆；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
