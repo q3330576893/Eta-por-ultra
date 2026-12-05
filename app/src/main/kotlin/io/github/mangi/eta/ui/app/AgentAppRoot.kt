@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.CompositionLocalProvider
 import io.github.mangi.eta.ui.settings.ContextualChatModelRepair
 import io.github.mangi.eta.ui.settings.contextualChatModelRepair
@@ -73,6 +74,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
@@ -174,6 +176,7 @@ fun AgentAppRoot(
     }
     val resources = LocalResources.current
     val uiScope = rememberCoroutineScope()
+    val quickPhrases by SettingsDataStore.quickPhrasesFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     val settingsNavigation = rememberSaveable(saver = SettingsNavigationState.Saver) {
@@ -609,7 +612,7 @@ fun AgentAppRoot(
                             taskPlanRunId = agentState.taskPlanRunId,
                             canLoadEarlierMessages = agentState.canLoadEarlierMessages,
                             onLoadEarlierMessages = agentState::loadEarlierMessages,
-                            onCancelConversationLoading = agentState::cancelConversationLoading,
+                            quickPhrases = quickPhrases,
                             isPaused = agentState.runPaused,
                             state = agentState.homeState,
                             modelPickerState = agentState.modelPickerState,

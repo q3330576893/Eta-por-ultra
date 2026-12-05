@@ -265,7 +265,7 @@ internal fun AgentChatBody(
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    onCancelConversationLoading: (() -> Unit)? = null,
+    quickPhrases: List<String> = emptyList(),
 ) {
     val taskPlan = remember(taskPlanSnapshot, taskPlanRunId, messages) {
         TaskPlanProjection.project(taskPlanSnapshot, taskPlanRunId, messages)
@@ -454,7 +454,7 @@ internal fun AgentChatBody(
             taskPlan = taskPlan,
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
-            onCancelConversationLoading = onCancelConversationLoading,
+            quickPhrases = quickPhrases,
             modifier = modifier,
         )
     }
@@ -553,7 +553,7 @@ private fun AgentChatScaffold(
     taskPlan: TaskPlanProjection.Model? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    onCancelConversationLoading: (() -> Unit)? = null,
+    quickPhrases: List<String> = emptyList(),
 ) {
     var planEvidenceJump by remember(draftKey) { mutableStateOf<SearchJumpUiState?>(null) }
     var planJumpToken by remember(draftKey) { mutableStateOf(0L) }
@@ -652,25 +652,16 @@ private fun AgentChatScaffold(
         Column(modifier = Modifier.fillMaxSize()) {
             // 聊天区顶部极细品牌渐变分隔线：与顶栏在视觉上分层，不占可交互高度。
             EtaBrandDivider()
-            if (canLoadEarlierMessages || onCancelConversationLoading != null) {
+            if (canLoadEarlierMessages) {
                 FlowRow(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    if (canLoadEarlierMessages) {
-                        EtaTextButton(
-                            text = stringResource(R.string.eta_chat_load_earlier),
-                            onClick = onLoadEarlierMessages,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_load_earlier"),
-                        )
-                    }
-                    onCancelConversationLoading?.let { onCancel ->
-                        EtaTextButton(
-                            text = stringResource(R.string.eta_chat_cancel_loading),
-                            onClick = onCancel,
-                            modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_cancel_loading"),
-                        )
-                    }
+                    EtaTextButton(
+                        text = stringResource(R.string.eta_chat_load_earlier),
+                        onClick = onLoadEarlierMessages,
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("eta_chat_load_earlier"),
+                    )
                 }
             }
             taskPlan?.let { plan ->

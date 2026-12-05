@@ -1597,6 +1597,10 @@
   <string name="data_usage_token_cached">缓存 tokens</string>
   <string name="data_usage_token_model_value">%1$d 次 · ↑%2$d · ↓%3$d</string>
   <string name="data_usage_clear_tokens">清除用量记录</string>
+  <string name="quick_phrases_title">快捷短语</string>
+  <string name="quick_phrases_summary">在输入框上方显示可自定义短语，点击即插入</string>
+  <string name="quick_phrases_add">添加</string>
+  <string name="quick_phrases_empty">还没有自定义短语</string>
   <string name="data_usage_count_value">%1$d 条</string>
   <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">清空归档运行</string>

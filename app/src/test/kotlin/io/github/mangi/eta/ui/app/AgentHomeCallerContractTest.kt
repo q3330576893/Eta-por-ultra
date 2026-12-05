@@ -9,7 +9,7 @@ import org.junit.Test
 /** Caller regression: optional Home defaults must never silently detach the real app state. */
 class AgentHomeCallerContractTest {
     @Test
-    fun actualRootHomeCallSuppliesAllFiveLivePlanAndPagingArguments() {
+    fun actualRootHomeCallSuppliesAllFourLivePlanAndPagingArguments() {
         val root = source("ui/app/AgentAppRoot.kt")
         val call = root.substringAfter("AgentHomeScreen(").substringBefore("ConversationNavigatorSheet(")
         val bindings = listOf(
@@ -17,14 +17,13 @@ class AgentHomeCallerContractTest {
             "taskPlanRunId = agentState.taskPlanRunId",
             "canLoadEarlierMessages = agentState.canLoadEarlierMessages",
             "onLoadEarlierMessages = agentState::loadEarlierMessages",
-            "onCancelConversationLoading = agentState::cancelConversationLoading",
         )
         bindings.forEach { binding ->
             assertEquals(binding, 1, Regex(Regex.escape(binding)).findAll(call).count())
         }
         val home = source("ui/screens/home/AgentHomeScreen.kt").substringAfter("AgentChatBody(")
         for (name in listOf("taskPlanSnapshot", "taskPlanRunId", "canLoadEarlierMessages",
-            "onLoadEarlierMessages", "onCancelConversationLoading")) {
+            "onLoadEarlierMessages")) {
             assertTrue("Home forwards $name to the real body", home.contains("$name = $name"))
         }
         // 常驻「继续修复会话索引」按钮已下线：Root 不再绑定，Home 也不再转发。
@@ -36,10 +35,19 @@ class AgentHomeCallerContractTest {
             "Home must not forward the removed index-repair button",
             home.contains("onResumeConversationIndexRepair"),
         )
+        // 「取消加载」按钮已下线：Root/Home 均不再绑定或转发。
+        assertFalse(
+            "Root must not bind the removed cancel-loading button",
+            call.contains("onCancelConversationLoading"),
+        )
+        assertFalse(
+            "Home must not forward the removed cancel-loading button",
+            home.contains("onCancelConversationLoading"),
+        )
     }
 
     @Test
-    fun chatBodySourceNoLongerReferencesTheRemovedIndexRepairButton() {
+    fun chatBodySourceNoLongerReferencesRemovedLoadingButtons() {
         val body = source("ui/components/AgentChatBody.kt")
         assertFalse(
             "Chat body must not render the removed index-repair button",
@@ -49,9 +57,16 @@ class AgentHomeCallerContractTest {
             "Chat body must not take the removed index-repair callback",
             body.contains("onResumeConversationIndexRepair"),
         )
-        // 同一排的另外两个按钮必须照旧存在。
+        assertFalse(
+            "Chat body must not render the removed cancel-loading button",
+            body.contains("eta_chat_cancel_loading"),
+        )
+        assertFalse(
+            "Chat body must not take the removed cancel-loading callback",
+            body.contains("onCancelConversationLoading"),
+        )
+        // 保留的「加载更早」按钮必须照旧存在。
         assertTrue(body.contains("eta_chat_load_earlier"))
-        assertTrue(body.contains("eta_chat_cancel_loading"))
     }
 
     @Test

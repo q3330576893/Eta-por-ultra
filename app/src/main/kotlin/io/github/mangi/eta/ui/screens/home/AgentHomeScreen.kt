@@ -56,13 +56,14 @@ internal fun AgentHomeScreen(
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    onCancelConversationLoading: (() -> Unit)? = null,
+    quickPhrases: List<String> = emptyList(),
 ) {
     // 审批卡按会话归属：切会话时告诉 Guard「现在看的是哪个」，别的会话的卡不在这里显示。
     LaunchedEffect(conversationKey) {
         AgentConfirmGuard.bindConversation(conversationKey.orEmpty())
     }
     val showReasoning by SettingsDataStore.showReasoningFlow().collectAsStateWithLifecycle(initialValue = true)
+    val quickPhrases by SettingsDataStore.quickPhrasesFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     key(chatConversationCompositionKey(conversationKey)) {
         CompositionLocalProvider(LocalRoleplayChat provides state.roleplayChatUi()) {
         AgentChatBody(
@@ -159,7 +160,7 @@ internal fun AgentHomeScreen(
             taskPlanRunId = taskPlanRunId,
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
-            onCancelConversationLoading = onCancelConversationLoading,
+            quickPhrases = quickPhrases,
             modifier = modifier,
         )
         }

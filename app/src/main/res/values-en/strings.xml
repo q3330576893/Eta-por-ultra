@@ -1616,6 +1616,10 @@
   <string name="data_usage_token_cached">Cached tokens</string>
   <string name="data_usage_token_model_value">%1$d requests · ↑%2$d · ↓%3$d</string>
   <string name="data_usage_clear_tokens">Clear usage records</string>
+  <string name="quick_phrases_title">Quick phrases</string>
+  <string name="quick_phrases_summary">Show customizable phrases above the input bar; tap to insert</string>
+  <string name="quick_phrases_add">Add</string>
+  <string name="quick_phrases_empty">No custom phrases yet</string>
   <string name="data_usage_count_value">%1$d entries</string>
   <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">Clear archived runs</string>

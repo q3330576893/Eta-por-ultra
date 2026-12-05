@@ -99,6 +99,7 @@ internal object SettingsDataStore {
     private val AUTO_MEMORY_ENABLED = booleanPreferencesKey("auto_memory_enabled")
     private val MEMORY_AUTO_COMPACT_ENABLED = booleanPreferencesKey("memory_auto_compact_enabled")
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
+    private val QUICK_PHRASES = stringPreferencesKey("quick_phrases")
     private val AUTO_SKILLS_ENABLED = booleanPreferencesKey("auto_skills_enabled")
     private val VIRTUAL_SCREEN_ENABLED = booleanPreferencesKey("virtual_screen_enabled")
     private val VIRTUAL_SCREEN_OFF_ENABLED = booleanPreferencesKey("virtual_screen_off_enabled")
@@ -254,6 +255,7 @@ internal object SettingsDataStore {
             prefs[AUTO_MEMORY_ENABLED] = updated.autoMemoryEnabled
             prefs[MEMORY_AUTO_COMPACT_ENABLED] = updated.memoryAutoCompactEnabled
             prefs[SHOW_REASONING] = updated.showReasoning
+            prefs.putOrRemove(QUICK_PHRASES, quickPhrasesJson(updated.quickPhrases))
             prefs[AUTO_SKILLS_ENABLED] = updated.autoSkillsEnabled
             prefs[VIRTUAL_SCREEN_ENABLED] = updated.virtualScreenEnabled
             prefs[VIRTUAL_SCREEN_OFF_ENABLED] = updated.virtualScreenOffEnabled
@@ -357,6 +359,9 @@ internal object SettingsDataStore {
     fun showReasoningFlow(): Flow<Boolean> =
         settingsFlow().map { it.showReasoning }
 
+    fun quickPhrasesFlow(): Flow<List<String>> =
+        settingsFlow().map { it.quickPhrases }
+
     fun linuxDistributionFlow(): Flow<String?> {
         ensureInitialized()
         return dataStore.data
@@ -428,6 +433,21 @@ internal object SettingsDataStore {
         updateSettings { it.copy(showReasoning = enabled) }
     }
 
+    suspend fun setQuickPhrases(phrases: List<String>) {
+        updateSettings { it.copy(quickPhrases = phrases) }
+    }
+
+    /** 快捷短语以 JSON 数组落盘：短语里可能含逗号，不能用逗号串接。 */
+    private fun quickPhrasesJson(phrases: List<String>): String = runCatching {
+        org.json.JSONArray(phrases.toTypedArray()).toString()
+    }.getOrDefault("[]")
+
+    private fun parseQuickPhrases(raw: String?): List<String> = runCatching {
+        if (raw.isNullOrBlank()) return emptyList()
+        val array = org.json.JSONArray(raw)
+        (0 until array.length()).map { array.getString(it).trim() }.filter { it.isNotEmpty() }
+    }.getOrDefault(emptyList())
+
     suspend fun setLinuxDistribution(value: String?) {
         ensureInitialized()
         dataStore.edit { preferences -> preferences.putOrRemove(LINUX_DISTRIBUTION, value) }
@@ -467,6 +487,7 @@ internal object SettingsDataStore {
         autoMemoryEnabled = this[AUTO_MEMORY_ENABLED] ?: true,
         memoryAutoCompactEnabled = this[MEMORY_AUTO_COMPACT_ENABLED] ?: true,
         showReasoning = this[SHOW_REASONING] ?: true,
+        quickPhrases = parseQuickPhrases(this[QUICK_PHRASES]),
         autoSkillsEnabled = this[AUTO_SKILLS_ENABLED] ?: true,
         virtualScreenEnabled = this[VIRTUAL_SCREEN_ENABLED] ?: false,
         virtualScreenOffEnabled = this[VIRTUAL_SCREEN_OFF_ENABLED] ?: false,
