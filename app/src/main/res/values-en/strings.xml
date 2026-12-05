@@ -358,10 +358,13 @@
   <string name="action_regenerate">Regenerate</string>
   <string name="conversation_regenerate_current_turn">The current turn will be replaced with a newly generated response.</string>
   <string name="time_now">Now</string>
+  <string name="conversation_section_archived">Archived</string>
   <string name="conversation_section_pinned">Pinned</string>
   <string name="conversation_pin_marker">Pinned conversation</string>
   <string name="conversation_pin_limit">You can pin up to 3 conversations</string>
   <string name="action_pin">Pin</string>
+  <string name="action_archive">Archive</string>
+  <string name="action_unarchive">Unarchive</string>
   <string name="action_unpin">Unpin</string>
   <string name="conversation_section_today">Today</string>
   <string name="conversation_preview_reasoning">Eta is thinking</string>

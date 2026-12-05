@@ -78,4 +78,20 @@ class SettingsDataStoreBudgetAndTranslationTest {
             SettingsDataStore.updateSettings { it.copy(lastTranslationLanguage = before.lastTranslationLanguage) }
         }
     }
+
+    @Test
+    fun archivedConversationIdsPersistAndClear() = runBlocking {
+        SettingsDataStore.init(RuntimeEnvironment.getApplication())
+        val before = SettingsDataStore.settings()
+
+        try {
+            assertTrue(SettingsDataStore.archivedConversationIdsFlow().first().isEmpty())
+            SettingsDataStore.setArchivedConversationIds(listOf("c1", "c2"))
+            assertEquals(setOf("c1", "c2"), SettingsDataStore.archivedConversationIdsFlow().first().toSet())
+            SettingsDataStore.setArchivedConversationIds(emptyList())
+            assertTrue(SettingsDataStore.archivedConversationIdsFlow().first().isEmpty())
+        } finally {
+            SettingsDataStore.setArchivedConversationIds(before.quickPhrases.map { "restore" }.let { emptyList() })
+        }
+    }
 }

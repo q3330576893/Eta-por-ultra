@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddComment
+import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -164,6 +165,7 @@ internal fun ConversationPanePanel(
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationPin: (ConversationSummaryUi) -> Unit,
+    onConversationArchive: (ConversationSummaryUi) -> Unit,
     onBatchDelete: (List<ConversationSummaryUi>) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRootSettings: () -> Unit,
@@ -259,18 +261,31 @@ internal fun ConversationPanePanel(
     }
         val capabilities = rememberDeviceCapabilities()
     // 搜索兜底：状态层已过滤过一轮，这里再按标题/预览过滤一次，避免深层过滤失效时列表纹丝不动。
+    // 已归档会话不进活跃列表；归档区单独渲染在搜索结果之后。
     val visibleConversations = remember(state.conversations, query) {
+        val active = state.conversations.filterNot { it.isArchived }
         if (query.isBlank()) {
-            state.conversations
+            active
         } else {
-            state.conversations.filter { conversation ->
+            active.filter { conversation ->
                 conversation.title.contains(query, ignoreCase = true) ||
                     conversation.preview.contains(query, ignoreCase = true)
             }
         }
     }
-    val groups = remember(visibleConversations, state.categories) {
-        visibleConversations.groupForDrawer(state.categories)
+    val archivedConversations = remember(state.conversations, query) {
+        if (query.isBlank()) {
+            state.conversations.filter { it.isArchived }
+        } else {
+            state.conversations.filter { it.isArchived && (it.title.contains(query, ignoreCase = true) || it.preview.contains(query, ignoreCase = true)) }
+        }
+    }
+    val groups = remember(visibleConversations, archivedConversations, state.categories) {
+        visibleConversations.groupForDrawer(state.categories) +
+            archivedConversations
+                .takeIf { it.isNotEmpty() }
+                ?.let { listOf(ConversationDrawerGroup(ConversationDrawerSection.Archived, it)) }
+                .orEmpty()
     }
     // 命中导航：搜索过滤后逐条切换会话（当前命中 / 总数 + 上/下）。
     val matchCount = if (query.isBlank()) 0 else visibleConversations.size
@@ -398,7 +413,7 @@ internal fun ConversationPanePanel(
                         if (batchMode) {
                             Text("全选", color = MiuixTheme.colorScheme.primary, fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 8.dp).clickable {
-                                    selectedIds = state.conversations.filterNot { it.isPinned || state.categories.any { c -> c.first == it.categoryId } }.map { it.id }.toSet()
+                                    selectedIds = state.conversations.filterNot { it.isPinned || it.isArchived || state.categories.any { c -> c.first == it.categoryId } }.map { it.id }.toSet()
                                 })
                             Text("取消", color = MiuixTheme.colorScheme.onSurfaceVariantSummary, fontWeight = FontWeight.Medium,
                                 modifier = Modifier.padding(horizontal = 8.dp).clickable {
@@ -416,7 +431,7 @@ internal fun ConversationPanePanel(
                         }
                     }
                 }
-                if (visibleConversations.isEmpty()) {
+                if (visibleConversations.isEmpty() && archivedConversations.isEmpty()) {
                     item {
                         EmptyConversations(isSearching = query.isNotBlank())
                     }
@@ -473,6 +488,7 @@ internal fun ConversationPanePanel(
                                 onExport = { onConversationExport(conversation) },
                                 onDelete = { onConversationDelete(conversation) },
                                 onPin = { onConversationPin(conversation) },
+                                onArchive = { onConversationArchive(conversation) },
                                 onMoveToCategory = { onMoveToCategory(conversation) },
                                 dragging = draggingConversation?.id == conversation.id,
                                 menuOpen = menuConversationId == conversation.id,
@@ -890,6 +906,7 @@ private fun ConversationTextRow(
     onExport: () -> Unit,
     onDelete: () -> Unit,
     onPin: () -> Unit,
+    onArchive: () -> Unit,
     onMoveToCategory: () -> Unit,
     dragging: Boolean = false,
     menuOpen: Boolean = false,
@@ -1011,6 +1028,7 @@ private fun ConversationTextRow(
             onDismissRequest = onDismissMenu,
         ) {
             val pinText = stringResource(if (conversation.isPinned) R.string.action_unpin else R.string.action_pin)
+            val archiveText = stringResource(if (conversation.isArchived) R.string.action_unarchive else R.string.action_archive)
             val moveText = stringResource(R.string.conversation_category_move)
             val renameText = stringResource(R.string.action_rename)
             val exportText = stringResource(R.string.action_export)
@@ -1078,6 +1096,18 @@ private fun ConversationTextRow(
                     },
                 )
             }
+            val archiveItem = remember(archiveText, conversation.isArchived) {
+                DropdownItem(
+                    text = archiveText,
+                    icon = { modifier ->
+                        Icon(
+                            imageVector = Icons.Rounded.Archive,
+                            contentDescription = null,
+                            modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
+                        )
+                    },
+                )
+            }
             val deleteColors = DropdownDefaults.dropdownColors(
                 contentColor = MiuixTheme.colorScheme.error,
                 selectedContentColor = MiuixTheme.colorScheme.error,
@@ -1126,13 +1156,23 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = deleteItem,
-                    optionSize = 5,
+                    optionSize = 6,
                     isSelected = false,
                     index = 4,
                     dropdownColors = deleteColors,
                     onSelectedIndexChange = {
                         onDismissMenu()
                         onDelete()
+                    },
+                )
+                DropdownImpl(
+                    item = archiveItem,
+                    optionSize = 6,
+                    isSelected = false,
+                    index = 5,
+                    onSelectedIndexChange = {
+                        onDismissMenu()
+                        onArchive()
                     },
                 )
             }
@@ -1211,6 +1251,7 @@ private sealed interface ConversationDrawerSection {
     data object Today : ConversationDrawerSection
     data class Dated(val label: String) : ConversationDrawerSection
     data class Category(val id: String?, val name: String) : ConversationDrawerSection
+    data object Archived : ConversationDrawerSection
 }
 
 @Composable
@@ -1219,6 +1260,7 @@ private fun ConversationDrawerGroup.localizedLabel(): String = when (val value =
     ConversationDrawerSection.Today -> stringResource(R.string.conversation_section_today)
     is ConversationDrawerSection.Dated -> value.label
     is ConversationDrawerSection.Category -> value.name.ifBlank { stringResource(R.string.conversation_category_uncategorized) }
+    ConversationDrawerSection.Archived -> stringResource(R.string.conversation_section_archived)
 }
 
 private fun ConversationDrawerSection.storageKey(): String = when (this) {
@@ -1226,6 +1268,7 @@ private fun ConversationDrawerSection.storageKey(): String = when (this) {
     ConversationDrawerSection.Today -> "today"
     is ConversationDrawerSection.Dated -> "dated:$label"
     is ConversationDrawerSection.Category -> "category:${id ?: "-"}"
+    ConversationDrawerSection.Archived -> "archived"
 }
 
 private fun List<ConversationSummaryUi>.groupForDrawer(categories: List<Pair<String, String>>): List<ConversationDrawerGroup> {

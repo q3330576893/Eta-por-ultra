@@ -21,6 +21,8 @@ data class ConversationSummaryUi(
     val updatedAtMillis: Long = 0L,
     val mode: ConversationModeUi,
     val isPinned: Boolean = false,
+    /** 归档：隐藏出活跃侧栏，数据保留，可恢复。 */
+    val isArchived: Boolean = false,
     val isActiveRun: Boolean = false,
     val characterName: String? = null,
     val characterAvatarPath: String? = null,

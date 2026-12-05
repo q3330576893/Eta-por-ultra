@@ -491,6 +491,15 @@ internal class AgentAppState(
     private var conversationTitles: Map<String, String> = startupSnapshot.titles
     private var conversationUpdatedAt: Map<String, Long> = startupSnapshot.updatedAt
     private var conversationPinned: Map<String, Boolean> = startupSnapshot.pinned
+    private var conversationArchived: Map<String, Boolean> = emptyMap()
+
+    init {
+        scope.launch {
+            SettingsDataStore.archivedConversationIdsFlow().collect { ids ->
+                conversationArchived = ids.associateWith { true }
+            }
+        }
+    }
 
     /** 用户自建的会话分类；数据库为唯一真源。 */
     var conversationCategories by mutableStateOf(startupSnapshot.categories)
@@ -2261,6 +2270,7 @@ internal class AgentAppState(
         conversationTitles = conversationTitles - conversationId
         conversationUpdatedAt = conversationUpdatedAt - conversationId
         conversationPinned = conversationPinned - conversationId
+        conversationArchived = conversationArchived - conversationId
         if (wasSelected) {
             fileAttachmentOwnerVersion += 1
             val nextId = conversationsById.keys.firstOrNull()
@@ -2305,6 +2315,22 @@ internal class AgentAppState(
             }
         }
         return true
+    }
+
+    /** 归档会话：从活跃侧栏隐藏，数据保留；恢复即取消归档。持久化走 DataStore。 */
+    fun setConversationArchived(conversationId: String, archived: Boolean) {
+        if (conversationArchived[conversationId] == archived) return
+        conversationArchived = conversationArchived + (conversationId to archived)
+        refreshConversationSummaries()
+        scope.launch {
+            runCatching {
+                SettingsDataStore.setArchivedConversationIds(
+                    conversationArchived.keys.filter { conversationArchived[it] == true },
+                )
+            }.onFailure { error ->
+                AndroidAgentLogger.warn("Conversation archive persist failed: type=${error.safeLogType()}")
+            }
+        }
     }
 
     /** 新建分类；名字为空或重名时返回 null。 */
@@ -3177,6 +3203,7 @@ internal class AgentAppState(
             conversationTitles = conversationTitles - conversationId
             conversationUpdatedAt = conversationUpdatedAt - conversationId
             conversationPinned = conversationPinned - conversationId
+            conversationArchived = conversationArchived - conversationId
             fileAttachmentOwnerVersion += 1
             selectedConversationId = null
             homeState = emptyChatState(defaultThinkingEnabled)
@@ -4174,6 +4201,7 @@ internal class AgentAppState(
                     characterName = state.roleplay?.characterName,
                     characterAvatarPath = state.roleplay?.avatarPath,
                     isPinned = conversationPinned[id] == true,
+                    isArchived = conversationArchived[id] == true,
                     categoryId = conversationCategoryIds[id],
                     categoryName = conversationCategoryIds[id]?.let { cid -> conversationCategories.firstOrNull { it.id == cid }?.name },
                     isActiveRun = state.isStreaming,

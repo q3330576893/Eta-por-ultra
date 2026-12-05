@@ -26,6 +26,7 @@ import io.github.mangi.eta.data.model.Settings
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
@@ -100,6 +101,7 @@ internal object SettingsDataStore {
     private val MEMORY_AUTO_COMPACT_ENABLED = booleanPreferencesKey("memory_auto_compact_enabled")
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
     private val QUICK_PHRASES = stringPreferencesKey("quick_phrases")
+    private val ARCHIVED_CONVERSATIONS = stringPreferencesKey("archived_conversation_ids")
     private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
     private val USAGE_BUDGET_DAILY_TOKENS = intPreferencesKey("usage_budget_daily_tokens")
     private val LAST_TRANSLATION_LANGUAGE = stringPreferencesKey("last_translation_language")
@@ -368,6 +370,17 @@ internal object SettingsDataStore {
     fun quickPhrasesFlow(): Flow<List<String>> =
         settingsFlow().map { it.quickPhrases }
 
+    /** 已归档会话 id 列表（归档后不出现在活跃侧栏，可随时恢复）。 */
+    fun archivedConversationIdsFlow(): Flow<List<String>> {
+        ensureInitialized()
+        return dataStore.data
+            .catch { cause ->
+                if (cause is IOException) emit(emptyPreferences()) else throw cause
+            }
+            .map { preferences -> parseStringList(preferences[ARCHIVED_CONVERSATIONS]) }
+            .distinctUntilChanged()
+    }
+
     fun usageBudgetEnabledFlow(): Flow<Boolean> =
         settingsFlow().map { it.usageBudgetEnabled }
 
@@ -452,6 +465,12 @@ internal object SettingsDataStore {
         updateSettings { it.copy(quickPhrases = phrases) }
     }
 
+    /** 已归档会话 id 全量写回；归档是独立开关，不改动 Settings 其他字段。 */
+    suspend fun setArchivedConversationIds(ids: List<String>) {
+        ensureInitialized()
+        dataStore.edit { prefs -> prefs.putOrRemove(ARCHIVED_CONVERSATIONS, stringListJson(ids)) }
+    }
+
     suspend fun setUsageBudget(enabled: Boolean, dailyTokens: Int) {
         updateSettings { it.copy(usageBudgetEnabled = enabled, usageBudgetDailyTokens = dailyTokens.coerceAtLeast(0)) }
     }
@@ -466,6 +485,17 @@ internal object SettingsDataStore {
     }.getOrDefault("[]")
 
     private fun parseQuickPhrases(raw: String?): List<String> = runCatching {
+        if (raw.isNullOrBlank()) return emptyList()
+        val array = org.json.JSONArray(raw)
+        (0 until array.length()).map { array.getString(it).trim() }.filter { it.isNotEmpty() }
+    }.getOrDefault(emptyList())
+
+    /** 通用字符串列表序列化（快捷短语、已归档会话 id 共用）。 */
+    private fun stringListJson(items: List<String>): String = runCatching {
+        org.json.JSONArray(items.toTypedArray()).toString()
+    }.getOrDefault("[]")
+
+    private fun parseStringList(raw: String?): List<String> = runCatching {
         if (raw.isNullOrBlank()) return emptyList()
         val array = org.json.JSONArray(raw)
         (0 until array.length()).map { array.getString(it).trim() }.filter { it.isNotEmpty() }

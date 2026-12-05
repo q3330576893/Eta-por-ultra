@@ -71,6 +71,14 @@ class AgentHomeCallerContractTest {
         // 翻看历史时的新消息悬浮胶囊必须存在。
         assertTrue(body.contains("chat_new_messages_count"))
         assertTrue(body.contains("unreadNewCount"))
+
+        // 归档入口必须存在（侧栏菜单 + 根节点接线）。
+        val panel = source("ui/components/ConversationPanePanel.kt")
+        assertTrue(panel.contains("onConversationArchive"))
+        assertTrue(panel.contains("action_archive"))
+        val root = source("ui/app/AgentAppRoot.kt")
+        assertTrue(root.contains("onConversationArchive = {"))
+        assertTrue(root.contains("setConversationArchived"))
     }
 
     @Test

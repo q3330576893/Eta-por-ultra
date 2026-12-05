@@ -528,6 +528,9 @@ fun AgentAppRoot(
                     ).show()
                 }
             },
+            onConversationArchive = { conversation ->
+                agentState.setConversationArchived(conversation.id, !conversation.isArchived)
+            },
             onBatchDelete = { conversations ->
                 conversationBatchDeleteTarget = conversations
             },

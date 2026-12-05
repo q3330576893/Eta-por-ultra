@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.25
+
+本区记录会话归档；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.25:start -->
+### v3.5.25
+
+- 会话归档：侧栏三点菜单新增「归档」，归档后从活跃列表隐藏（置顶、分类、批量选择都不再包含），数据完整保留；在列表底部「已归档」分组可随时点开恢复，也可在归档后取消归档。
+- English: The conversation three-dot menu gains "Archive": archived conversations leave the active list (pinned, category and batch selection no longer include them) while all data is retained; open them again from the "Archived" group at the bottom of the list, or unarchive from the menu.
+<!-- eta-release:3.5.25:end -->
+
 ## 本次发布摘要 — v3.5.24
 
 本区记录新消息悬浮提示；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
