@@ -1596,6 +1596,17 @@
   <string name="data_usage_token_reasoning">思考 tokens</string>
   <string name="data_usage_token_cached">快取 tokens</string>
   <string name="data_usage_token_model_value">%1$d 筆 · ↑%2$d · ↓%3$d</string>
+  <string name="data_usage_budget_settings">預算設定</string>
+  <string name="data_usage_budget_settings_summary">設定每日 Token 預算，並在「資料占用」檢視今日用量與進度</string>
+  <string name="data_usage_budget_on">已開啟</string>
+  <string name="data_usage_budget_off">未開啟</string>
+  <string name="data_usage_budget_toggle_summary">開啟後在「資料占用」檢視今日用量與預算進度</string>
+  <string name="data_usage_budget_daily_label">每日預算（輸入 + 輸出 + 思考）</string>
+  <string name="data_usage_budget_today">今日用量</string>
+  <string name="data_usage_budget_progress_value">已使用 %1$d / %2$d（%3$d%%）</string>
+  <string name="data_usage_budget_over">已超出預算</string>
+  <string name="data_usage_budget_over_value">超出 %1$d tokens</string>
+  <string name="data_usage_save">儲存</string>
   <string name="data_usage_clear_tokens">清除用量紀錄</string>
   <string name="quick_phrases_title">快捷短語</string>
   <string name="quick_phrases_summary">在輸入框上方顯示可自訂短語，點擊即插入</string>

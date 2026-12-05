@@ -102,6 +102,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
 import io.github.mangi.eta.agent.display.dashboard.ApprovalFollowUpDispatcher
+import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.agent.planning.TaskPlanSnapshot
 import io.github.mangi.eta.agent.planning.TaskPlanStatus
@@ -885,6 +886,7 @@ internal fun AgentConversationMessages(
     // 不再为数百条消息每个流式增量各新建一个 AgentTimelineEntry.Message 包装对象，
     // 也不再为每个工作过程分组重建 messages.toList()。
     val previousTimelineEntries = remember { arrayOf(emptyList<AgentTimelineEntry>()) }
+    val lastTranslationLanguage by SettingsDataStore.lastTranslationLanguageFlow().collectAsStateWithLifecycle(initialValue = null)
     val timelineEntries = remember(visibleMessages) {
         projectTimelineEntries(
             messages = visibleMessages,
@@ -1266,6 +1268,7 @@ internal fun AgentConversationMessages(
                             onDeleteMessage = onDeleteMessage,
                             onRegenerateMessage = onRegenerateMessage,
                             onTranslateMessage = onTranslateMessage,
+                            initialTranslationLanguage = lastTranslationLanguage,
                             onSelectReplyCandidate = onSelectReplyCandidate,
                             onForkMessage = onForkMessage,
                             modifier = entryModifier,

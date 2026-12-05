@@ -619,11 +619,17 @@ fun AgentAppRoot(
                             onOpenModelProviders = { pushRoute(AppRoute.ModelProviders) },
                             conversationKey = agentState.conversationPaneState.selectedConversationId,
                             onTranslateMessage = { text, language ->
-                                agentState.translateMessage(
+                                val result = agentState.translateMessage(
                                     text = text,
                                     modelId = agentState.modelPickerState.selectedModel?.modelId,
                                     targetLanguage = language,
                                 )
+                                if (result.isNotBlank()) {
+                                    uiScope.launch {
+                                        runCatching { SettingsDataStore.setLastTranslationLanguage(language) }
+                                    }
+                                }
+                                result
                             },
                             commands = agentState.agentCommands,
                             commandResult = agentState.homeState.commandResult,

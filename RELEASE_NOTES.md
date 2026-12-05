@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.22
+
+本区记录每日 Token 预算与翻译语言记忆；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.22:start -->
+### v3.5.22
+
+- 每日 Token 预算：设置「数据占用」的模型用量面板新增「今日用量 / 预算」进度条（输入+输出+思考 Token 对比每日额度，百分比实时显示），超出预算时给出超出量提示；点「预算设置」可开关预算并填写每日 Token 上限，保存即生效。
+- 翻译语言记忆：AI 翻译成功后自动记住上次选择的目标语言，下次打开翻译面板默认选中该语言（不再每次都要重新选）。
+- English: The model usage panel in Settings → Data usage gains a daily budget progress row (today's input+output+reasoning tokens against your daily allowance, live percentage, plus an over-budget hint) and a budget settings dialog to toggle it and set the daily token cap. Chat translation now remembers the last target language and preselects it the next time the dialog opens.
+<!-- eta-release:3.5.22:end -->
+
 ## 本次发布摘要 — v3.5.21
 
 本区记录快捷短语、取消加载按钮下线与调研落地；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

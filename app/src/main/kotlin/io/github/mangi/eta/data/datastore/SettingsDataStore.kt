@@ -100,6 +100,9 @@ internal object SettingsDataStore {
     private val MEMORY_AUTO_COMPACT_ENABLED = booleanPreferencesKey("memory_auto_compact_enabled")
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
     private val QUICK_PHRASES = stringPreferencesKey("quick_phrases")
+    private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
+    private val USAGE_BUDGET_DAILY_TOKENS = intPreferencesKey("usage_budget_daily_tokens")
+    private val LAST_TRANSLATION_LANGUAGE = stringPreferencesKey("last_translation_language")
     private val AUTO_SKILLS_ENABLED = booleanPreferencesKey("auto_skills_enabled")
     private val VIRTUAL_SCREEN_ENABLED = booleanPreferencesKey("virtual_screen_enabled")
     private val VIRTUAL_SCREEN_OFF_ENABLED = booleanPreferencesKey("virtual_screen_off_enabled")
@@ -256,6 +259,9 @@ internal object SettingsDataStore {
             prefs[MEMORY_AUTO_COMPACT_ENABLED] = updated.memoryAutoCompactEnabled
             prefs[SHOW_REASONING] = updated.showReasoning
             prefs.putOrRemove(QUICK_PHRASES, quickPhrasesJson(updated.quickPhrases))
+            prefs[USAGE_BUDGET_ENABLED] = updated.usageBudgetEnabled
+            prefs[USAGE_BUDGET_DAILY_TOKENS] = updated.usageBudgetDailyTokens.coerceAtLeast(0)
+            prefs.putOrRemove(LAST_TRANSLATION_LANGUAGE, updated.lastTranslationLanguage?.takeIf { it.isNotBlank() })
             prefs[AUTO_SKILLS_ENABLED] = updated.autoSkillsEnabled
             prefs[VIRTUAL_SCREEN_ENABLED] = updated.virtualScreenEnabled
             prefs[VIRTUAL_SCREEN_OFF_ENABLED] = updated.virtualScreenOffEnabled
@@ -362,6 +368,15 @@ internal object SettingsDataStore {
     fun quickPhrasesFlow(): Flow<List<String>> =
         settingsFlow().map { it.quickPhrases }
 
+    fun usageBudgetEnabledFlow(): Flow<Boolean> =
+        settingsFlow().map { it.usageBudgetEnabled }
+
+    fun usageBudgetDailyTokensFlow(): Flow<Int> =
+        settingsFlow().map { it.usageBudgetDailyTokens }
+
+    fun lastTranslationLanguageFlow(): Flow<String?> =
+        settingsFlow().map { it.lastTranslationLanguage }
+
     fun linuxDistributionFlow(): Flow<String?> {
         ensureInitialized()
         return dataStore.data
@@ -437,6 +452,14 @@ internal object SettingsDataStore {
         updateSettings { it.copy(quickPhrases = phrases) }
     }
 
+    suspend fun setUsageBudget(enabled: Boolean, dailyTokens: Int) {
+        updateSettings { it.copy(usageBudgetEnabled = enabled, usageBudgetDailyTokens = dailyTokens.coerceAtLeast(0)) }
+    }
+
+    suspend fun setLastTranslationLanguage(tag: String?) {
+        updateSettings { it.copy(lastTranslationLanguage = tag?.takeIf { it.isNotBlank() }) }
+    }
+
     /** 快捷短语以 JSON 数组落盘：短语里可能含逗号，不能用逗号串接。 */
     private fun quickPhrasesJson(phrases: List<String>): String = runCatching {
         org.json.JSONArray(phrases.toTypedArray()).toString()
@@ -488,6 +511,9 @@ internal object SettingsDataStore {
         memoryAutoCompactEnabled = this[MEMORY_AUTO_COMPACT_ENABLED] ?: true,
         showReasoning = this[SHOW_REASONING] ?: true,
         quickPhrases = parseQuickPhrases(this[QUICK_PHRASES]),
+        usageBudgetEnabled = this[USAGE_BUDGET_ENABLED] ?: false,
+        usageBudgetDailyTokens = (this[USAGE_BUDGET_DAILY_TOKENS] ?: 0).coerceAtLeast(0),
+        lastTranslationLanguage = this[LAST_TRANSLATION_LANGUAGE]?.takeIf { it.isNotBlank() },
         autoSkillsEnabled = this[AUTO_SKILLS_ENABLED] ?: true,
         virtualScreenEnabled = this[VIRTUAL_SCREEN_ENABLED] ?: false,
         virtualScreenOffEnabled = this[VIRTUAL_SCREEN_OFF_ENABLED] ?: false,

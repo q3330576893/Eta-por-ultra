@@ -225,6 +225,8 @@ internal fun ChatMessageItem(
     onDeleteMessage: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
     onTranslateMessage: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
+    /** 上次翻译使用的目标语言标签（BCP-47），打开对话框时默认选中对应芯片。 */
+    initialTranslationLanguage: String? = null,
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     /** 非空时才在卡片末尾出现「新建分支」；工作过程里的中间条目传 null。 */
     onForkMessage: ((String) -> Unit)? = null,
@@ -259,6 +261,7 @@ internal fun ChatMessageItem(
             onDelete = { onDeleteMessage(message.id) },
             onRegenerate = { onRegenerateMessage(message.id) },
             onTranslate = onTranslateMessage,
+            initialTranslationLanguage = initialTranslationLanguage,
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
             onFork = onForkMessage?.let { callback -> { callback(message.id) } },
@@ -752,6 +755,7 @@ private fun AgentMessageBlock(
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
     onTranslate: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
+    initialTranslationLanguage: String? = null,
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     onFork: (() -> Unit)? = null,
@@ -868,6 +872,7 @@ private fun AgentMessageBlock(
             TranslationResultDialog(
                 text = message.content,
                 onTranslate = onTranslate,
+                initialLanguage = initialTranslationLanguage,
                 onDismiss = { showTranslation = false },
             )
         }
@@ -1425,13 +1430,17 @@ private data class TranslationState(
 private fun TranslationResultDialog(
     text: String,
     onTranslate: suspend (text: String, targetLanguage: String) -> String,
+    initialLanguage: String? = null,
     onDismiss: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
     var state by remember { mutableStateOf<TranslationState?>(null) }
-    var selectedLanguage by remember { mutableStateOf("auto") }
+    val languageTags = listOf("auto", "zh", "en", "ja")
+    var selectedLanguage by remember {
+        mutableStateOf(initialLanguage?.takeIf { it in languageTags } ?: "auto")
+    }
     var copied by remember { mutableStateOf(false) }
     val languages = listOf(
         "auto" to R.string.chat_translate_lang_auto,

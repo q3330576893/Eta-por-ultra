@@ -1596,6 +1596,17 @@
   <string name="data_usage_token_reasoning">思考 tokens</string>
   <string name="data_usage_token_cached">缓存 tokens</string>
   <string name="data_usage_token_model_value">%1$d 次 · ↑%2$d · ↓%3$d</string>
+  <string name="data_usage_budget_settings">预算设置</string>
+  <string name="data_usage_budget_settings_summary">设置每日 Token 预算，并在「数据占用」里查看今日用量与进度</string>
+  <string name="data_usage_budget_on">已开启</string>
+  <string name="data_usage_budget_off">未开启</string>
+  <string name="data_usage_budget_toggle_summary">开启后在「数据占用」里查看今日用量与预算进度</string>
+  <string name="data_usage_budget_daily_label">每日预算（输入 + 输出 + 思考）</string>
+  <string name="data_usage_budget_today">今日用量</string>
+  <string name="data_usage_budget_progress_value">已使用 %1$d / %2$d（%3$d%%）</string>
+  <string name="data_usage_budget_over">已超出预算</string>
+  <string name="data_usage_budget_over_value">超出 %1$d tokens</string>
+  <string name="data_usage_save">保存</string>
   <string name="data_usage_clear_tokens">清除用量记录</string>
   <string name="quick_phrases_title">快捷短语</string>
   <string name="quick_phrases_summary">在输入框上方显示可自定义短语，点击即插入</string>
