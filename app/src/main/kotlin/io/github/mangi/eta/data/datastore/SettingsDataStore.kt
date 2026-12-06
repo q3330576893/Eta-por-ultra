@@ -100,7 +100,6 @@ internal object SettingsDataStore {
     private val AUTO_MEMORY_ENABLED = booleanPreferencesKey("auto_memory_enabled")
     private val MEMORY_AUTO_COMPACT_ENABLED = booleanPreferencesKey("memory_auto_compact_enabled")
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
-    private val QUICK_PHRASES = stringPreferencesKey("quick_phrases")
     private val ARCHIVED_CONVERSATIONS = stringPreferencesKey("archived_conversation_ids")
     private val MESSAGE_RATINGS = stringPreferencesKey("message_ratings")
     private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
@@ -261,7 +260,6 @@ internal object SettingsDataStore {
             prefs[AUTO_MEMORY_ENABLED] = updated.autoMemoryEnabled
             prefs[MEMORY_AUTO_COMPACT_ENABLED] = updated.memoryAutoCompactEnabled
             prefs[SHOW_REASONING] = updated.showReasoning
-            prefs.putOrRemove(QUICK_PHRASES, quickPhrasesJson(updated.quickPhrases))
             prefs[USAGE_BUDGET_ENABLED] = updated.usageBudgetEnabled
             prefs[USAGE_BUDGET_DAILY_TOKENS] = updated.usageBudgetDailyTokens.coerceAtLeast(0)
             prefs.putOrRemove(LAST_TRANSLATION_LANGUAGE, updated.lastTranslationLanguage?.takeIf { it.isNotBlank() })
@@ -368,9 +366,6 @@ internal object SettingsDataStore {
     fun showReasoningFlow(): Flow<Boolean> =
         settingsFlow().map { it.showReasoning }
 
-    fun quickPhrasesFlow(): Flow<List<String>> =
-        settingsFlow().map { it.quickPhrases }
-
     /** 已归档会话 id 列表（归档后不出现在活跃侧栏，可随时恢复）。 */
     fun archivedConversationIdsFlow(): Flow<List<String>> {
         ensureInitialized()
@@ -462,10 +457,6 @@ internal object SettingsDataStore {
         updateSettings { it.copy(showReasoning = enabled) }
     }
 
-    suspend fun setQuickPhrases(phrases: List<String>) {
-        updateSettings { it.copy(quickPhrases = phrases) }
-    }
-
     /** 已归档会话 id 全量写回；归档是独立开关，不改动 Settings 其他字段。 */
     suspend fun setArchivedConversationIds(ids: List<String>) {
         ensureInitialized()
@@ -515,18 +506,7 @@ internal object SettingsDataStore {
         result
     }.getOrDefault(emptyMap())
 
-    /** 快捷短语以 JSON 数组落盘：短语里可能含逗号，不能用逗号串接。 */
-    private fun quickPhrasesJson(phrases: List<String>): String = runCatching {
-        org.json.JSONArray(phrases.toTypedArray()).toString()
-    }.getOrDefault("[]")
-
-    private fun parseQuickPhrases(raw: String?): List<String> = runCatching {
-        if (raw.isNullOrBlank()) return emptyList()
-        val array = org.json.JSONArray(raw)
-        (0 until array.length()).map { array.getString(it).trim() }.filter { it.isNotEmpty() }
-    }.getOrDefault(emptyList())
-
-    /** 通用字符串列表序列化（快捷短语、已归档会话 id 共用）。 */
+    /** 通用字符串列表序列化（已归档会话 id 使用）。 */
     private fun stringListJson(items: List<String>): String = runCatching {
         org.json.JSONArray(items.toTypedArray()).toString()
     }.getOrDefault("[]")
@@ -576,7 +556,6 @@ internal object SettingsDataStore {
         autoMemoryEnabled = this[AUTO_MEMORY_ENABLED] ?: true,
         memoryAutoCompactEnabled = this[MEMORY_AUTO_COMPACT_ENABLED] ?: true,
         showReasoning = this[SHOW_REASONING] ?: true,
-        quickPhrases = parseQuickPhrases(this[QUICK_PHRASES]),
         usageBudgetEnabled = this[USAGE_BUDGET_ENABLED] ?: false,
         usageBudgetDailyTokens = (this[USAGE_BUDGET_DAILY_TOKENS] ?: 0).coerceAtLeast(0),
         lastTranslationLanguage = this[LAST_TRANSLATION_LANGUAGE]?.takeIf { it.isNotBlank() },

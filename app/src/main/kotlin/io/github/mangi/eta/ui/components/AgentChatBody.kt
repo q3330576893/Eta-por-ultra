@@ -268,7 +268,6 @@ internal fun AgentChatBody(
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    quickPhrases: List<String> = emptyList(),
 ) {
     val taskPlan = remember(taskPlanSnapshot, taskPlanRunId, messages) {
         TaskPlanProjection.project(taskPlanSnapshot, taskPlanRunId, messages)
@@ -457,7 +456,6 @@ internal fun AgentChatBody(
             taskPlan = taskPlan,
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
-            quickPhrases = quickPhrases,
             modifier = modifier,
         )
     }
@@ -558,7 +556,6 @@ private fun AgentChatScaffold(
     taskPlan: TaskPlanProjection.Model? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    quickPhrases: List<String> = emptyList(),
 ) {
     var planEvidenceJump by remember(draftKey) { mutableStateOf<SearchJumpUiState?>(null) }
     var planJumpToken by remember(draftKey) { mutableStateOf(0L) }

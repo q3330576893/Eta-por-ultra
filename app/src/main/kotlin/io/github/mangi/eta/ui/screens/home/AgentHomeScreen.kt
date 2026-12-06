@@ -64,14 +64,12 @@ internal fun AgentHomeScreen(
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
-    quickPhrases: List<String> = emptyList(),
 ) {
     // 审批卡按会话归属：切会话时告诉 Guard「现在看的是哪个」，别的会话的卡不在这里显示。
     LaunchedEffect(conversationKey) {
         AgentConfirmGuard.bindConversation(conversationKey.orEmpty())
     }
     val showReasoning by SettingsDataStore.showReasoningFlow().collectAsStateWithLifecycle(initialValue = true)
-    val quickPhrases by SettingsDataStore.quickPhrasesFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     // 回调提升：这些 wrapper 只捕获稳定的 onAction，remember 住后 AgentChatBody
     // 的参数实例不再每帧重建，聊天子树不会随任意状态变化整体重组。
     val onReasoningEffortChange = remember(onAction) { { effort: ReasoningEffort -> onAction(AgentHomeAction.ReasoningEffortChanged(effort)) } }
@@ -212,7 +210,6 @@ internal fun AgentHomeScreen(
             taskPlanRunId = taskPlanRunId,
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
-            quickPhrases = quickPhrases,
             modifier = modifier,
         )
         }

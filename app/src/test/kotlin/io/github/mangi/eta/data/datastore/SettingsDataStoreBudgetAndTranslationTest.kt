@@ -91,7 +91,7 @@ class SettingsDataStoreBudgetAndTranslationTest {
             SettingsDataStore.setArchivedConversationIds(emptyList())
             assertTrue(SettingsDataStore.archivedConversationIdsFlow().first().isEmpty())
         } finally {
-            SettingsDataStore.setArchivedConversationIds(before.quickPhrases.map { "restore" }.let { emptyList() })
+            SettingsDataStore.setArchivedConversationIds(emptyList())
         }
     }
 }

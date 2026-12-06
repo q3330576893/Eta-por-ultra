@@ -203,8 +203,6 @@ internal fun AgentChatInputBar(
     pendingMessageRefs: List<MessageReferenceUi>,
     onAttachReference: (MessageReferenceUi) -> Unit,
     onRemoveReference: (String) -> Unit,
-    /** 快捷短语：点一下把短语插入到光标处，省去重复打字。 */
-    quickPhrases: List<String> = emptyList(),
     /** MCP 与技能的开关状态；为空时不显示这两个入口。 */
     toolAccess: ToolAccessUiState,
     onRefreshToolAccess: () -> Unit,
@@ -265,13 +263,6 @@ internal fun AgentChatInputBar(
                 selection = TextRange(at)
             }
         }
-    }
-    // 快捷短语：把短语插到当前光标处（选中区间直接替换），并把焦点还回输入框。
-    fun insertQuickPhrase(phrase: String) {
-        textFieldState.edit {
-            replace(selection.min, selection.max, phrase)
-        }
-        runCatching { focusRequester.requestFocus() }
     }
     // 省掉的开销：候选匹配只在 @ 面板真正参与组合时才计算。原来这里用
     // remember(mentionQuery, referenceCandidates) 无条件求值，流式期间
@@ -418,27 +409,6 @@ internal fun AgentChatInputBar(
         modifier = modifier
             .fillMaxWidth(),
     ) {
-        if (quickPhrases.isNotEmpty()) {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                quickPhrases.forEach { phrase ->
-                    Text(
-                        text = phrase,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MiuixTheme.colorScheme.surfaceVariant)
-                            .clickable { insertQuickPhrase(phrase) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
         if (recognitionEnabled) SpeechInputFeedback(dictation)
         if (!modelReady) {
             // 常驻，不自动消失：等用户真的接入了模型，hasUsableModel 变 true 才从这里移除。

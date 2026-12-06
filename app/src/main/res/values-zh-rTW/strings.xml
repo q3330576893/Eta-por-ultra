@@ -1615,10 +1615,6 @@
   <string name="data_usage_budget_over_value">超出 %1$d tokens</string>
   <string name="data_usage_save">儲存</string>
   <string name="data_usage_clear_tokens">清除用量紀錄</string>
-  <string name="quick_phrases_title">快捷短語</string>
-  <string name="quick_phrases_summary">在輸入框上方顯示可自訂短語，點擊即插入</string>
-  <string name="quick_phrases_add">新增</string>
-  <string name="quick_phrases_empty">尚無自訂短語</string>
   <string name="data_usage_count_value">%1$d 條</string>
   <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">清空歸檔執行</string>

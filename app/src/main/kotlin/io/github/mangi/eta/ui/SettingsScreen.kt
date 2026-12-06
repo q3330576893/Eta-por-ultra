@@ -646,22 +646,6 @@ private fun SettingsPageContent(
                             onClick = { onNavigate(AppRoute.PromptStudio) },
                         )
                         EtaPreferenceDivider()
-                        QuickPhrasesPreference(
-                            phrases = settings?.quickPhrases ?: emptyList(),
-                            onAdd = { phrase ->
-                                coroutineScope.launch {
-                                    SettingsDataStore.setQuickPhrases((settings?.quickPhrases ?: emptyList()) + phrase)
-                                }
-                            },
-                            onRemove = { phrase ->
-                                coroutineScope.launch {
-                                    SettingsDataStore.setQuickPhrases(
-                                        (settings?.quickPhrases ?: emptyList()).filter { it != phrase },
-                                    )
-                                }
-                            },
-                        )
-                        EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = stringResource(R.string.sidebar_characters),
                             startAction = {
@@ -1438,86 +1422,5 @@ private fun SettingsSectionChip(text: String, active: Boolean, onClick: () -> Un
             color = if (active) colors.primary else colors.onSurfaceVariantSummary,
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun QuickPhrasesPreference(
-    phrases: List<String>,
-    onAdd: (String) -> Unit,
-    onRemove: (String) -> Unit,
-) {
-    var input by remember { mutableStateOf("") }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
-        Text(
-            text = stringResource(R.string.quick_phrases_title),
-            style = MiuixTheme.textStyles.title2,
-            color = MiuixTheme.colorScheme.onSurface,
-        )
-        Text(
-            text = stringResource(R.string.quick_phrases_summary),
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BasicTextField(
-                value = input,
-                onValueChange = { input = it },
-                singleLine = true,
-                textStyle = TextStyle(color = MiuixTheme.colorScheme.onSurface, fontSize = 15.sp),
-                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                modifier = Modifier.weight(1f),
-            )
-            EtaTextButton(
-                text = stringResource(R.string.quick_phrases_add),
-                onClick = {
-                    val phrase = input.trim()
-                    if (phrase.isNotEmpty()) {
-                        onAdd(phrase)
-                        input = ""
-                    }
-                },
-                enabled = input.isNotBlank(),
-            )
-        }
-        if (phrases.isEmpty()) {
-            Text(
-                text = stringResource(R.string.quick_phrases_empty),
-                style = MiuixTheme.textStyles.footnote2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            ) {
-                phrases.forEach { phrase ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MiuixTheme.colorScheme.surfaceVariant)
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
-                        Text(
-                            text = phrase,
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = "✕",
-                            style = MiuixTheme.textStyles.footnote2,
-                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                            modifier = Modifier.clickable { onRemove(phrase) },
-                        )
-                    }
-                }
-            }
-        }
     }
 }

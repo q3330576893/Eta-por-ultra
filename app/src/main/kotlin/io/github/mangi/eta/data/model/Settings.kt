@@ -10,8 +10,6 @@ data class Settings(
     val memoryAutoCompactEnabled: Boolean = true,
     /** 聊天页显示思考过程；关闭后只保留工具活动与最终回答。 */
     val showReasoning: Boolean = true,
-    /** 输入框上方的快捷短语：点一下插入到光标处，取代重复打字。 */
-    val quickPhrases: List<String> = emptyList(),
     /** 每日 Token 预算提醒：开启后在「数据占用」里看今日用量与预算进度。 */
     val usageBudgetEnabled: Boolean = false,
     /** 每日预算（输入+输出+思考 Token 合计）；0 表示不限。 */

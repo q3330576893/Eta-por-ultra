@@ -176,7 +176,6 @@ fun AgentAppRoot(
     }
     val resources = LocalResources.current
     val uiScope = rememberCoroutineScope()
-    val quickPhrases by SettingsDataStore.quickPhrasesFlow().collectAsStateWithLifecycle(initialValue = emptyList())
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     val settingsNavigation = rememberSaveable(saver = SettingsNavigationState.Saver) {
@@ -615,7 +614,6 @@ fun AgentAppRoot(
                             taskPlanRunId = agentState.taskPlanRunId,
                             canLoadEarlierMessages = agentState.canLoadEarlierMessages,
                             onLoadEarlierMessages = agentState::loadEarlierMessages,
-                            quickPhrases = quickPhrases,
                             isPaused = agentState.runPaused,
                             state = agentState.homeState,
                             modelPickerState = agentState.modelPickerState,

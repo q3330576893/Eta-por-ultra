@@ -1,5 +1,16 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.29
+
+本区记录下线快捷短语功能；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.29:start -->
+### v3.5.29
+
+- 下线快捷短语：移除设置「提示词与记忆」里的短语管理、输入框上方的短语芯片与光标插入逻辑，相关设置字段、持久化键与三语文案一并删除；聊天输入区回归纯文本输入。
+- English: The quick-phrases feature is removed — phrase management in Settings, the phrase chips above the input bar and cursor-insertion logic are gone along with the setting field, persistence key and all three locales' strings; the chat input bar is plain text again.
+<!-- eta-release:3.5.29:end -->
+
 ## 本次发布摘要 — v3.5.28
 
 本区记录全库性能与死代码清理；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
@@ -82,14 +93,13 @@
 
 ## 本次发布摘要 — v3.5.21
 
-本区记录快捷短语、取消加载按钮下线与调研落地；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本区记录取消加载按钮下线与调研落地；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
 
 <!-- eta-release:3.5.21:start -->
 ### v3.5.21
 
-- 快捷短语：设置「提示词与记忆」新增短语管理（添加/删除），在聊天输入框上方显示短语芯片，点击即在光标处插入常用话术；持久化于设置存储，空格自动过滤。
 - 聊天页移除「取消加载」按钮：历史过长时只保留「加载更早」入口；加载任务在加载完成后自动结束，取消入口不再有实际价值，代码一并清理。
-- English: Settings → Prompts & memory gains quick-phrase management; phrases show as chips above the chat input bar and insert at the cursor. The chat page drops the cancel-loading button — the load-earlier entry remains, and cancel never had practical value, so its code is removed too.
+- English: The chat page drops the cancel-loading button — the load-earlier entry remains, and cancel never had practical value, so its code is removed too.
 <!-- eta-release:3.5.21:end -->
 
 ## 本次发布摘要 — v3.5.20
