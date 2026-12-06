@@ -129,6 +129,9 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/** dataUrl 解码缺省上限：与 file://、content:// 分支一致的降采样规格。 */
+internal const val DEFAULT_DATA_URL_MAX_PX = 2048
+
 @Composable
 internal fun rememberDataUrlBitmap(dataUrl: String, maxPx: Int? = null): ImageBitmap? =
     rememberCachedBitmap(DecodedBitmapCache.key(dataUrl, maxPx ?: 0)) {
@@ -138,19 +141,18 @@ internal fun rememberDataUrlBitmap(dataUrl: String, maxPx: Int? = null): ImageBi
 internal fun decodeDataUrlBitmap(dataUrl: String, maxPx: Int? = null): ImageBitmap? {
     val base64 = dataUrl.substringAfter("base64,", "")
     if (base64.isBlank()) return null
+    // 不传上限时按 2048 采样：与 file://、content:// 分支同规格，避免内嵌大图
+    // （常见 4000×3000）全分辨率解码瞬时占用几十 MB。
+    val effectiveMaxPx = maxPx?.takeIf { it > 0 } ?: DEFAULT_DATA_URL_MAX_PX
     return runCatching {
         val bytes = Base64.decode(base64, Base64.NO_WRAP)
-        if (maxPx == null) {
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
-        } else {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            val longest = maxOf(bounds.outWidth, bounds.outHeight)
-            while (longest > 0 && longest / (sample * 2) >= maxPx) sample *= 2
-            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
-        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        val longest = maxOf(bounds.outWidth, bounds.outHeight)
+        while (longest > 0 && longest / (sample * 2) >= effectiveMaxPx) sample *= 2
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
     }.getOrNull()
 }
 
@@ -280,30 +282,33 @@ internal fun ChatMessageItem(
         ) {
             ContextCompactionMarker(message = message, modifier = modifier)
         } else {
-            AgentMessageBlock(
-                message = AgentMessageUi(
+            val noticeText = stringResource(
+                when (message.code) {
+                    SystemNoticeCode.Stopped -> R.string.system_notice_stopped
+                    SystemNoticeCode.EmptyResult -> R.string.system_notice_empty_result
+                    SystemNoticeCode.ContextCompaction -> R.string.context_compaction
+                    SystemNoticeCode.ModelRetry -> R.string.system_notice_model_retry
+                    SystemNoticeCode.RuntimeFailed -> R.string.system_notice_runtime_failed
+                    SystemNoticeCode.Interrupted -> R.string.system_notice_interrupted
+                    SystemNoticeCode.CommandNote -> R.string.system_notice_command_note
+                },
+            )
+            // 合成消息对象 remember 住：静态内容每帧重建没有意义。
+            val syntheticAgentMessage = remember(message.id, noticeText, message.detail) {
+                AgentMessageUi(
                     id = message.id,
                     content = buildString {
-                        append(
-                            stringResource(
-                                when (message.code) {
-                                    SystemNoticeCode.Stopped -> R.string.system_notice_stopped
-                                    SystemNoticeCode.EmptyResult -> R.string.system_notice_empty_result
-                                    SystemNoticeCode.ContextCompaction -> R.string.context_compaction
-                                    SystemNoticeCode.ModelRetry -> R.string.system_notice_model_retry
-                                    SystemNoticeCode.RuntimeFailed -> R.string.system_notice_runtime_failed
-                                    SystemNoticeCode.Interrupted -> R.string.system_notice_interrupted
-                                    SystemNoticeCode.CommandNote -> R.string.system_notice_command_note
-                                },
-                            ),
-                        )
+                        append(noticeText)
                         message.detail?.takeIf(String::isNotBlank)?.let { detail ->
                             append("\n\n")
                             append(detail)
                         }
                     },
                     renderMarkdown = false,
-                ),
+                )
+            }
+            AgentMessageBlock(
+                message = syntheticAgentMessage,
                 assistantOverlay = false,
                 retainedStreamingState = null,
                 showCopyAction = showCopyAction,
@@ -853,9 +858,14 @@ private fun AgentMessageBlock(
             }
             message.content.isNotBlank() -> {
                 SelectionContainer {
-                    val highlightColor = MiuixTheme.colorScheme.primary.copy(alpha = 0.18f)
-                    Text(
-                        text = androidx.compose.ui.text.buildAnnotatedString {
+                    // 高亮色与纯文本注记串 remember 住：两者都是静态派生值，
+                    // 每个重组重建没有意义（重组频率远高于内容变化）。
+                    val colorScheme = MiuixTheme.colorScheme
+                    val highlightColor = remember {
+                        colorScheme.primary.copy(alpha = 0.18f)
+                    }
+                    val plainTextAnnotated = remember(message.content, speechHighlight) {
+                        androidx.compose.ui.text.buildAnnotatedString {
                             append(message.content)
                             speechHighlight?.let { range ->
                                 val start = range.first.coerceIn(0, length)
@@ -863,7 +873,10 @@ private fun AgentMessageBlock(
                                 if (end > start) addStyle(androidx.compose.ui.text.SpanStyle(
                                     background = highlightColor), start, end)
                             }
-                        },
+                        }
+                    }
+                    Text(
+                        text = plainTextAnnotated,
                         style = MiuixTheme.textStyles.body1,
                         color = MiuixTheme.colorScheme.onSurface,
                     )

@@ -46,12 +46,6 @@ internal data class PromptPreset(
         .put("tool_mode", toolMode.name)
         .put("allowed_tools", org.json.JSONArray().also { array -> allowedTools.sorted().forEach(array::put) })
 
-    fun sameContentAs(other: PromptPreset): Boolean =
-        mode == other.mode && baseSystemPrompt == other.baseSystemPrompt &&
-            personaName == other.personaName && personaStyle == other.personaStyle &&
-            appendInstructions == other.appendInstructions &&
-            toolMode == other.toolMode && allowedTools == other.allowedTools
-
     companion object {
         const val SCHEMA = 2
         const val MAX_FIELD_CHARS = 20_000
@@ -190,10 +184,6 @@ internal object SessionSamplingCapabilities {
                 else -> false
             }
         }
-
-    /** 该字段在请求体里的目标位置；Gemini 的采样字段要进 generation_config。 */
-    fun jsonContainer(endpoint: EndpointKind): String? =
-        if (endpoint == EndpointKind.GEMINI_INTERACTIONS) "generation_config" else null
 }
 
 /**

@@ -24,7 +24,16 @@ internal object DecodedBitmapCache {
     }
 
     fun key(source: String, maxPx: Int): String =
-        "$maxPx:${source.length}:${source.hashCode()}:${source.take(48)}"
+        // 用来源全文的 SHA-256 前 16 字节做指纹：旧的「48 字符前缀 + hashCode」
+        // 存在截断碰撞（两个来源同长、同哈希且前 48 字符相同会取错位图），
+        // 全哈希指纹后碰撞概率可忽略。
+        "$maxPx:${source.length}:${sha256Prefix(source)}"
+
+    private fun sha256Prefix(source: String): String = runCatching {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        val bytes = digest.digest(source.toByteArray(Charsets.UTF_8))
+        bytes.take(16).joinToString("") { "%02x".format(it) }
+    }.getOrDefault("")
 
     fun get(key: String): ImageBitmap? = cache.get(key)
 

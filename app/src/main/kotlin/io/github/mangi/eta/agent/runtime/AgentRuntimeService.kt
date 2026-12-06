@@ -1040,15 +1040,6 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         )
     }
 
-    private fun requestStop() {
-        val session = sessions.values.firstOrNull { it -> !it.isTerminal }
-        if (session == null) {
-            dismissAndStop()
-            return
-        }
-        cancelRun(session.runId)
-    }
-
     private fun cancelRun(runId: String) {
         if (runId.isBlank()) return
         io.github.mangi.eta.core.EtaTrace.log("run.cancel", "runId=$runId")
@@ -1120,10 +1111,6 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             status = if (paused > 0) AgentOverlayStatus.Paused else AgentOverlayStatus.Reasoning,
         )
     }
-
-    /** 某个 run 属于哪个会话；插话靠它做精确匹配。 */
-    private fun conversationIdOfRun(runId: String): String =
-        runningSessionInfo[runId]?.conversationId.orEmpty()
 
     private fun requestSupplement(
         text: String,
@@ -1223,15 +1210,6 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private fun usesVirtualUi(session: AgentRuntimeSession, virtualScreenEnabled: Boolean = false): Boolean =
         (session.virtualUiRouted.get() || virtualScreenEnabled) && !session.mainScreenFallbackApproved.get()
 
-    private fun finishedNoticeState(finalState: AgentOverlayState): AgentOverlayState {
-        val failed = finalState.phase == io.github.mangi.eta.agent.overlay.AgentOverlayPhase.FAILED
-        // 完成后保留会话列表：胶囊展开后仍能点回刚跑完的会话。
-        return finalState.copy(
-            thought = if (failed) "任务失败，点开查看" else "已完成，点开查看结果",
-
-        )
-    }
-
     private fun isMessageSenderAllowed(msg: Message): Boolean {
         val uid = msg.sendingUid
         if (uid == Process.myUid()) return true
@@ -1239,11 +1217,6 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             packageManager.getPackagesForUid(uid)
         }.getOrNull().orEmpty()
         return packages.any { it in ModuleConfig.AGENT_RUNTIME_ENTRY_PACKAGES }
-    }
-
-    private fun isNightMode(): Boolean {
-        val mode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-        return mode == Configuration.UI_MODE_NIGHT_YES
     }
 
     private fun currentRuntimePermissions(): AgentRuntimePolicy.Permissions =
@@ -1287,9 +1260,6 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         /** 胶囊展开列表里最多保留几条会话（运行中 + 最近完成）。 */
         const val SESSION_LIST_LIMIT = 3
 
-        const val ACTION_PIN_CAPSULE = "io.github.mangi.eta.agent.runtime.PIN_CAPSULE"
-        const val ACTION_UNPIN_CAPSULE = "io.github.mangi.eta.agent.runtime.UNPIN_CAPSULE"
-        const val ACTION_CLEAR_READ = "io.github.mangi.eta.agent.runtime.CLEAR_READ"
         /** 单条会话已读：进过哪个会话就减哪个，立刻生效。 */
         const val ACTION_MARK_READ = "io.github.mangi.eta.agent.runtime.MARK_READ"
         /** 流体云卡片上的暂停／继续／停止动作，走 startService 直接落到本服务。 */
@@ -1307,10 +1277,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         /** 设置里切换「流体云常驻」后立即刷新空闲条目。 */
         const val ACTION_REFRESH_FLUID = "io.github.mangi.eta.agent.runtime.REFRESH_FLUID"
         const val EXTRA_MARK_READ_CONVERSATION_ID = "io.github.mangi.eta.agent.runtime.MARK_READ_CONVERSATION_ID"
-        const val HIDE_DELAY_MS = 2_500L
-        const val RESULT_REVIEW_DELAY_MS = 120_000L
-        private const val RESULT_OPEN_REQUEST_CODE = 1108
-
+        const val ACTION_CLEAR_READ = "io.github.mangi.eta.agent.runtime.CLEAR_READ"
         /** 最近打开过的对话：内部最多记 5 条，面板上最多显示 3 条（多的折叠）。 */
         /** 胶囊允许贴到屏幕边缘（0 = 不留白），展开面板的留白另有处理。 */
         /** 「最新回复」栏最多列几条。 */

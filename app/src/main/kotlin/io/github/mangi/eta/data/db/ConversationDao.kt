@@ -55,9 +55,6 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
-    @Query("SELECT id, title, created_at, updated_at FROM conversations")
-    suspend fun conversationIdentities(): List<ConversationIdentity>
-
     /** 会话表内容指纹（行数 + 全部元数据列拼接，不含体积较大的 history_json——任何写入
      * 路径都会同时刷新 updated_at，指纹随之变化），用于启动快照缓存的命中校验，避免读到
      * 过期快照；单条查询，比整页恢复便宜得多。 */
@@ -71,9 +68,6 @@ internal interface ConversationDao : ChunkedTextDao {
             "FROM conversations"
     )
     suspend fun conversationFingerprint(): String
-
-    @Query("UPDATE conversations SET title = :title, updated_at = :updatedAt WHERE id = :conversationId")
-    suspend fun updateConversationTitle(conversationId: String, title: String, updatedAt: Long)
 
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
@@ -159,10 +153,6 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationMetadataPage(limit: Int, offset: Int): List<ConversationMetadata>
 
-    @Transaction
-    suspend fun conversationsPage(limit: Int, offset: Int): List<ConversationMetadata> =
-        conversationMetadataPage(limit, offset).map { restoreMetadata(it) }
-
     suspend fun restoreMetadata(row: ConversationMetadata) = row.copy(
         appliedRuntimeRunIdsJson = restoreText("conversations", row.id, "runs", row.appliedRuntimeRunIdsJson),
         roleplayJson = restoreText("conversations", row.id, "roleplay", row.roleplayJson),
@@ -215,12 +205,6 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun chunkUsage(): List<TextChunkUsage>
 
-    @Query("SELECT COUNT(*) FROM agent_text_chunks")
-    suspend fun textChunkCount(): Int
-
-    @Query("SELECT COALESCE(SUM(LENGTH(content)), 0) FROM agent_text_chunks")
-    suspend fun textChunkChars(): Long
-
     @Query("SELECT * FROM conversation_context_checkpoints ORDER BY conversation_id ASC")
     suspend fun contextCheckpointRows(): List<ConversationContextCheckpointEntity>
 
@@ -232,10 +216,6 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("SELECT * FROM conversation_messages WHERE conversation_id = :conversationId ORDER BY sort_index ASC LIMIT :limit OFFSET :offset")
     suspend fun messageRowsPage(conversationId: String, limit: Int, offset: Int): List<ConversationMessageEntity>
-
-    @Query("SELECT * FROM conversation_messages WHERE conversation_id = :conversationId AND type IN ('user', 'assistant') " +
-        "ORDER BY sort_index ASC LIMIT :limit OFFSET :offset")
-    suspend fun legacyMessageRowsPage(conversationId: String, limit: Int, offset: Int): List<ConversationMessageEntity>
 
     @Transaction
     suspend fun messagesPage(conversationId: String, limit: Int, offset: Int): List<ConversationMessageEntity> =
@@ -252,9 +232,6 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query("SELECT EXISTS(SELECT 1 FROM conversation_messages WHERE conversation_id = :conversationId AND sort_index < :before)")
     suspend fun hasMessagesBefore(conversationId: String, before: Int): Boolean
 
-    @Query("SELECT COALESCE(MAX(sort_index) + 1, 0) FROM conversation_messages WHERE conversation_id = :conversationId")
-    suspend fun nextMessageIndex(conversationId: String): Int
-
     @Query("SELECT DISTINCT conversation_id FROM conversation_messages WHERE type = 'system_notice' AND content IN (:codes)")
     suspend fun searchSystemNotices(codes: List<String>): List<String>
 
@@ -262,22 +239,12 @@ internal interface ConversationDao : ChunkedTextDao {
         "FROM conversation_messages ORDER BY conversation_id, sort_index")
     fun messageSearchCursor(): Cursor
 
-    @Query("SELECT id, content FROM conversation_messages WHERE conversation_id = :conversationId AND id IN (:messageIds)")
-    suspend fun messageContents(conversationId: String, messageIds: List<String>): List<ConversationMessageContent>
-
     @Query("SELECT EXISTS(SELECT 1 FROM conversation_messages WHERE conversation_id = :conversationId AND id = :messageId)")
     suspend fun hasMessage(conversationId: String, messageId: String): Boolean
 
     @Query("UPDATE conversation_messages SET content = :content, is_edited = CASE WHEN type = 'user' THEN 1 ELSE is_edited END " +
         "WHERE conversation_id = :conversationId AND id = :messageId")
     suspend fun updateMessageContentRow(conversationId: String, messageId: String, content: String)
-
-    @Transaction
-    suspend fun updateMessageContent(conversationId: String, messageId: String, content: String): Boolean {
-        if (!hasMessage(conversationId, messageId)) return false
-        updateMessageContentRow(conversationId, messageId, storeText("conversation_messages", messageId, "content", content))
-        return true
-    }
 
     @Query("SELECT COUNT(*) FROM conversation_messages WHERE conversation_id = :conversationId")
     suspend fun messageCount(conversationId: String): Int

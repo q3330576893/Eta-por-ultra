@@ -5,20 +5,25 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
 import io.github.mangi.eta.agent.planning.TaskPlanSnapshot
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.app.AgentCommands
 import io.github.mangi.eta.ui.components.AgentChatBody
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.chatConversationCompositionKey
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentCommand
+import io.github.mangi.eta.ui.model.AgentPaletteEntry
 import io.github.mangi.eta.ui.model.CommandPaletteUi
 import io.github.mangi.eta.ui.model.CommandResultUi
+import io.github.mangi.eta.ui.model.MessageReferenceUi
 import io.github.mangi.eta.ui.model.ToolAccessUiState
+import io.github.mangi.eta.ui.model.ToolToggleItem
 import io.github.mangi.eta.ui.model.ToolToggleKind
 import io.github.mangi.eta.ui.model.AgentHomeAction
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
@@ -67,6 +72,59 @@ internal fun AgentHomeScreen(
     }
     val showReasoning by SettingsDataStore.showReasoningFlow().collectAsStateWithLifecycle(initialValue = true)
     val quickPhrases by SettingsDataStore.quickPhrasesFlow().collectAsStateWithLifecycle(initialValue = emptyList())
+    // 回调提升：这些 wrapper 只捕获稳定的 onAction，remember 住后 AgentChatBody
+    // 的参数实例不再每帧重建，聊天子树不会随任意状态变化整体重组。
+    val onReasoningEffortChange = remember(onAction) { { effort: ReasoningEffort -> onAction(AgentHomeAction.ReasoningEffortChanged(effort)) } }
+    val onCompactContext = remember(onAction) { { onAction(AgentHomeAction.CompactContext) } }
+    val onModelSelected = remember(onAction) { { model: String -> onAction(AgentHomeAction.ModelSelected(model)) } }
+    val onSubmit = remember(onAction) { { text: String -> onAction(AgentHomeAction.SubmitMessage(text)) } }
+    val onInterruptAndSubmit = remember(onAction) { { text: String -> onAction(AgentHomeAction.InterruptAndSubmitMessage(text)) } }
+    val onQueueMessage = remember(onAction) { { text: String -> onAction(AgentHomeAction.QueueMessage(text)) } }
+    val onSteerQueuedMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.SteerQueuedMessage(id)) } }
+    val onRecallQueuedMessage = remember(onAction) { { id: String, draft: String -> onAction(AgentHomeAction.RecallQueuedMessage(id, draft)) } }
+    val onRemoveQueuedMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.RemoveQueuedMessage(id)) } }
+    val onStop = remember(onAction) { { onAction(AgentHomeAction.StopRun) } }
+    val onPause = remember(onAction) { { onAction(AgentHomeAction.PauseRun) } }
+    val onResume = remember(onAction) { { onAction(AgentHomeAction.ResumeRun) } }
+    val onAttachImage = remember(onAction) { { uri: String -> onAction(AgentHomeAction.ImageAttached(uri)) } }
+    val onRemoveImage = remember(onAction) { { id: String -> onAction(AgentHomeAction.RemoveImage(id)) } }
+    val onAttachFiles = remember(onAction) { { uris: List<String> -> onAction(AgentHomeAction.FilesAttached(uris)) } }
+    val onAttachFolder = remember(onAction) { { uri: String -> onAction(AgentHomeAction.FolderAttached(uri)) } }
+    val onAttachFilePath = remember(onAction) { { path: String -> onAction(AgentHomeAction.FilePathAttached(path)) } }
+    val onRemoveFileReference = remember(onAction) { { id: String -> onAction(AgentHomeAction.RemoveFileReference(id)) } }
+    val onEditMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.EditMessage(id)) } }
+    val onCancelMessageEdit = remember(onAction) { { onAction(AgentHomeAction.CancelMessageEdit) } }
+    val onSearchJumpConsumed = remember(onAction) { { onAction(AgentHomeAction.SearchJumpConsumed) } }
+    val onResumeInterruptedRun = remember(onAction) { { onAction(AgentHomeAction.ResumeInterruptedRun) } }
+    val onDismissInterruptedRun = remember(onAction) { { onAction(AgentHomeAction.DismissInterruptedRun) } }
+    val onDeleteMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.DeleteMessage(id)) } }
+    val onRegenerateMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.RegenerateMessage(id)) } }
+    val onSelectReplyCandidate = remember(onAction) { { id: String, index: Int -> onAction(AgentHomeAction.SelectReplyCandidate(id, index)) } }
+    val onForkMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.ForkMessage(id)) } }
+    val onOpenNavigator = remember(onAction) { { onAction(AgentHomeAction.OpenConversationNavigator) } }
+    val onDismissCommandResult = remember(onAction) { { onAction(AgentHomeAction.DismissCommandResult) } }
+    val onContinueAnsweredQuestions = remember(onAction) { { key: String -> onAction(AgentHomeAction.ContinueAnsweredQuestions(key)) } }
+    val onDismissQuickAction = remember(onAction) { { generation: Long -> onAction(AgentHomeAction.DismissQuickAction(generation)) } }
+    val onQuickActionRetry = remember(onAction) { { generation: Long -> onAction(AgentHomeAction.QuickActionRetry(generation)) } }
+    val onQuickActionRefresh = remember(onAction) { { generation: Long -> onAction(AgentHomeAction.QuickActionRefresh(generation)) } }
+    val onQuickActionCityInput = remember(onAction) { { generation: Long, query: String -> onAction(AgentHomeAction.QuickActionCityInput(generation, query)) } }
+    val onQuickActionCitySelected = remember(onAction) { { generation: Long, cityId: Long -> onAction(AgentHomeAction.QuickActionCitySelected(generation, cityId)) } }
+    val onPickPaletteEntry = remember(onAction) { { entry: AgentPaletteEntry -> onAction(AgentHomeAction.PickPaletteEntry(entry.key)) } }
+    val onCloseCommandPalette = remember(onAction) { { onAction(AgentHomeAction.CloseCommandPalette) } }
+    val onLongPressPaletteEntry = remember(onAction) { { entry: AgentPaletteEntry -> onAction(AgentHomeAction.ShowPaletteEntryDetail(entry.key)) } }
+    val onConfirmCommand = remember(onAction) { { onAction(AgentHomeAction.ConfirmAgentCommand) } }
+    val onDismissCommandConfirm = remember(onAction) { { onAction(AgentHomeAction.DismissAgentCommandConfirm) } }
+    val onAttachReference = remember(onAction) { { ref: MessageReferenceUi -> onAction(AgentHomeAction.AttachMessageReference(ref)) } }
+    val onRemoveReference = remember(onAction) { { id: String -> onAction(AgentHomeAction.RemoveMessageReference(id)) } }
+    val onToggleTool = remember(onAction) { { item: ToolToggleItem, enabled: Boolean ->
+        when (item.kind) {
+            ToolToggleKind.Mcp -> onAction(AgentHomeAction.ToggleMcpServer(item.id, enabled))
+            ToolToggleKind.Skill -> onAction(AgentHomeAction.ToggleSkill(item.id, enabled))
+        }
+    } }
+    val onSuggestionClick = remember(onAction) { { prompt: String -> onAction(AgentHomeAction.SubmitMessage(prompt)) } }
+    val onOpenBrowser = remember(onAction) { { onAction(AgentHomeAction.OpenBrowser) } }
+    val onOpenConversation = remember(onAction) { { key: String -> onAction(AgentHomeAction.OpenConversation(key)) } }
     key(chatConversationCompositionKey(conversationKey)) {
         CompositionLocalProvider(LocalRoleplayChat provides state.roleplayChatUi()) {
         AgentChatBody(
@@ -83,84 +141,73 @@ internal fun AgentHomeScreen(
             pendingImages = state.pendingImages,
             pendingFileReferences = state.pendingFileReferences,
             messageEdit = state.messageEdit,
-            onReasoningEffortChange = { onAction(AgentHomeAction.ReasoningEffortChanged(it)) },
-            onCompactContext = { onAction(AgentHomeAction.CompactContext) },
+            onReasoningEffortChange = onReasoningEffortChange,
+            onCompactContext = onCompactContext,
             canCompactContext = state.canCompactContext,
-            onModelSelected = { onAction(AgentHomeAction.ModelSelected(it)) },
-            onSubmit = { text -> onAction(AgentHomeAction.SubmitMessage(text)) },
+            onModelSelected = onModelSelected,
+            onSubmit = onSubmit,
             allowLocalSubmit = { text -> state.localDailyIntent(text) != null },
-            onInterruptAndSubmit = { text -> onAction(AgentHomeAction.InterruptAndSubmitMessage(text)) },
-            onQueueMessage = { text -> onAction(AgentHomeAction.QueueMessage(text)) },
+            onInterruptAndSubmit = onInterruptAndSubmit,
+            onQueueMessage = onQueueMessage,
             queuedMessages = state.queuedMessages,
-            onSteerQueuedMessage = { id -> onAction(AgentHomeAction.SteerQueuedMessage(id)) },
-            onRecallQueuedMessage = { id, draft -> onAction(AgentHomeAction.RecallQueuedMessage(id, draft)) },
-            onRemoveQueuedMessage = { id -> onAction(AgentHomeAction.RemoveQueuedMessage(id)) },
-            onStop = { onAction(AgentHomeAction.StopRun) },
+            onSteerQueuedMessage = onSteerQueuedMessage,
+            onRecallQueuedMessage = onRecallQueuedMessage,
+            onRemoveQueuedMessage = onRemoveQueuedMessage,
+            onStop = onStop,
             isPaused = isPaused,
-            onPause = { onAction(AgentHomeAction.PauseRun) },
-            onResume = { onAction(AgentHomeAction.ResumeRun) },
-            onAttachImage = { uri -> onAction(AgentHomeAction.ImageAttached(uri)) },
-            onRemoveImage = { id -> onAction(AgentHomeAction.RemoveImage(id)) },
-            onAttachFiles = { uris -> onAction(AgentHomeAction.FilesAttached(uris)) },
-            onAttachFolder = { uri -> onAction(AgentHomeAction.FolderAttached(uri)) },
-            onAttachFilePath = { path -> onAction(AgentHomeAction.FilePathAttached(path)) },
-            onRemoveFileReference = { id -> onAction(AgentHomeAction.RemoveFileReference(id)) },
-            onEditMessage = { id -> onAction(AgentHomeAction.EditMessage(id)) },
-            onCancelMessageEdit = { onAction(AgentHomeAction.CancelMessageEdit) },
+            onPause = onPause,
+            onResume = onResume,
+            onAttachImage = onAttachImage,
+            onRemoveImage = onRemoveImage,
+            onAttachFiles = onAttachFiles,
+            onAttachFolder = onAttachFolder,
+            onAttachFilePath = onAttachFilePath,
+            onRemoveFileReference = onRemoveFileReference,
+            onEditMessage = onEditMessage,
+            onCancelMessageEdit = onCancelMessageEdit,
             searchJump = state.searchJump,
-            onSearchJumpConsumed = { onAction(AgentHomeAction.SearchJumpConsumed) },
+            onSearchJumpConsumed = onSearchJumpConsumed,
             resumableRun = state.resumableRun,
-            onResumeInterruptedRun = { onAction(AgentHomeAction.ResumeInterruptedRun) },
-            onDismissInterruptedRun = { onAction(AgentHomeAction.DismissInterruptedRun) },
-            onDeleteMessage = { id -> onAction(AgentHomeAction.DeleteMessage(id)) },
-            onRegenerateMessage = { id -> onAction(AgentHomeAction.RegenerateMessage(id)) },
+            onResumeInterruptedRun = onResumeInterruptedRun,
+            onDismissInterruptedRun = onDismissInterruptedRun,
+            onDeleteMessage = onDeleteMessage,
+            onRegenerateMessage = onRegenerateMessage,
             onTranslateMessage = onTranslateMessage,
             messageRatings = messageRatings,
             onRateMessage = onRateMessage,
-            onSelectReplyCandidate = { id, index -> onAction(AgentHomeAction.SelectReplyCandidate(id, index)) },
-            onForkMessage = { id -> onAction(AgentHomeAction.ForkMessage(id)) },
-            onOpenNavigator = { onAction(AgentHomeAction.OpenConversationNavigator) },
+            onSelectReplyCandidate = onSelectReplyCandidate,
+            onForkMessage = onForkMessage,
+            onOpenNavigator = onOpenNavigator,
             commands = commands,
             commandResult = commandResult,
-            onDismissCommandResult = { onAction(AgentHomeAction.DismissCommandResult) },
-            onContinueAnsweredQuestions = { key -> onAction(AgentHomeAction.ContinueAnsweredQuestions(key)) },
+            onDismissCommandResult = onDismissCommandResult,
+            onContinueAnsweredQuestions = onContinueAnsweredQuestions,
             quickAction = state.quickAction,
-            onDismissQuickAction = { generation -> onAction(AgentHomeAction.DismissQuickAction(generation)) },
-            onQuickActionRetry = { generation -> onAction(AgentHomeAction.QuickActionRetry(generation)) },
-            onQuickActionRefresh = { generation -> onAction(AgentHomeAction.QuickActionRefresh(generation)) },
-            onQuickActionCityInput = { generation, query ->
-                onAction(AgentHomeAction.QuickActionCityInput(generation, query))
-            },
-            onQuickActionCitySelected = { generation, cityId ->
-                onAction(AgentHomeAction.QuickActionCitySelected(generation, cityId))
-            },
+            onDismissQuickAction = onDismissQuickAction,
+            onQuickActionRetry = onQuickActionRetry,
+            onQuickActionRefresh = onQuickActionRefresh,
+            onQuickActionCityInput = onQuickActionCityInput,
+            onQuickActionCitySelected = onQuickActionCitySelected,
             commandPalette = commandPalette,
-            onPickPaletteEntry = { entry -> onAction(AgentHomeAction.PickPaletteEntry(entry.key)) },
-            onCloseCommandPalette = { onAction(AgentHomeAction.CloseCommandPalette) },
-            onLongPressPaletteEntry = { entry -> onAction(AgentHomeAction.ShowPaletteEntryDetail(entry.key)) },
+            onPickPaletteEntry = onPickPaletteEntry,
+            onCloseCommandPalette = onCloseCommandPalette,
+            onLongPressPaletteEntry = onLongPressPaletteEntry,
             // 外部要往输入框写字（点了技能把 /名字 填回去）必须带上同步令牌，否则输入框不跟随。
             inputSyncVersion = state.inputSyncVersion,
             commandConfirm = state.commandConfirm,
             inputResetToken = state.inputResetToken,
-            onConfirmCommand = { onAction(AgentHomeAction.ConfirmAgentCommand) },
-            onDismissCommandConfirm = { onAction(AgentHomeAction.DismissAgentCommandConfirm) },
+            onConfirmCommand = onConfirmCommand,
+            onDismissCommandConfirm = onDismissCommandConfirm,
             toolAccess = toolAccess,
             pendingMessageRefs = state.pendingMessageRefs,
-            onAttachReference = { onAction(AgentHomeAction.AttachMessageReference(it)) },
-            onRemoveReference = { onAction(AgentHomeAction.RemoveMessageReference(it)) },
+            onAttachReference = onAttachReference,
+            onRemoveReference = onRemoveReference,
             onRefreshToolAccess = onRefreshToolAccess,
-            onToggleTool = { item, enabled ->
-                when (item.kind) {
-                    ToolToggleKind.Mcp -> onAction(AgentHomeAction.ToggleMcpServer(item.id, enabled))
-                    ToolToggleKind.Skill -> onAction(AgentHomeAction.ToggleSkill(item.id, enabled))
-                }
-            },
-            onSuggestionClick = { prompt ->
-                onAction(AgentHomeAction.SubmitMessage(prompt))
-            },
-            onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
+            onToggleTool = onToggleTool,
+            onSuggestionClick = onSuggestionClick,
+            onOpenBrowser = onOpenBrowser,
             isDrawerOpen = isDrawerOpen,
-            onOpenConversation = { key -> onAction(AgentHomeAction.OpenConversation(key)) },
+            onOpenConversation = onOpenConversation,
             taskPlanSnapshot = taskPlanSnapshot,
             taskPlanRunId = taskPlanRunId,
             canLoadEarlierMessages = canLoadEarlierMessages,

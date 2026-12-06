@@ -1,5 +1,18 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.28
+
+本区记录全库性能与死代码清理；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.28:start -->
+### v3.5.28
+
+- 聊天渲染性能：可见消息过滤、合成 SystemNotice、消息高亮注解与回调 lambda 全部记忆化，长会话滚动时跳过重复计算；首页约四十个回调 lambda 提升至组合顶层记忆，消除每帧重建。
+- 启动与图片解码：dataUrl 图片统一 2048px 两段式降采样，不再全尺寸解码；解码位图缓存键改用 SHA-256 前缀，消除哈希碰撞。
+- 死代码清理：删除 ConversationDao/ChunkedTextDao/SkillDao 共 13 条无人引用的 DAO 查询、AgentRuntimeService 9 个死成员、PromptPreset 2 个死函数；编译与全量测试保持全绿。
+- English: Rendering perf: visible-message filtering, synthetic notices, highlight builders and ~44 home callback lambdas are now remembered across recompositions; dataUrl images downsample to 2048px two-pass; bitmap cache keys use SHA-256 prefixes; 13 dead DAO queries and 11 dead members removed; compile and full tests stay green.
+<!-- eta-release:3.5.28:end -->
+
 ## 本次发布摘要 — v3.5.27
 
 本区记录消息点赞/点踩；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

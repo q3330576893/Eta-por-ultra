@@ -299,8 +299,11 @@ internal fun AgentChatBody(
     // 输入框上那圈 token 用量 chip 也就不会因为参数变化而重组。
     val contextUsageProjection = remember { arrayOfNulls<ContextUsageProjection>(1) }
     // 设置页「显示思考过程」关闭时整条剔除 ThinkingMessageUi：时间线里纯思考的
-    // 工作过程组随之消失，混合组只剩工具活动与总结。
-    val displayedMessages = if (showReasoning) messages else messages.filterNot { it is ThinkingMessageUi }
+    // 工作过程组随之消失，混合组只剩工具活动与总结。remember 住过滤结果，
+    // 避免每个重组都做一次 O(n) 全表拷贝并把新实例喂给下游。
+    val displayedMessages = remember(messages, showReasoning) {
+        if (showReasoning) messages else messages.filterNot { it is ThinkingMessageUi }
+    }
     val contextUsage = remember(messages, modelPickerState.selectedModel) {
         projectContextUsage(
             messages = displayedMessages,
@@ -378,23 +381,18 @@ internal fun AgentChatBody(
             showEmptySuggestions = !isKeyboardVisible,
             keepBottomAnchored = keepBottomAnchored,
             onBottomAnchorChanged = { keepBottomAnchored = it },
-            onSubmit = { text ->
-                sentFromKeyboard = true
-                // 发送即重新锚定底部：用户从历史上方直接发送时，同帧内 isStreaming 与
-                // 新消息一起到位，立即回到底部并恢复后续的流式平滑跟底。
-                keepBottomAnchored = true
-                onSubmit(text)
+            // 三个回调包着组合内可变状态；remember 住避免每帧新建 lambda
+            // 喂给 Scaffold，导致 scaffold 子树随重组级联。
+            onSubmit = remember(onSubmit) {
+                { text -> sentFromKeyboard = true; keepBottomAnchored = true; onSubmit(text) }
             },
             allowLocalSubmit = allowLocalSubmit,
             onQueueMessage = onQueueMessage,
-            onInterruptAndSubmit = { text ->
-                sentFromKeyboard = true
-                keepBottomAnchored = true
-                onInterruptAndSubmit(text)
+            onInterruptAndSubmit = remember(onInterruptAndSubmit) {
+                { text -> sentFromKeyboard = true; keepBottomAnchored = true; onInterruptAndSubmit(text) }
             },
-            onSteerQueuedMessage = { id ->
-                keepBottomAnchored = true
-                onSteerQueuedMessage(id)
+            onSteerQueuedMessage = remember(onSteerQueuedMessage) {
+                { id -> keepBottomAnchored = true; onSteerQueuedMessage(id) }
             },
             onRecallQueuedMessage = onRecallQueuedMessage,
             onRemoveQueuedMessage = onRemoveQueuedMessage,
@@ -1285,13 +1283,17 @@ internal fun AgentConversationMessages(
                                 (message is AgentMessageUi && message.characterEditable),
                             messageActionsEnabled = messageActionsEnabled,
                             isEditing = message.id == editTargetMessageId,
-                            onEditMessage = onEditMessage,
-                            onDeleteMessage = onDeleteMessage,
-                            onRegenerateMessage = onRegenerateMessage,
+                            // item 级回调按 message.id 记住：上游回调实例每帧变化时，
+                            // 这里仍然给 ChatMessageItem 稳定参数，避免可见条目整批重组。
+                            onEditMessage = remember(message.id, onEditMessage) { { onEditMessage(message.id) } },
+                            onDeleteMessage = remember(message.id, onDeleteMessage) { { onDeleteMessage(message.id) } },
+                            onRegenerateMessage = remember(message.id, onRegenerateMessage) { { onRegenerateMessage(message.id) } },
                             onTranslateMessage = onTranslateMessage,
                             initialTranslationLanguage = lastTranslationLanguage,
                             messageRating = messageRatings[message.id],
-                            onRateMessage = { onRateMessage(message.id, it) },
+                            onRateMessage = remember(message.id, onRateMessage) {
+                                { rating: Boolean -> onRateMessage(message.id, rating) }
+                            },
                             onSelectReplyCandidate = onSelectReplyCandidate,
                             onForkMessage = onForkMessage,
                             modifier = entryModifier,

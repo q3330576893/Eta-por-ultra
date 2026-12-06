@@ -19,9 +19,6 @@ internal data class AgentTextChunkEntity(
 
 /** 由业务 DAO 在同一 Room 事务内写入主记录与分块，不暴露存储引用给领域层。 */
 internal interface ChunkedTextDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertTextChunk(chunk: AgentTextChunkEntity)
-
     /** 批量落盘：一次事务提交全部分块，避免长文本按块逐条 INSERT。 */
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTextChunks(chunks: List<AgentTextChunkEntity>)
@@ -83,14 +80,6 @@ internal interface ChunkedTextDao {
             return text
         }
         return text.substring(cut)
-    }
-
-    /** 只读引用头就能拿到字符数，体量体检不必把正文读进堆。 */
-    fun storedCharCount(stored: String): Int {
-        if (!stored.startsWith(REFERENCE_PREFIX)) return stored.length
-        val parts = stored.removePrefix(REFERENCE_PREFIX).split(':')
-        if (parts.size != 2) return 0
-        return parts[1].toIntOrNull() ?: 0
     }
 
     suspend fun restoreText(table: String, owner: String, field: String, stored: String): String {
