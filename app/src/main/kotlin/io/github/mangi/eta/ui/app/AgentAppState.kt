@@ -363,6 +363,15 @@ internal class AgentAppState(
     /** 会话列表预览：占位会话没有 messages，用它兜住摘要。 */
     private var conversationPreviews: Map<String, String> = startupSnapshot.previews
 
+    /**
+     * 摘要投影缓存：流式期间摘要刷新很频繁，预览解析与时间格式化只在输入变化时重算。
+     * 见 [ConversationSummaryProjection]。
+     */
+    private val summaryProjection = ConversationSummaryProjection()
+
+    /** 上次整理投影缓存时的会话键签名；签名没变就不必重建键集合。 */
+    private var summaryProjectionKeySignature = 0
+
     /** 每个会话各自的补载任务；发送前要等目标会话落地，避免用空 history 请求模型。 */
     private val conversationLoadJobs = mutableMapOf<String, Job>()
     private val messageWindows =
@@ -4172,6 +4181,13 @@ internal class AgentAppState(
             checkpointRestoreSummariesDirty = true
             return
         }
+        // 展示环境标识：跨过零点时「今天 / 昨天」的措辞要重算；用户切换 12/24 小时制或
+        // 系统语言时，已缓存的时间标签也必须失效，否则会一直显示旧格式。
+        val dayKey = java.time.LocalDate.now().toString()
+        // 24 小时制与语言只在系统设置变化时才会变，整轮刷新只取一次，不按会话重复读配置。
+        val use24HourClock = DateFormat.is24HourFormat(appContext)
+        val locale = appContext.resources.configuration.locales[0]
+        val labelStateKey = "$dayKey|$use24HourClock|$locale"
         val summaries = conversationsById.entries
             .sortedWith(
                 compareByDescending<Map.Entry<String, AgentChatHomeUiState>> { conversationPinned[it.key] == true }
@@ -4179,46 +4195,56 @@ internal class AgentAppState(
             )
             .map { (id, state) ->
                 val lastMessage = state.messages.lastOrNull()
+                val updatedAt = conversationUpdatedAt[id] ?: 0L
                 ConversationSummaryUi(
                     id = id,
                     title = conversationTitles[id].orEmpty().ifBlank {
                         appContext.getString(R.string.conversation_unnamed)
                     },
-                    preview = when (lastMessage) {
-                        is UserMessageUi -> AgentFileReferencePromptCodec
-                            .parse(lastMessage.content)
-                            .let { parsed ->
-                                AgentFileReferencePolicy.titleSource(
-                                    request = parsed.request,
-                                    references = parsed.references,
-                                )
+                    preview = summaryProjection.preview(id, lastMessage) {
+                        when (lastMessage) {
+                            is UserMessageUi -> AgentFileReferencePromptCodec
+                                .parse(lastMessage.content)
+                                .let { parsed ->
+                                    AgentFileReferencePolicy.titleSource(
+                                        request = parsed.request,
+                                        references = parsed.references,
+                                    )
+                                }
+                            is AgentMessageUi -> lastMessage.content.ifBlank {
+                                appContext.getString(R.string.conversation_preview_reasoning)
                             }
-                        is AgentMessageUi -> lastMessage.content.ifBlank {
-                            appContext.getString(R.string.conversation_preview_reasoning)
-                        }
-                        is SystemNoticeMessageUi -> noticeText(lastMessage.code)
-                        is ThinkingMessageUi -> appContext.getString(R.string.conversation_preview_reasoning)
-                        is ToolActivityMessageUi -> appContext.getString(
-                            R.string.conversation_preview_tool_call,
-                            lastMessage.toolName,
-                        )
-                        else -> conversationPreviews[id]
-                            ?: appContext.getString(R.string.conversation_preview_empty)
-                    }.take(MAX_PREVIEW_CHARS),
-                    timeLabel = if (state.isStreaming) {
-                        appContext.getString(R.string.time_now)
-                    } else {
-                        conversationUpdatedAt[id]?.let { timestamp ->
+                            is SystemNoticeMessageUi -> noticeText(lastMessage.code)
+                            is ThinkingMessageUi -> appContext.getString(R.string.conversation_preview_reasoning)
+                            is ToolActivityMessageUi -> appContext.getString(
+                                R.string.conversation_preview_tool_call,
+                                lastMessage.toolName,
+                            )
+                            else -> conversationPreviews[id]
+                                ?: appContext.getString(R.string.conversation_preview_empty)
+                        }.take(MAX_PREVIEW_CHARS)
+                    },
+                    timeLabel = summaryProjection.timeLabel(
+                        conversationId = id,
+                        updatedAt = updatedAt,
+                        isStreaming = state.isStreaming,
+                        stateKey = labelStateKey,
+                    ) {
+                        if (state.isStreaming) {
+                            appContext.getString(R.string.time_now)
+                        } else if (updatedAt > 0L) {
                             ConversationTimeLabels.label(
-                                timestampMillis = timestamp,
-                                locale = appContext.resources.configuration.locales[0],
-                                use24HourClock = DateFormat.is24HourFormat(appContext),
+                                timestampMillis = updatedAt,
+                                locale = locale,
+                                use24HourClock = use24HourClock,
                                 yesterdayLabel = appContext.getString(R.string.time_yesterday),
                                 recentLabel = appContext.getString(R.string.time_recent),
                             )
-                        } ?: appContext.getString(R.string.time_recent)
+                        } else {
+                            appContext.getString(R.string.time_recent)
+                        }
                     },
-                    updatedAtMillis = conversationUpdatedAt[id] ?: 0L,
+                    updatedAtMillis = updatedAt,
                     mode = ConversationModeUi.Chat,
                     messageCount = state.messages.size,
                     characterName = state.roleplay?.characterName,
@@ -4230,6 +4256,14 @@ internal class AgentAppState(
                     isActiveRun = state.isStreaming,
                 )
             }
+        // 已删除的会话不能留在投影缓存里，否则缓存会随使用时间无限增长。
+        // 只在会话集合变化时整理：刷新本身在流式期间约每 80ms 一次，
+        // 用键集合哈希签名判断，既不额外分配集合，也能捕捉「删一个又建一个」的数量不变情形。
+        val keySignature = conversationsById.keys.hashCode()
+        if (summaryProjectionKeySignature != keySignature) {
+            summaryProjectionKeySignature = keySignature
+            summaryProjection.retainOnly(conversationsById.keys)
+        }
         val query = conversationPaneState.searchQuery.trim()
         conversationPaneState = conversationPaneState.copy(
             recentOpenedIds = recentOpenedIds,

@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.32
+
+本区记录会话列表摘要投影缓存；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.32:start -->
+### v3.5.32
+
+- 会话列表摘要缓存：侧栏预览与时间标签改为按输入变化增量计算。流式回答期间摘要刷新约每 80 毫秒一次，此前每次都要把每个会话的最后一条消息重新做结构化解析、并重建时间格式化器；现在只有消息本身变化时才重新解析，时间标签只在时间戳、流式状态、当天日期、12/24 小时制或系统语言变化时重算。会话多、回答长时侧栏的滚动与输入明显更稳。
+- 缓存边界与正确性：占位会话的预览不进入缓存，快照载入后立刻反映新文案；会话被删除后对应条目同步清理，缓存不会随使用时间增长；跨过零点、切换小时制或系统语言时时间标签自动失效，不会把昨天的时间显示成今天、也不会停在旧格式。
+- English: Sidebar conversation previews and time labels are now computed incrementally. Summary refresh runs roughly every 80 ms while streaming, and previously re-parsed every conversation's last message and rebuilt its time formatter each time; now parsing happens only when the message instance changes, and labels are recomputed only when the timestamp, streaming state, day, 12/24-hour setting or system locale changes. Placeholder previews bypass the cache so snapshot reloads appear immediately, deleted conversations drop their entries, and a day rollover or clock-format/locale change invalidates labels instead of showing stale wording.
+<!-- eta-release:3.5.32:end -->
+
 ## 本次发布摘要 — v3.5.31
 
 本区记录消息时间显示开关与聊天外部应用跳转；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
