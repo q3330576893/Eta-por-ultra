@@ -57,8 +57,7 @@ internal object DiagnosticsBundle {
         val pkg = context.packageManager.getPackageInfo(context.packageName, 0)
         val info = context.packageManager.getApplicationInfo(context.packageName, 0)
         val file = java.io.File(info.sourceDir)
-        val installed = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
-            .format(java.util.Date(file.lastModified()))
+        val installed = formatLocalTimestamp(file.lastModified())
         "包名：${context.packageName}\nversionName：${pkg.versionName}\nversionCode：${pkg.versionCode}\n" +
             "APK 大小：${file.length()} 字节\n安装时间：$installed"
     }.getOrElse { "读取 APK 信息失败：" + it.javaClass.simpleName }
@@ -131,7 +130,7 @@ internal object DiagnosticsBundle {
     }
 
     private suspend fun state(context: Context, root: Boolean): String = buildString {
-        append("生成时间：").append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date())).append('\n')
+        append("生成时间：").append(formatLocalTimestamp(System.currentTimeMillis())).append('\n')
         append("Eta 版本：").append(versionName(context)).append('\n')
         append("包名：").append(context.packageName).append('\n')
         append("Android：").append(Build.VERSION.RELEASE).append("（SDK ").append(Build.VERSION.SDK_INT).append("）\n")

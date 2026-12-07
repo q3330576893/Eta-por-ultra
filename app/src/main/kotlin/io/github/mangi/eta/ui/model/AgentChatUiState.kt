@@ -254,14 +254,6 @@ data class TokenUsageUi(
     val cacheReadTokens: Int?
         get() = cachedTokens?.takeIf { it > 0 }
 
-    /** 缓存命中率 = 缓存读取 /（未缓存输入 + 缓存读取）。 */
-    val cacheHitRate: Float?
-        get() {
-            val cached = cacheReadTokens ?: return null
-            val uncached = uncachedInputTokens ?: 0
-            val total = cached + uncached
-            return if (total <= 0) null else cached.toFloat() / total
-        }
 
     /**
      * 生成阶段速度（TPS）：输出 token ÷（本次 run 累计耗时 − 累计首 token 延迟）。
@@ -277,20 +269,7 @@ data class TokenUsageUi(
             return tokens * 1000.0 / (total - ttft).coerceAtLeast(1)
         }
 
-    /** 首 token 平均延迟：本次 run 累计 TTFT ÷ 请求数。 */
-    val firstTokenAverageMs: Long?
-        get() {
-            val total = firstTokenMs?.takeIf { it > 0 } ?: return null
-            val count = requestCount?.takeIf { it > 0 } ?: 1
-            return total / count
-        }
 
-    /** 面板总量：未缓存输入 + 缓存读取 + 输出。 */
-    val totalBilledTokens: Int?
-        get() {
-            val parts = listOfNotNull(uncachedInputTokens, cacheReadTokens, outputTokens)
-            return if (parts.isEmpty()) null else parts.sum()
-        }
 
     val isEmpty: Boolean
         get() = contextTokens == null &&

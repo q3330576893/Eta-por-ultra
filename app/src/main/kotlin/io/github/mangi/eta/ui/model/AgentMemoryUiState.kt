@@ -18,11 +18,6 @@ data class AgentMemoryUiState(
     val maxBytes: Int = AgentMemoryStore.MAX_FILE_BYTES,
     val coreBudgetChars: Int = 8_000,
     val notice: String? = null,
-    /** 2.4 召回自检的查询串；空串表示未发起召回。 */
-    val recallQuery: String = "",
-    /** 2.4 召回结果投影，由 AgentMemoryRepository.search() 的返回经 MemoryRecallProjection 得到。 */
-    val recallResult: MemoryRecallResult? = null,
-    val recallBusy: Boolean = false,
 ) {
     val hasUnsavedChanges: Boolean get() = draft != savedContent
     val canSave: Boolean

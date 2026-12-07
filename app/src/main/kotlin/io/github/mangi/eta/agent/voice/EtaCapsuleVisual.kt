@@ -185,33 +185,6 @@ internal fun EtaCapsuleStatusPill(
     }
 }
 
-/** 分区标题：左侧竖向渐变强调条 + 品牌主色文字。 */
-@Composable
-internal fun EtaCapsuleSectionTitle(
-    text: String,
-    modifier: Modifier = Modifier,
-) {
-    val flow = rememberEtaFlowPhase()
-    androidx.compose.foundation.layout.Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .padding(end = 8.dp)
-                .size(width = 3.dp, height = 16.dp)
-                .drawBehind {
-                    val w = size.width
-                    drawRoundRect(
-                        brush = etaCapsuleVerticalBrush(flow, EtaDesign.Brand.Gradient, size.height),
-                        size = androidx.compose.ui.geometry.Size(w, size.height),
-                        cornerRadius = CornerRadius(w / 2f),
-                    )
-                },
-        )
-        Text(text, color = EtaDesign.Brand.Violet, fontSize = 13.sp)
-    }
-}
 
 private val capsuleDefaultSuggestions = listOf(
     "帮我总结当前屏幕内容",

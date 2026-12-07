@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.30
+
+本区记录第二轮死代码清理与重复代码合并；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.30:start -->
+### v3.5.30
+
+- 死代码清理（第二轮）：删除虚拟屏浮窗 20 个无人引用的成员（保存尺寸、拖拽起点、长按回调等）、6 个死设计令牌、4 组 UI 状态类死属性（缓存命中率、首 token 均值、召回自检态等）、会话窗口 5 个死成员（已装载数、尾部锚点、占位行查询、尾部跟随规则）与巡检模块死预设/死查询。
+- 重复代码合并：LIKE 模式转义三处相同实现合并为统一内部工具 `escapeLikePattern`；诊断包/崩溃报告/行为审计四处相同的时间格式化合并为 `formatLocalTimestamp`。
+- English: Second dead-code sweep: 20 unreferenced float-window members, 6 dead design tokens, 9 dead UI-state properties, 5 dead conversation-window members and dead patrol presets removed; the three identical LIKE-escape copies and four identical timestamp-format copies are merged into shared helpers.
+<!-- eta-release:3.5.30:end -->
+
 ## 本次发布摘要 — v3.5.29
 
 本区记录下线快捷短语功能；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

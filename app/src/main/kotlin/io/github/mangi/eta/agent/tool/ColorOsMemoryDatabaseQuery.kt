@@ -4,6 +4,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteQueryBuilder
 import io.github.mangi.eta.core.ColorOsMemoryBridgeProtocol
+import io.github.mangi.eta.data.escapeLikePattern
 import java.nio.charset.StandardCharsets
 import org.json.JSONArray
 import org.json.JSONObject
@@ -280,9 +281,6 @@ internal object ColorOsMemoryDatabaseQuery {
 
     private fun String.bounded(): String =
         if (length <= MAX_FIELD_CHARS) this else take(MAX_FIELD_CHARS) + "…"
-
-    private fun String.escapeLikePattern(): String =
-        replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     private fun String.sqlIdentifier(): String = quoteColorOsMemoryIdentifier(this)
 

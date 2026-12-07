@@ -120,7 +120,7 @@ internal object BehaviorAudit {
         return buildString {
             append("行为核查（导诊断包时自动生成，不用你盯着看）\n")
             append("生成时间：")
-                .append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+                .append(formatLocalTimestamp(System.currentTimeMillis()))
                 .append('\n')
             append("覆盖天数：").append(days.size)
             if (days.isNotEmpty()) {

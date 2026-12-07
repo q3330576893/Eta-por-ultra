@@ -44,10 +44,6 @@ internal object EtaChatVisuals {
         colors = EtaDesign.Brand.Gradient.map { it.copy(alpha = alpha) },
     )
 
-    /** 冷静渐变（青→靛），用于次要强调。 */
-    fun coolGradient(alpha: Float = 1f): Brush = Brush.linearGradient(
-        colors = EtaDesign.Brand.CoolGradient.map { it.copy(alpha = alpha) },
-    )
 }
 
 /** 品牌渐变描边：卡片、建议卡、状态胶囊共用。 */

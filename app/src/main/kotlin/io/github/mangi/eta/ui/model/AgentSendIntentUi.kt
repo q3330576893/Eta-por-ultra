@@ -20,8 +20,6 @@ internal enum class AgentSendIntent {
     STOP_AND_SEND_NOW,
     ;
 
-    /** 这条语义是否要求中断当前 run（UI 用它决定要不要提示「会停掉正在跑的工具」）。 */
-    val interruptsCurrentRun: Boolean get() = this == STOP_AND_SEND_NOW
 
     companion object {
         /**
@@ -63,6 +61,4 @@ internal data class AgentSendDeliveryUi(
     val content: String = "",
     val index: Int = 0,
 ) {
-    fun movedTo(status: AgentSendDeliveryStatus, detail: String = this.detail): AgentSendDeliveryUi =
-        if (this.status == status && this.detail == detail) this else copy(status = status, detail = detail)
 }

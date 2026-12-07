@@ -100,10 +100,6 @@ internal object VirtualScreenFloatWindow {
     private var suppressed = false
     /** 接管态：浮窗自己铺满整屏，触摸直通；退出时恢复原来的档位。 */
     private var takeoverFull = false
-    private var savedW = 0
-    private var savedH = 0
-    private var savedX = 0
-    private var savedY = 0
     private val dashboardExpanded = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** 凸在窗口上沿外侧的“半圆小帽子”，独立浮层，不被小窗边界裁剪。 */
     private var dotsHat: View? = null
@@ -169,8 +165,6 @@ internal object VirtualScreenFloatWindow {
     private var preCollapseX = 0
     private var preCollapseY = 0
 
-    /** 本次手势是否发生在“最小档”：是则单指只搬窗、点一下放大，不直通灵屏。 */
-    private var miniGesture = false
     private var miniMoved = false
     private var miniDownRawX = 0f
     private var miniDownRawY = 0f
@@ -185,11 +179,6 @@ internal object VirtualScreenFloatWindow {
 
     /** eta14：v2 锚点控制器。非空时以 side+fraction 重投影位置，空则退回旧像素逻辑。 */
     private var placement: VirtualScreenFloatPlacement.Controller? = null
-    /** 拖拽起点（窗口坐标），用于把 UP 落点交给锚点控制器捕获。 */
-    private var dragStartWinX = 0
-    private var dragStartWinY = 0
-    private var dragStartRawX = 0f
-    private var dragStartRawY = 0f
 
     /** 把当前窗口环境喂给锚点控制器；无窗口/环境无效时安全跳过。 */
     private fun updatePlacementEnvironment() {
@@ -257,8 +246,6 @@ internal object VirtualScreenFloatWindow {
     /** 常规大小档：内容短边 160dp，够手指点按，又不占满屏。 */
     private val NORMAL_INNER_DP = 160f
 
-    /** 点一下小窗时切换到的另一档：最小档 + 1/3。 */
-    private val TAP_GROW_SCALE = 4f / 3f
     private val maxWidthDp = 420
 
     /** surface 四周留出的边框宽度（dp，单边），窗口尺寸换算时必须扣掉，否则内容区比例 ≠ 内容比例会出现信箱黑边。 */
@@ -276,7 +263,6 @@ internal object VirtualScreenFloatWindow {
     private var downWinY = 0
     private var dragMoved = false
     private var dotsDragMode = false
-    private val dotsLongPress = Runnable { dotsDragMode = true }
     private var lastTapTime = 0L
     private var lastTapX = 0f
     private var lastTapY = 0f
@@ -400,43 +386,6 @@ internal object VirtualScreenFloatWindow {
                     }
                     syncControl(vsState)
                 }
-        }
-    }
-
-    fun setWindowAlpha(alpha: Float) {
-        windowAlpha = alpha.coerceIn(0.1f, 1.0f)
-        rootView?.alpha = if (takeoverFull || surfaceView?.direct == true) 1f else windowAlpha
-    }
-
-    fun resetWindowConfig() {
-        scope.launch {
-            runCatching {
-                SettingsDataStore.updateSettings {
-                    it.copy(
-                        virtualScreenFloatWindowWidthDp = 0,
-                        virtualScreenFloatWindowHeightDp = 0,
-                        virtualScreenFloatWindowAlpha = 0.85f,
-                        virtualScreenFloatWindowPosX = 16,
-                        virtualScreenFloatWindowPosY = 120,
-                        virtualScreenFloatWindowAnchor = "",
-                    )
-                }
-            }
-            val ctx = context ?: return@launch
-            val d = ctx.resources.displayMetrics.density
-            val short = min(ctx.resources.displayMetrics.widthPixels, ctx.resources.displayMetrics.heightPixels) / d
-            val long = max(ctx.resources.displayMetrics.widthPixels, ctx.resources.displayMetrics.heightPixels) / d
-            curWidthDp = minWidthDp
-            curHeightDp = (curWidthDp * (long / short)).roundToInt()
-            windowAlpha = 0.85f
-            savedFloatWinX = 16; savedFloatWinY = 120
-            // eta14：锚点也一并回到 tombstone，等下一次有效环境再迁移。
-            placement?.reset()
-            rootView?.alpha = if (takeoverFull || surfaceView?.direct == true) 1f else windowAlpha
-            lp?.x = 16; lp?.y = 120
-            innerShortDp = 0f
-            alignToContent()
-            applySize()
         }
     }
 
@@ -846,51 +795,6 @@ internal object VirtualScreenFloatWindow {
         return true
     }
 
-    private fun isMinimalSize(): Boolean {
-        val aspect = contentAspect()
-        val inner = (if (aspect >= 1f) curHeightDp else curWidthDp) - BORDER_DP * 2f
-        // 留 6dp 容差：捏合回最小档时取整误差不会把窗口误判成“常规大小”而放行触控。
-        return inner <= minWidthDp + 6f
-    }
-
-    /** 最小档手势：单指拖动整窗，原地松手就放大；贴到边缘才吸附/折叠。 */
-    private fun onMiniTouch(ev: MotionEvent): Boolean {
-        val p = lp ?: return true
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                miniDownRawX = ev.rawX; miniDownRawY = ev.rawY
-                miniDownWinX = p.x; miniDownWinY = p.y
-                miniMoved = false
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                val dx = (ev.rawX - miniDownRawX).roundToInt()
-                val dy = (ev.rawY - miniDownRawY).roundToInt()
-                if (abs(dx) > 4 || abs(dy) > 4) miniMoved = true
-                if (miniMoved) {
-                    p.x = (miniDownWinX + dx).coerceIn(0, (screenW() - p.width).coerceAtLeast(0))
-                    p.y = (miniDownWinY + dy).coerceIn(0, (screenH() - p.height).coerceAtLeast(0))
-                    runCatching { wm?.updateViewLayout(rootView, p) }
-                    // 小窗拖到边也立刻成气泡。
-                    if (collapseIfAtEdge()) collapsedDuringDrag = true
-                }
-            }
-
-            MotionEvent.ACTION_UP -> {
-                val snapped = collapsedDuringDrag
-                collapsedDuringDrag = false
-                if (!miniMoved) {
-                    cycleSizeTier()
-                } else {
-                    if (!snapped) { if (edgeCollapseEnabled) maybeCollapse() else snapToEdge() }
-                    savedFloatWinX = p.x; savedFloatWinY = p.y
-                    capturePlacementAnchor(p)
-                }
-            }
-        }
-        return true
-    }
-
     private fun onBorderTouch(ev: MotionEvent): Boolean {
         if (collapsed) return onBubbleTouch(ev)
         val p = lp ?: return true
@@ -1193,23 +1097,6 @@ internal object VirtualScreenFloatWindow {
         return false
     }
 
-    /** 一次点击直通到灵屏之后，真机键盘常被系统顺手收掉，这里自动补回来。 */
-    private fun ensureImeAfterTap() {
-        if (collapsed || !imeBridgeOn) return
-        val now = SystemClock.elapsedRealtime()
-        if (now - imeReassertAt < 800L) return
-        imeReassertAt = now
-        val root = rootView ?: return
-        root.postDelayed({
-            if (rootView !== root || collapsed || !imeBridgeOn) return@postDelayed
-            if (imeVisible) return@postDelayed
-            VscrDiag.line("键盘桥 补弹 可见=false")
-            // 补弹前仍要走一遍“灵屏是否真要键盘”的核对，否则用过一次键盘后，
-            // 任何直通点击都会把真机正在用的键盘抢回来。
-            offerImeBridge()
-        }, 1200L)
-    }
-
     /** 真机键盘没弹出来时，用主屏这块隐形编辑区把系统输入法叫到真机上。 */
     private fun openImeBridge(clean: Boolean = true) {
         val ctx = context ?: return
@@ -1365,11 +1252,6 @@ internal object VirtualScreenFloatWindow {
      * 旧的居中菜单（全屏 / 常规大小 / 键盘 / 关闭）已废弃。
      * 轻点“⋮”（已隐藏）或长按白边框，统一改到「展开/收起底部工具栏」。
      */
-    private fun toggleDashboardToolbar() {
-        if (collapsed) return
-        dashboardExpanded.value = !dashboardExpanded.value
-        VscrDiag.line("仪表盘 工具栏展开=" + dashboardExpanded.value)
-    }
 
     /**
      * 接管：先把控制权收过来（关 AI 注入门、暂停运行时），再把浮窗藏起来，
@@ -1419,20 +1301,6 @@ internal object VirtualScreenFloatWindow {
      * 兜底看护：会话已经不存在，但浮窗还在屏幕上（定格最后一帧）时强制收起。
      * 这类状态机漏更新从外部看不出来，只能靠周期校验兜住。
      */
-    private fun startOrphanWatch() {
-        scope.launch {
-            while (true) {
-                delay(2000)
-                val showing = rootView != null
-                if (!showing) continue
-                if (takeoverFull) continue
-                if (!VirtualScreenSession.isActive()) {
-                    VscrDiag.line("浮窗兜底 会话已结束，收起浮窗")
-                    hide()
-                }
-            }
-        }
-    }
 
     private fun attachDashboard(root: FrameLayout, display: VirtualDisplayInfo) {
         val ctx = context ?: return
@@ -1536,14 +1404,6 @@ internal object VirtualScreenFloatWindow {
         sendTouch("cancel", lastTouchX, lastTouchY)
     }
 
-    /** 用户一碰画面就抢占控制权：先关 AI 的门，再让这一下照常直通。 */
-    private fun preemptForUser() {
-        val store = controlStore ?: return
-        if (store.state.value.mode == AgentControlMode.AI_RUNNING) {
-            store.dispatch(DashboardEvent.UserPressedContent)
-        }
-    }
-
     /** 会话状态 → 仪表盘状态：只在阶段切换时发事件，别每帧都改。 */
     private fun syncControl(vs: VirtualScreenViewerState) {
         val store = controlStore ?: return
@@ -1568,22 +1428,6 @@ internal object VirtualScreenFloatWindow {
         if (vs.taskPhase == VirtualScreenTaskPhase.RUNNING && !step.isNullOrBlank() && step != current.step) {
             store.dispatch(DashboardEvent.StepChanged(step, vs.operations.size, 0))
         }
-    }
-
-    /** 回到“常规大小”（内容短边 160dp）：放大后单指触控才恢复直通。 */
-    private fun restoreNormalSize() {
-        if (collapsed) return
-        val aspect = contentAspect()
-        if (aspect > 0f) {
-            setFromInnerShort(NORMAL_INNER_DP, aspect)
-        } else {
-            val ratio = if (curWidthDp > 0) curHeightDp.toFloat() / curWidthDp else 1f
-            curWidthDp = NORMAL_INNER_DP.roundToInt()
-            curHeightDp = (curWidthDp * ratio).roundToInt().coerceAtLeast(curWidthDp)
-        }
-        applySize()
-        clampToScreen()
-        VscrDiag.line("常规大小 外框=" + curWidthDp + "x" + curHeightDp + "dp")
     }
 
     /**

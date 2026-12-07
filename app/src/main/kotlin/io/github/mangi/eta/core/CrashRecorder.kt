@@ -83,7 +83,7 @@ internal object CrashRecorder {
 
     private fun report(context: Context, thread: Thread, error: Throwable): String = buildString {
         append("时间：")
-            .append(SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()))
+            .append(formatLocalTimestamp(System.currentTimeMillis()))
             .append('\n')
         append("线程：").append(thread.name).append('\n')
         append("异常：").append(error.javaClass.name).append('\n')

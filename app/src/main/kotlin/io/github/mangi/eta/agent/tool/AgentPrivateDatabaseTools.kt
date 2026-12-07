@@ -5,6 +5,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.data.escapeLikePattern
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -68,7 +69,7 @@ internal class AgentPrivateDatabaseTools(
             table = "CLIPBOARD_ITEM",
             columns = listOf("TIME", "CONTENT"),
             selection = query.takeIf(String::isNotBlank)?.let { "CONTENT LIKE ? ESCAPE '\\' COLLATE NOCASE" },
-            selectionArgs = query.takeIf(String::isNotBlank)?.let { arrayOf("%${it.escapeLike()}%") },
+            selectionArgs = query.takeIf(String::isNotBlank)?.let { arrayOf("%${it.escapeLikePattern()}%") },
             order = "TIME DESC",
             limit = limit,
         )
@@ -245,7 +246,6 @@ internal class AgentPrivateDatabaseTools(
         listOf("", "-wal", "-shm", "-journal").forEach { File(snapshot.absolutePath + it).delete() }
     }
 
-    private fun String.escapeLike(): String = replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
     private fun error(code: String, message: String): String = JSONObject().put("ok", false).put("code", code).put("message", message).toString()
     private fun sensitive(content: String) = AgentModelClient.ToolResult(content = content, sensitive = true)

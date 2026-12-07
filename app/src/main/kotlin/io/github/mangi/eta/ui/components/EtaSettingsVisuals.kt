@@ -40,8 +40,6 @@ import top.yukonga.miuix.kmp.basic.Text
 /** 主品牌渐变笔刷：靛蓝 → 紫 → 品红。 */
 internal fun etaBrandBrush(): Brush = Brush.linearGradient(EtaDesign.Brand.Gradient)
 
-/** 冷静渐变笔刷：青 → 靛蓝（用于次要强调、菜单图标底）。 */
-internal fun etaCoolBrush(): Brush = Brush.linearGradient(EtaDesign.Brand.CoolGradient)
 
 /**
  * 偏好项图标的渐变底：给裸图标垫一层其 tint 的浅色渐变圆角方块。
@@ -82,16 +80,6 @@ internal fun EtaStarCoreDot(modifier: Modifier = Modifier, size: Dp = 8.dp) {
     }
 }
 
-/** 分组标题左侧的渐变竖条装饰。 */
-@Composable
-internal fun EtaGradientAccentBar(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .size(width = 3.dp, height = 15.dp)
-            .clip(RoundedCornerShape(1.5.dp))
-            .background(etaBrandBrush()),
-    )
-}
 
 /** 设置首页的玻璃身份卡。高度随文字缩放，不固定横幅高度。 */
 @Composable

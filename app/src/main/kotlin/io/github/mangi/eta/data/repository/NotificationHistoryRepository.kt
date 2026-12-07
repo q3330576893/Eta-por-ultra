@@ -6,6 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
 import org.json.JSONObject
+import io.github.mangi.eta.data.escapeLikePattern
 
 /** 仅在用户授予通知访问后保存有限期通知，内容不进入 Agent 会话持久记录。 */
 internal class NotificationHistoryRepository(context: Context) {
@@ -47,7 +48,7 @@ internal class NotificationHistoryRepository(context: Context) {
         }
         if (query.isNotBlank()) {
             clauses += "(title LIKE ? ESCAPE '\\' OR text LIKE ? ESCAPE '\\' OR sub_text LIKE ? ESCAPE '\\')"
-            val pattern = "%${query.escapeLike()}%"
+            val pattern = "%${query.escapeLikePattern()}%"
             repeat(3) { args += pattern }
         }
         val items = JSONArray()
@@ -93,9 +94,6 @@ internal class NotificationHistoryRepository(context: Context) {
     }
 
     private fun String?.bounded(): String? = this?.take(MAX_FIELD_CHARS)
-
-    private fun String.escapeLike(): String =
-        replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
     private class Database(context: Context) : SQLiteOpenHelper(context, DATABASE_NAME, null, 1) {
         override fun onCreate(db: SQLiteDatabase) {

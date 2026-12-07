@@ -86,12 +86,6 @@ internal data class AgentContextUsageUi(
     val usedPercent: Int?
         get() = progress?.let { kotlin.math.round(it * 100.0).toInt() }
 
-    /** 三段构成合计；任一为空按 0 计，全空时为 null（面板不画分段条）。 */
-    val compositionTotal: Int?
-        get() {
-            val parts = listOfNotNull(systemPromptTokens, toolDefinitionTokens, conversationTokens)
-            return if (parts.isEmpty()) null else parts.sum()
-        }
 }
 
 internal object AgentModelPickerProjector {
@@ -164,9 +158,6 @@ internal object AgentModelPickerProjector {
         )
     }
 
-    /** 展开成所有可选模型，供对比勾选校验：只有真正可用的模型才能进对比。 */
-    fun availableOptions(state: AgentModelPickerUiState): List<AgentModelOptionUi> =
-        state.providerGroups.flatMap { it.models }
 
     /**
      * 切换一个模型的对比勾选：已选则移除，未选则追加；超过 [AgentModelPickerUiState.MAX_COMPARE_MODELS]

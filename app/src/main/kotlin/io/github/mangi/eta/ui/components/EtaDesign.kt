@@ -25,7 +25,6 @@ internal object EtaDesign {
         val MD: Dp = 16.dp
         val LG: Dp = 24.dp
         val XL: Dp = 28.dp
-        val Capsule: Dp = 50.dp
     }
 
     /** 8dp 基准的间距节奏。 */
@@ -35,7 +34,6 @@ internal object EtaDesign {
         val MD: Dp = 12.dp
         val LG: Dp = 16.dp
         val XL: Dp = 24.dp
-        val XXL: Dp = 32.dp
         val EmptyStateVertical: Dp = 40.dp
     }
 
@@ -59,14 +57,11 @@ internal object EtaDesign {
         val RowMinHeight: Dp = 52.dp
         val ButtonMinHeight: Dp = 44.dp
         val CardMinHeight: Dp = 136.dp
-        val DividerThickness: Dp = 0.33.dp
     }
 
     /** 卡片内边距，统一节奏。 */
     object Insets {
         val Card = PaddingValues(Space.LG)
-        val ScreenHorizontal = Space.LG
-        val GroupBottom = Space.LG
     }
 
     /**
@@ -84,6 +79,5 @@ internal object EtaDesign {
         val CoolGradient = listOf(Cyan, Indigo)
         /** 发光/高亮只有低透明度，避免刺眼。 */
         const val GlowAlpha = 0.35f
-        const val GlassAlpha = 0.72f
     }
 }

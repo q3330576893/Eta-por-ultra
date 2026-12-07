@@ -49,11 +49,7 @@ data class ConversationWindow(
         }
     }
 
-    /** 已装载条数。 */
-    val loadedCount: Int get() = ids.size
 
-    /** 头部还有多少条未装载（= 顶部占位行覆盖的条数）。 */
-    val unloadedBefore: Int get() = windowStart
 
     /** 尾部还有多少条未装载（= 尾部占位行覆盖的条数）。 */
     val unloadedAfter: Int get() = totalCount - windowEnd
@@ -67,8 +63,6 @@ data class ConversationWindow(
     /** 顶部锚点：窗口里最老一条消息的 id，尾部追加时用它判断可见位置是否被推动。 */
     val headId: String? get() = ids.firstOrNull()
 
-    /** 窗口里最新一条消息的 id。 */
-    val tailId: String? get() = ids.lastOrNull()
 
     /** 消息在会话里的绝对下标；不在窗口内返回 -1（不抛异常，UI 侧按「未装载」处理）。 */
     fun indexOf(id: String): Int {
@@ -87,8 +81,6 @@ data class ConversationWindow(
         }
     }
 
-    /** 占位标记行（不参与内容渲染，只保住列表结构）。 */
-    fun placeholderRows(): List<ConversationRow> = rows().filter { it.placeholder }
 
     fun isEmpty(): Boolean = totalCount == 0 && ids.isEmpty()
 
@@ -162,25 +154,5 @@ data class ConversationWindow(
             return of(pageSize, total, start, totalIds.subList(start, end))
         }
 
-        /**
-         * 尾部追加后的滑动规则：
-         *
-         * - 窗口原本贴着尾部（用户在看最新消息）→ 窗口下界不动、上界跟到新尾部，
-         *   顶部锚点 id 不变，只有新消息出现在下面，可见位置不错乱；
-         * - 窗口停在历史位置 → 窗口一帧不动，只更新 totalCount（尾部占位行变长）。
-         */
-        fun followAppend(
-            totalIds: List<String>,
-            pageSize: Int = DEFAULT_PAGE_SIZE,
-            current: ConversationWindow,
-        ): ConversationWindow {
-            val total = totalIds.size
-            if (total == 0) return empty(pageSize)
-            if (current.isEmpty() || current.ids.isEmpty()) return tail(totalIds, pageSize)
-            val wasAtTail = current.windowEnd >= current.totalCount
-            val end = if (wasAtTail) total else minOf(current.windowEnd, total)
-            val start = minOf(maxOf(0, current.windowStart), end)
-            return of(pageSize, total, start, totalIds.subList(start, end))
-        }
     }
 }

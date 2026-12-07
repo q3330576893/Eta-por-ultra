@@ -38,7 +38,6 @@ internal object DiagnosticsPatrolInterval {
     /** 默认 24 小时。 */
     const val DEFAULT_MINUTES = 24 * 60
 
-    val PRESETS = listOf(5, 10, 30, 60, 180, 360, 720, 1440, 4320, 10080, 43200)
 
     fun normalize(minutes: Int): Int = minutes.coerceIn(MIN_MINUTES, MAX_MINUTES)
 
@@ -489,10 +488,6 @@ internal object DiagnosticsPatrol {
         }
     }
 
-    /** 最近一次巡检结论的文件（给界面用）。 */
-    fun latestReport(): File? = File(BASE_DIR).listFiles()
-        ?.filter { it.isFile && it.name.startsWith(FILE_PREFIX) && it.name.endsWith(REPORT_SUFFIX) }
-        ?.maxByOrNull { it.lastModified() }
 
     fun reports(limit: Int = 20): List<File> = File(BASE_DIR).listFiles()
         ?.filter { it.isFile && it.name.startsWith(FILE_PREFIX) && it.name.endsWith(REPORT_SUFFIX) }
@@ -693,8 +688,7 @@ internal object DiagnosticsPatrol {
         dir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
     }.getOrDefault(0L)
 
-    private fun stamp(millis: Long): String =
-        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(millis))
+    private fun stamp(millis: Long): String = formatLocalTimestamp(millis)
 
     private fun stampFileName(millis: Long): String =
         SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(millis))
