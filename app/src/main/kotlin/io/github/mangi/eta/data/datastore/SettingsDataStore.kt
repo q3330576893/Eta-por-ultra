@@ -91,6 +91,24 @@ internal object SettingsDataStore {
         dataStore.edit { it[SUBAGENT_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
+    private val EXTERNAL_APP_LINK_MEMORY = stringPreferencesKey("external_app_link_memory_v1")
+
+    /** Independent of appearance settings, so updating either never replaces the other. */
+    suspend fun externalAppLinkMemory(): String? {
+        ensureInitialized()
+        return dataStore.data.first()[EXTERNAL_APP_LINK_MEMORY]
+    }
+
+    suspend fun updateExternalAppLinkMemory(transform: (String?) -> String?) {
+        ensureInitialized()
+        dataStore.edit { prefs ->
+            val previous = prefs[EXTERNAL_APP_LINK_MEMORY]
+            val next = transform(previous)
+            if (next == null) prefs.remove(EXTERNAL_APP_LINK_MEMORY)
+            else if (next != previous) prefs[EXTERNAL_APP_LINK_MEMORY] = next
+        }
+    }
+
     private const val STORE_NAME = "eta_settings"
 
     private val SELECTED_PROVIDER_ID = stringPreferencesKey("selected_provider_id")
@@ -162,6 +180,8 @@ internal object SettingsDataStore {
     private val APPEARANCE_PREDICTIVE_BACK_ENABLED =
         booleanPreferencesKey("appearance_predictive_back_enabled")
     private val APPEARANCE_INTERFACE_SCALE = floatPreferencesKey("appearance_interface_scale")
+    private val APPEARANCE_SHOW_MESSAGE_TIME =
+        booleanPreferencesKey("appearance_show_message_time")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -618,6 +638,7 @@ internal object SettingsDataStore {
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: 1f,
+            showMessageTime = this[APPEARANCE_SHOW_MESSAGE_TIME] ?: false,
         ).normalized(),
     )
 
@@ -632,5 +653,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
+        this[APPEARANCE_SHOW_MESSAGE_TIME] = settings.showMessageTime
     }
 }

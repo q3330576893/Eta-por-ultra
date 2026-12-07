@@ -42,6 +42,7 @@ import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.markdown.ExternalAppLinkMemoryResetButton
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Slider
@@ -241,6 +242,15 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     },
                 )
                 EtaPreferenceDivider(hasLeading = false)
+                EtaSwitchPreference(
+                    title = stringResource(R.string.appearance_show_message_time),
+                    summary = stringResource(R.string.appearance_show_message_time_summary),
+                    checked = appearance.showMessageTime,
+                    onCheckedChange = { enabled ->
+                        update { current -> current.copy(showMessageTime = enabled) }
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = false)
                 EtaArrowPreference(
                     title = stringResource(R.string.appearance_interface_scale),
                     summary = stringResource(R.string.appearance_interface_scale_summary),
@@ -273,6 +283,11 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     },
                     holdDownState = showScaleDialog,
                 )
+            }
+        }
+        item(key = "external_app_link_memory_reset") {
+            EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
+                ExternalAppLinkMemoryResetButton(modifier = Modifier.fillMaxWidth())
             }
         }
     }

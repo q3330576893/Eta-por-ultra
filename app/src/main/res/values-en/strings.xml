@@ -173,6 +173,20 @@
   <string name="appearance_swipe_dismiss_summary">Swipe horizontally anywhere on the page to go back</string>
   <string name="appearance_predictive_back">Predictive back gesture</string>
   <string name="appearance_predictive_back_summary">Enable predictive back animations</string>
+  <string name="appearance_show_message_time">Show message time</string>
+  <string name="appearance_show_message_time_summary">Show the send time on each message bubble (HH:mm today, month/day on older messages)</string>
+  <string name="external_app_link_title">Open an external app?</string>
+  <string name="external_app_link_summary">Open the target below only after confirmation. Your reminder choice applies only to this scheme, app and link authority.</string>
+  <string name="external_app_link_target">Target app</string>
+  <string name="external_app_link_ask">Ask every time</string>
+  <string name="external_app_link_day">Skip reminders for 24 hours</string>
+  <string name="external_app_link_always">Don\'t ask again</string>
+  <string name="external_app_link_open">Open app</string>
+  <string name="external_app_link_clear">Clear external app link choices</string>
+  <string name="external_app_link_cleared">External app link choices cleared</string>
+  <string name="external_app_link_no_handler">No app can open this link</string>
+  <string name="external_app_link_failed">Could not open the app. Try again.</string>
+  <string name="external_app_link_memory_failed">This choice was not saved. Confirm again next time.</string>
   <string name="appearance_interface_scale">Interface scale</string>
   <string name="appearance_interface_scale_summary" formatted="false">Adjust the overall display scale (80%–110%)</string>
   <string name="appearance_interface_scale_dialog_title">Interface scale</string>

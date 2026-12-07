@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowRightAlt
-import androidx.compose.material.icons.rounded.WrapText
+import androidx.compose.material.icons.automirrored.rounded.WrapText
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
@@ -104,7 +104,9 @@ internal fun MarkdownContent(
     val scope = remember(style, reveal, highlight, onTaskToggle, codeWrap) {
         MarkdownRenderScope(style, reveal, highlight, onTaskToggle, codeWrap)
     }
-    MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
+    ExternalAppLinkHandler {
+        MarkdownBlockColumn(blocks = document.blocks, scope = scope, compact = false, modifier = modifier)
+    }
 }
 
 @Immutable
@@ -358,7 +360,7 @@ private fun MarkdownCodeBlock(block: MarkdownCode, scope: MarkdownRenderScope) {
                 minHeight = 30.dp,
             ) {
                 Icon(
-                    imageVector = if (wrap) Icons.Rounded.WrapText else Icons.AutoMirrored.Rounded.ArrowRightAlt,
+                    imageVector = if (wrap) Icons.AutoMirrored.Rounded.WrapText else Icons.AutoMirrored.Rounded.ArrowRightAlt,
                     contentDescription = stringResource(
                         if (wrap) R.string.markdown_code_nowrap else R.string.markdown_code_wrap,
                     ),

@@ -95,6 +95,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentSkillCommandPromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
@@ -237,6 +238,8 @@ internal fun ChatMessageItem(
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
     /** 非空时才在卡片末尾出现「新建分支」；工作过程里的中间条目传 null。 */
     onForkMessage: ((String) -> Unit)? = null,
+    /** 统一读取外观设置，工作过程和悬浮会话同样遵循时间开关。 */
+    showMessageTime: Boolean = LocalAppearanceSettings.current.showMessageTime,
 ) {
     when (message) {
         is UserMessageUi -> {
@@ -251,6 +254,7 @@ internal fun ChatMessageItem(
                 actionsEnabled = actionAvailability.canCopy,
                 mutationActionsEnabled = actionAvailability.canMutate,
                 isEditing = isEditing,
+                showMessageTime = showMessageTime,
                 onEdit = { onEditMessage(message.id) },
                 onDelete = { onDeleteMessage(message.id) },
                 onFork = onForkMessage?.let { callback -> { callback(message.id) } },
@@ -274,6 +278,7 @@ internal fun ChatMessageItem(
             onEdit = { onEditMessage(message.id) },
             onSelectCandidate = { onSelectReplyCandidate(message.id, it) },
             onFork = onForkMessage?.let { callback -> { callback(message.id) } },
+            showMessageTime = showMessageTime,
             modifier = modifier,
         )
         is SystemNoticeMessageUi -> if (
@@ -316,6 +321,7 @@ internal fun ChatMessageItem(
                 messageActionsEnabled = messageActionsEnabled,
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },
+                showMessageTime = showMessageTime,
                 modifier = modifier,
             )
         }
@@ -356,6 +362,7 @@ private fun UserMessageBubble(
     actionsEnabled: Boolean,
     isEditing: Boolean,
     mutationActionsEnabled: Boolean = actionsEnabled,
+    showMessageTime: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onFork: (() -> Unit)? = null,
@@ -584,6 +591,7 @@ private fun UserMessageBubble(
             onEdit = onEdit,
             onDelete = onDelete,
             createdAt = message.createdAt,
+            showMessageTime = showMessageTime,
             onFork = onFork,
         )
     }
@@ -599,6 +607,7 @@ private fun UserMessageActionRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     createdAt: Long = 0L,
+    showMessageTime: Boolean,
     onFork: (() -> Unit)? = null,
 ) {
     Row(
@@ -644,7 +653,9 @@ private fun UserMessageActionRow(
                 )
             }
         }
-        MessageTimestampLabel(createdAt)
+        if (showMessageTime) {
+            MessageTimestampLabel(createdAt)
+        }
     }
 }
 
@@ -773,6 +784,7 @@ private fun AgentMessageBlock(
     onEdit: () -> Unit = {},
     onSelectCandidate: (Int) -> Unit = {},
     onFork: (() -> Unit)? = null,
+    showMessageTime: Boolean,
     modifier: Modifier = Modifier,
 ) {
     @Suppress("DEPRECATION")
@@ -1007,8 +1019,8 @@ private fun AgentMessageBlock(
                         )
                     }
                     val showCandidateSwitcher = message.characterEditable && message.candidateCount > 1
-                    val timestampLabel = remember(message.createdAt) {
-                        formatMessageTimestamp(message.createdAt)
+                    val timestampLabel = remember(message.createdAt, showMessageTime) {
+                        if (showMessageTime) formatMessageTimestamp(message.createdAt) else null
                     }
                     if (onFork != null || timestampLabel != null) {
                         // 候选切换器也要抢同一段右侧留白，两者同时出现时不重复占位。
@@ -1023,7 +1035,7 @@ private fun AgentMessageBlock(
                                 )
                             }
                         }
-                        timestampLabel?.let { label ->
+                        if (timestampLabel != null) {
                             MessageTimestampLabel(message.createdAt, Modifier.padding(start = 6.dp, end = 2.dp))
                         }
                     }

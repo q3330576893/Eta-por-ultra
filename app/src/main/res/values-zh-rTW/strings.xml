@@ -173,6 +173,20 @@
   <string name="appearance_swipe_dismiss_summary">在頁面任意位置橫移即可返回上一頁</string>
   <string name="appearance_predictive_back">預測性返回手勢</string>
   <string name="appearance_predictive_back_summary">啟用預測性返回動畫效果</string>
+  <string name="appearance_show_message_time">顯示訊息時間</string>
+  <string name="appearance_show_message_time_summary">在每則訊息氣泡上顯示傳送時間（當天顯示時分，跨天顯示月日）</string>
+  <string name="external_app_link_title">開啟外部應用程式？</string>
+  <string name="external_app_link_summary">確認後才會開啟下方目標。提醒選擇只對此通訊協定、目標應用程式和連結站點生效。</string>
+  <string name="external_app_link_target">目標應用程式</string>
+  <string name="external_app_link_ask">每次詢問</string>
+  <string name="external_app_link_day">24 小時內不再提醒</string>
+  <string name="external_app_link_always">不再提示</string>
+  <string name="external_app_link_open">確認開啟</string>
+  <string name="external_app_link_clear">清除所有外部應用程式跳轉記憶</string>
+  <string name="external_app_link_cleared">已清除外部應用程式跳轉記憶</string>
+  <string name="external_app_link_no_handler">沒有可開啟此連結的應用程式</string>
+  <string name="external_app_link_failed">外部應用程式開啟失敗，請重試</string>
+  <string name="external_app_link_memory_failed">本次操作未記憶，請下次重新確認</string>
   <string name="appearance_interface_scale">介面縮放</string>
   <string name="appearance_interface_scale_summary" formatted="false">調整全域顯示比例（80%–110%）</string>
   <string name="appearance_interface_scale_dialog_title">介面縮放</string>

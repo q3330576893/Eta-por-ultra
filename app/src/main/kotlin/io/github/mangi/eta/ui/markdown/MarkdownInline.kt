@@ -354,7 +354,7 @@ internal class MarkdownInlineBuilder(
         fallback: ASTNode,
         state: LineState,
     ) {
-        val safeUrl = url?.let(::safeLinkUrl)
+        val safeUrl = url?.let(::markdownLinkUrl)
         val label: AnnotatedString.Builder.() -> Unit = {
             if (textNode != null) {
                 appendNodes(
@@ -377,7 +377,7 @@ internal class MarkdownInlineBuilder(
 
     private fun AnnotatedString.Builder.appendUrl(raw: String) {
         val url = if (raw.startsWith("www.", ignoreCase = true)) "https://$raw" else raw
-        val safeUrl = safeLinkUrl(url)
+        val safeUrl = markdownLinkUrl(url)
         if (safeUrl == null) append(raw) else withLink(linkAnnotation(safeUrl)) { append(raw) }
     }
 
@@ -387,7 +387,7 @@ internal class MarkdownInlineBuilder(
         val alt = link?.child(MarkdownElementTypes.LINK_TEXT)?.text()?.removeSurrounding("[", "]").orEmpty()
         val destination = link?.child(MarkdownElementTypes.LINK_DESTINATION)?.text()?.removeSurrounding("<", ">")
         val label = alt.ifBlank { destination.orEmpty() }
-        val safeUrl = destination?.let(::safeLinkUrl)
+        val safeUrl = destination?.let(::markdownLinkUrl)
         if (safeUrl == null) append(label) else withLink(linkAnnotation(safeUrl)) { append(label) }
         state.atLineStart = false
     }
@@ -450,7 +450,10 @@ internal class MarkdownInlineBuilder(
 
 internal fun ASTNode.child(type: IElementType): ASTNode? = children.firstOrNull { it.type == type }
 
-/** 只放行明确安全的协议；其他 scheme 作为普通文字显示，不交给系统打开。 */
+/** Standard URLs retain their existing handler; app URLs require the confirmation flow. */
+internal fun markdownLinkUrl(url: String): String? = safeLinkUrl(url) ?: ExternalAppLink.parse(url)?.url
+
+/** Only standard protocols are delegated directly to the host UriHandler. */
 internal fun safeLinkUrl(url: String): String? {
     val trimmed = url.trim()
     val scheme = trimmed.substringBefore(':', missingDelimiterValue = "").lowercase()

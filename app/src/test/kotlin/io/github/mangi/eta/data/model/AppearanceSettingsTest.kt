@@ -1,5 +1,7 @@
 package io.github.mangi.eta.data.model
 
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,7 +17,27 @@ class AppearanceSettingsTest {
         assertTrue(settings.blurEnabled)
         assertTrue(settings.swipeDismissEnabled)
         assertTrue(settings.predictiveBackEnabled)
+        assertFalse(settings.showMessageTime)
         assertEquals(DEFAULT_INTERFACE_SCALE, settings.interfaceScale)
+    }
+
+    @Test
+    fun legacyAppearanceAndBackupJsonDefaultToHiddenTimestamps() {
+        val appearance = Json.decodeFromString<AppearanceSettings>("{}")
+        val settings = Json.decodeFromString<Settings>("{\"appearance\":{\"interfaceScale\":0.9}}")
+
+        assertFalse(appearance.showMessageTime)
+        assertFalse(settings.appearance.showMessageTime)
+        assertEquals(0.9f, settings.appearance.interfaceScale)
+    }
+
+    @Test
+    fun enabledMessageTimeSurvivesNormalizationAndBackupJson() {
+        val appearance = AppearanceSettings(showMessageTime = true, interfaceScale = 5f).normalized()
+        val restored = Json.decodeFromString<Settings>(Json.encodeToString(Settings(appearance = appearance)))
+
+        assertTrue(restored.appearance.showMessageTime)
+        assertEquals(MAX_INTERFACE_SCALE, restored.appearance.interfaceScale)
     }
 
     @Test

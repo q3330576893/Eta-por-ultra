@@ -27,6 +27,7 @@ class AppearanceSettingsRepositoryTest {
             monetEnabled = true,
             accentColor = AppearanceAccentColor.TEAL,
             interfaceScale = 0.9f,
+            showMessageTime = true,
         )
 
         try {
@@ -44,6 +45,23 @@ class AppearanceSettingsRepositoryTest {
             assertEquals(providerId, after.selectedProviderId)
             assertEquals(modelId, after.selectedModelId)
             assertEquals(false, after.memoryEnabled)
+        } finally {
+            SettingsDataStore.updateSettings { before }
+        }
+    }
+
+    @Test
+    fun messageTimeTogglePersistsAcrossBothSettingsUpdatePaths() = runBlocking {
+        val before = SettingsDataStore.settings()
+        try {
+            AppearanceSettingsRepository.update { it.copy(showMessageTime = true) }
+            assertEquals(true, AppearanceSettingsRepository.settingsFlow().first().showMessageTime)
+            SettingsDataStore.updateSettings { it.copy(memoryEnabled = !before.memoryEnabled) }
+            assertEquals(true, AppearanceSettingsRepository.settings().showMessageTime)
+
+            AppearanceSettingsRepository.update { it.copy(showMessageTime = false) }
+            assertEquals(false, AppearanceSettingsRepository.settingsFlow().first().showMessageTime)
+            assertEquals(!before.memoryEnabled, SettingsDataStore.settings().memoryEnabled)
         } finally {
             SettingsDataStore.updateSettings { before }
         }

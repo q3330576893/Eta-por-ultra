@@ -18,6 +18,8 @@ data class AppearanceSettings(
     val swipeDismissEnabled: Boolean = true,
     val predictiveBackEnabled: Boolean = true,
     val interfaceScale: Float = DEFAULT_INTERFACE_SCALE,
+    /** 是否在消息气泡上显示发送时间；默认关闭，老数据无损兼容。 */
+    val showMessageTime: Boolean = false,
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),

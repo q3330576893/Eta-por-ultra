@@ -91,6 +91,19 @@ class AgentHomeCallerContractTest {
     }
 
     @Test
+    fun messageTimeUsesTheSharedAppearanceSettingForEveryMessageKind() {
+        val item = source("ui/components/ChatMessageItem.kt")
+        assertTrue(item.contains("showMessageTime: Boolean = LocalAppearanceSettings.current.showMessageTime"))
+        assertEquals(4, Regex("showMessageTime = showMessageTime").findAll(item).count())
+        assertTrue(item.contains("if (showMessageTime) {\n            MessageTimestampLabel(createdAt)"))
+        assertTrue(item.contains("if (showMessageTime) formatMessageTimestamp(message.createdAt) else null"))
+
+        val appearance = source("ui/AppearanceSettingsScreen.kt")
+        assertTrue(appearance.contains("checked = appearance.showMessageTime"))
+        assertTrue(appearance.contains("current.copy(showMessageTime = enabled)"))
+    }
+
+    @Test
     fun actualSettingsAndTargetCallersCarryTransientPayloadToRealConsumers() {
         val root = source("ui/app/AgentAppRoot.kt")
         val settings = root.substringAfter("SettingsScreen(").substringBefore("entry<AppRoute.ConversationCategories>")
@@ -111,6 +124,7 @@ class AgentHomeCallerContractTest {
         val file = generateSequence(start) { it.parentFile }
             .map { File(it, relative) }.firstOrNull(File::isFile)
         requireNotNull(file) { "Repository source missing: $relative" }
-        return file.readText()
+        // 源码在 Windows 检出下是 CRLF；契约断言按 LF 书写，这里统一换行符。
+        return file.readText().replace("\r\n", "\n").replace('\r', '\n')
     }
 }

@@ -1,5 +1,18 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.31
+
+本区记录消息时间显示开关与聊天外部应用跳转；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.31:start -->
+### v3.5.31
+
+- 消息时间开关：外观设置新增「显示消息时间」（默认关闭）。开启后用户消息与助手消息气泡都显示发送时间，当天显示时分、跨天显示月日，合成系统提示与工作过程消息同步遵循；关闭时完全不渲染时间标签，长会话不额外计算。
+- 聊天外部应用跳转：消息里的 `pinduoduo://` 一类应用协议链接现在可点击。点击只弹出确认卡片，列出可处理该链接的应用与「每次询问／24 小时免提醒／不再提示」三档记忆；记忆按协议＋应用＋链接站点三元组隔离，24 小时档到期自动失效，时钟回拨会作废全部记忆，打开失败不会写入记忆。`javascript:`、`data:`、`file:`、`content:`、`intent:` 与 `eta-*` 等内部协议一律不进入该流程，普通 http/https/mailto 链接行为不变。
+- 设置页可随时「清除所有外部应用跳转记忆」，无需等下一次点击。
+- English: Message-time toggle (off by default) shows send times on every bubble, with same-day HH:mm and older month/day labels; chat links with app schemes (e.g. `pinduoduo://`) now open through a confirmation card offering ask / 24-hour / always memory scoped to scheme + app + link host, expiring automatically, invalidated by clock rollback, never written on failure, and blocked for internal or executable schemes; a settings entry clears every remembered grant.
+<!-- eta-release:3.5.31:end -->
+
 ## 本次发布摘要 — v3.5.30
 
 本区记录第二轮死代码清理与重复代码合并；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
