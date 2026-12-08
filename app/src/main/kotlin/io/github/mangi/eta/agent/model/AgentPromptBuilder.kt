@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.prompt.PromptCustomization
 import io.github.mangi.eta.agent.prompt.PromptCustomizationMode
+import io.github.mangi.eta.agent.prompt.PromptVariables
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
@@ -54,7 +55,7 @@ internal object AgentPromptBuilder {
         customization: PromptCustomization = PromptCustomization(),
     ): JSONArray {
         val messages = JSONArray()
-        val custom = customization.takeIf { it.active }
+        val custom = customization.takeIf { it.active }?.let { PromptVariables.apply(it, config.model) }
         val basePrompt = custom?.baseSystemPrompt?.takeIf { it.isNotBlank() } ?: config.systemPrompt
         if (LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT) {
             // 纯聊天档：不声明工具、不注入记忆与技能索引，避免模型去调用不存在的工具。

@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.35
+
+本区记录自定义提示词的变量替换；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.35:start -->
+### v3.5.35
+
+- 提示词变量：自定义提示词（基础系统提示、人格名称与语气、追加指令）里可以写 `{{model}}`、`{{date}}`、`{{time}}`、`{{datetime}}`，每轮生成前按当前模型与本地时间展开；未知的 `{{...}}` 原样保留，不会误伤自己写的模板语法。编辑器在系统提示词下方给出变量说明。
+- 前缀缓存提示：`{{model}}` 与 `{{date}}` 在同一天内保持稳定；写了 `{{time}}` 或 `{{datetime}}` 的提示词每轮都会产生新的系统提示前缀，服务商的提示词缓存命中率会下降，说明里已注明。
+- English: custom prompts (base system prompt, persona name and style, appended instructions) support `{{model}}`, `{{date}}`, `{{time}}` and `{{datetime}}`, expanded from the current model and local time before each run; unknown `{{...}}` placeholders stay untouched so hand-written template syntax is preserved, and the editor shows the variable list under the system-prompt field. `{{model}}` and `{{date}}` stay stable within a day, while `{{time}}`/`{{datetime}}` change the system-prompt prefix every turn and therefore lower provider prompt-cache hit rates, as the hint states.
+<!-- eta-release:3.5.35:end -->
+
 ## 本次发布摘要 — v3.5.34
 
 本区记录生成期间屏幕常亮；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

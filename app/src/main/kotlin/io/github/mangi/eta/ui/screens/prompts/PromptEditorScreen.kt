@@ -329,6 +329,7 @@ internal fun PromptEditorScreen(
                         label = stringResource(R.string.prompt_studio_base_prompt),
                         value = base,
                         onValueChange = { base = it },
+                        hint = stringResource(R.string.prompt_studio_variable_hint),
                     )
                     PromptTextField(
                         label = stringResource(R.string.prompt_studio_persona_name),

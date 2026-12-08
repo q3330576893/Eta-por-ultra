@@ -38,6 +38,7 @@ internal fun PromptTextField(
     value: String,
     onValueChange: (String) -> Unit,
     singleLine: Boolean = false,
+    hint: String? = null,
 ) {
     val context = LocalContext.current
     // 长文本默认折叠：编辑器里摊开两千字会把页面拉成一条，滚都滚不动。
@@ -73,6 +74,14 @@ internal fun PromptTextField(
                 label = label,
                 modifier = Modifier.fillMaxWidth().heightIn(max = MAX_EDITOR_HEIGHT),
                 singleLine = singleLine,
+            )
+        }
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(top = 6.dp),
             )
         }
         Row(modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {

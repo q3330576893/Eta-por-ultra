@@ -2152,6 +2152,7 @@
   <string name="prompt_snapshot_tools_summary">%1$d tools · %2$d characters in descriptions</string>
   <string name="prompt_studio_append">Additional instructions</string>
   <string name="prompt_studio_base_prompt">System prompt</string>
+  <string name="prompt_studio_variable_hint">Variables: {{model}} current model, {{date}} today, {{time}} current time, {{datetime}} date and time, replaced before each run. Including {{time}} changes the system prompt every turn and lowers prompt-cache hit rates.</string>
   <string name="prompt_studio_conflict_banner">%1$d notices · %2$d blocking</string>
   <string name="prompt_studio_conflict_collapse">Collapse</string>
   <string name="prompt_studio_conflict_expand">Tap to view</string>

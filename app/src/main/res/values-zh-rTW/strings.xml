@@ -2131,6 +2131,7 @@
   <string name="prompt_snapshot_tools_summary">%1$d 個工具 · 描述共 %2$d 字</string>
   <string name="prompt_studio_append">追加指令</string>
   <string name="prompt_studio_base_prompt">系統提示詞</string>
+  <string name="prompt_studio_variable_hint">可用變數：{{model}} 目前模型、{{date}} 當天日期、{{time}} 目前時間、{{datetime}} 日期加時間，生成前自動替換。含 {{time}} 會讓系統提示每輪變化，服務商的提示詞快取命中率會下降。</string>
   <string name="prompt_studio_conflict_banner">%1$d 條提示 · 其中 %2$d 條為阻斷級</string>
   <string name="prompt_studio_conflict_collapse">收起</string>
   <string name="prompt_studio_conflict_expand">點開檢視</string>
