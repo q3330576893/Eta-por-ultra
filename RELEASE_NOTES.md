@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.36
+
+本区记录单条消息换模型重答；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.36:start -->
+### v3.5.36
+
+- 换模型重答：回答下方多出一个切换模型按钮，点开是带搜索与服务商筛选的模型面板；选中后这条回答会用你挑的模型重新生成，其余对话保持原样。会话本身绑定的模型不会被改掉——只想让某一条换个模型试试时，不必先切换全局模型再切回来。
+- 与重答共用同一套确认：会覆盖后续对话的重答仍然先弹出确认，写明将被影响的轮数；模型选择不会绕过这道确认。中途取消模型面板、或当前正在流式生成时，入口保持禁用，不会留下半截状态。
+- English: each assistant reply now offers a switch-model button that opens the same searchable, provider-filtered model sheet used by the input bar; picking a model regenerates that single reply with it while the conversation keeps its own bound model, so trying another model on one answer no longer means switching globally and switching back. It reuses the existing regenerate confirmation, including the warning that later turns will be dropped, and the entry stays disabled while streaming or when the sheet is dismissed.
+<!-- eta-release:3.5.36:end -->
+
 ## 本次发布摘要 — v3.5.35
 
 本区记录自定义提示词的变量替换；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

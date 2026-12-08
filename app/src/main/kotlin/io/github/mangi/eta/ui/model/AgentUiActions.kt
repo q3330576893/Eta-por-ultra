@@ -56,6 +56,8 @@ sealed interface AgentHomeAction {
     data object DismissAgentCommandConfirm : AgentHomeAction
     data class DeleteMessage(val id: String) : AgentHomeAction
     data class RegenerateMessage(val id: String) : AgentHomeAction
+    /** 换一个模型重答这一条：先选模型，再走与重答相同的确认流程。 */
+    data class RegenerateMessageWithModel(val id: String) : AgentHomeAction
     data class SelectReplyCandidate(val id: String, val index: Int) : AgentHomeAction
     /** 以这条消息为分叉点，复制出一条新会话。 */
     data class ForkMessage(val id: String) : AgentHomeAction

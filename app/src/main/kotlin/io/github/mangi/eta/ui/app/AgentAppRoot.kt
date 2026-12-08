@@ -82,6 +82,7 @@ import io.github.mangi.eta.ui.components.ConversationNavigatorSheet
 import io.github.mangi.eta.ui.components.EtaSettingsTheme
 import io.github.mangi.eta.ui.screens.branches.ConversationBranchScreen
 import io.github.mangi.eta.ui.components.MiuixDialogActions
+import io.github.mangi.eta.ui.components.RegenerateWithModelSheet
 import io.github.mangi.eta.ui.model.AgentHomeAction
 import io.github.mangi.eta.ui.model.BranchNodeUi
 import io.github.mangi.eta.ui.model.AgentMemoryAction
@@ -321,6 +322,9 @@ fun AgentAppRoot(
     var conversationExportTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var messageDeleteTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
     var messageRegenerateTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
+    /** 正在为哪条消息挑「换模型重答」用的模型；保留最后一次目标，让退场动画有内容可画。 */
+    var regenerateModelMessageId by remember { mutableStateOf<String?>(null) }
+    var regenerateModelShow by remember { mutableStateOf(false) }
     val conversationExportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("text/markdown"),
     ) { uri ->
@@ -711,6 +715,10 @@ fun AgentAppRoot(
                                         } else if (impact != null) {
                                             messageRegenerateTarget = MessageMutationTarget(action.id, impact.laterTurnCount)
                                         }
+                                    }
+                                    is AgentHomeAction.RegenerateMessageWithModel -> {
+                                        regenerateModelMessageId = action.id
+                                        regenerateModelShow = true
                                     }
                                     is AgentHomeAction.SelectReplyCandidate -> agentState.selectReplyCandidate(action.id, action.index)
                                     is AgentHomeAction.ForkMessage -> agentState.forkConversationFromMessage(action.id)
@@ -1504,15 +1512,38 @@ fun AgentAppRoot(
                 destructive = true,
                 onCancel = { messageRegenerateTarget = null },
                 onConfirm = {
-                    agentState.regenerateMessage(target.messageId)
+                    agentState.regenerateMessage(target.messageId, target.modelId)
                     messageRegenerateTarget = null
                 },
             )
         }
+    }
+
+    if (regenerateModelMessageId != null) {
+        RegenerateWithModelSheet(
+            show = regenerateModelShow,
+            state = agentState.modelPickerState,
+            title = stringResource(R.string.chat_regenerate_with_model_title),
+            onDismissRequest = { regenerateModelShow = false },
+            onModelSelected = { modelId ->
+                regenerateModelShow = false
+                val messageId = regenerateModelMessageId
+                if (messageId != null) {
+                    val impact = agentState.messageRevisionImpact(messageId)
+                    if (agentState.homeState.roleplay != null || impact?.laterTurnCount == 0) {
+                        agentState.regenerateMessage(messageId, modelId)
+                    } else if (impact != null) {
+                        messageRegenerateTarget = MessageMutationTarget(messageId, impact.laterTurnCount, modelId)
+                    }
+                }
+            },
+        )
     }
 }
 
 private data class MessageMutationTarget(
     val messageId: String,
     val laterTurnCount: Int,
+    /** 非空表示这一轮改用指定模型重答。 */
+    val modelId: String? = null,
 )

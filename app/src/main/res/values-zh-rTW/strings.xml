@@ -535,6 +535,8 @@
   <string name="ui_reload_5982c4">重新載入</string>
   <string name="ui_regenerate_2e1905">重新產生</string>
   <string name="ui_regenerate_reply_84a7d9">重新產生回覆</string>
+  <string name="chat_regenerate_with_model">換個模型重答</string>
+  <string name="chat_regenerate_with_model_title">選擇重答模型</string>
   <string name="ui_reset_built_in_configuration_35b6ec">重設內建設定</string>
   <string name="ui_reset_browser_session_791b36">重設瀏覽器對話</string>
   <string name="ui_lock_screen_evokes_automatic_voice_input_1cde18">鎖屏喚起自動語音輸入</string>

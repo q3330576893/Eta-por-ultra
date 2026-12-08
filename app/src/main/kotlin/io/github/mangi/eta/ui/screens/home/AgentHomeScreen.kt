@@ -97,6 +97,7 @@ internal fun AgentHomeScreen(
     val onDismissInterruptedRun = remember(onAction) { { onAction(AgentHomeAction.DismissInterruptedRun) } }
     val onDeleteMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.DeleteMessage(id)) } }
     val onRegenerateMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.RegenerateMessage(id)) } }
+    val onRegenerateWithModel = remember(onAction) { { id: String -> onAction(AgentHomeAction.RegenerateMessageWithModel(id)) } }
     val onSelectReplyCandidate = remember(onAction) { { id: String, index: Int -> onAction(AgentHomeAction.SelectReplyCandidate(id, index)) } }
     val onForkMessage = remember(onAction) { { id: String -> onAction(AgentHomeAction.ForkMessage(id)) } }
     val onOpenNavigator = remember(onAction) { { onAction(AgentHomeAction.OpenConversationNavigator) } }
@@ -170,6 +171,7 @@ internal fun AgentHomeScreen(
             onDismissInterruptedRun = onDismissInterruptedRun,
             onDeleteMessage = onDeleteMessage,
             onRegenerateMessage = onRegenerateMessage,
+            onRegenerateWithModel = onRegenerateWithModel,
             onTranslateMessage = onTranslateMessage,
             messageRatings = messageRatings,
             onRateMessage = onRateMessage,

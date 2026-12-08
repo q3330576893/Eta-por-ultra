@@ -118,6 +118,60 @@ class AgentHomeCallerContractTest {
         assertTrue(model.contains("onSettingsDestinationConsumed = onDestinationConsumed"))
     }
 
+    @Test
+    fun regenerateWithAnotherModelOnlyOverridesTheRunAndKeepsTheConversationBinding() {
+        val state = source("ui/app/AgentAppState.kt")
+        // 重答入口接受一次性模型覆盖。
+        assertTrue(state.contains("fun regenerateMessage(messageId: String, modelId: String? = null)"))
+        assertTrue(state.contains("modelIdOverride: String? = null"))
+        // 解析顺序：图片冻结条目 > 本轮覆盖 > 会话当前模型。
+        assertTrue(
+            state.contains(
+                "val runModelId = imageConfig?.modelEntryId?.takeIf(String::isNotBlank)\n" +
+                    "            ?: modelIdOverride?.takeIf(String::isNotBlank)\n" +
+                    "            ?: state.effectiveModelId",
+            ),
+        )
+        // 覆盖只作用于本次运行：会话绑定保持原值，避免「换一次」变成「换整段对话」。
+        assertTrue(
+            state.contains(
+                "modelId = if (modelIdOverride.isNullOrBlank()) runModelId else state.modelId,",
+            ),
+        )
+        assertEquals(
+            2,
+            Regex(Regex.escape("modelIdOverride = modelId")).findAll(state).count(),
+        )
+
+        // 动作、Root 分发、模型面板与确认弹窗共用同一条链路。
+        val root = source("ui/app/AgentAppRoot.kt")
+        assertTrue(root.contains("is AgentHomeAction.RegenerateMessageWithModel -> {"))
+        assertTrue(root.contains("regenerateModelMessageId = action.id"))
+        assertTrue(root.contains("regenerateModelShow = true"))
+        assertTrue(root.contains("RegenerateWithModelSheet("))
+        assertTrue(root.contains("show = regenerateModelShow"))
+        assertTrue(root.contains("agentState.regenerateMessage(messageId, modelId)"))
+        assertTrue(root.contains("agentState.regenerateMessage(target.messageId, target.modelId)"))
+        assertTrue(root.contains("val modelId: String? = null,"))
+
+        // Home 只负责把点击变成动作，Body/Item 只负责把点击传上来。
+        val home = source("ui/screens/home/AgentHomeScreen.kt")
+        assertTrue(home.contains("AgentHomeAction.RegenerateMessageWithModel(id)"))
+        assertTrue(home.contains("onRegenerateWithModel = onRegenerateWithModel"))
+        val body = source("ui/components/AgentChatBody.kt")
+        assertTrue(body.contains("onRegenerateWithModel: ((String) -> Unit)? = null"))
+        // 两处直传（会话正文与消息列表）+ 一处按消息 id 记住的 item 级回调。
+        assertEquals(
+            3,
+            Regex(Regex.escape("onRegenerateWithModel = onRegenerateWithModel")).findAll(body).count(),
+        )
+        assertTrue(body.contains("onRegenerateWithModel = onRegenerateWithModel?.let { callback ->"))
+        val item = source("ui/components/ChatMessageItem.kt")
+        assertTrue(item.contains("onRegenerateWithModel: ((String) -> Unit)? = null"))
+        assertTrue(item.contains("R.string.chat_regenerate_with_model"))
+        assertTrue(item.contains("Icons.Rounded.SwapHoriz"))
+    }
+
     private fun source(path: String): String {
         val relative = "app/src/main/kotlin/io/github/mangi/eta/$path"
         val start = File(System.getProperty("user.dir") ?: ".").absoluteFile

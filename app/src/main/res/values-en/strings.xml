@@ -538,6 +538,8 @@
   <string name="ui_reload_5982c4">Reload</string>
   <string name="ui_regenerate_2e1905">Regenerate</string>
   <string name="ui_regenerate_reply_84a7d9">Regenerate response</string>
+  <string name="chat_regenerate_with_model">Regenerate with another model</string>
+  <string name="chat_regenerate_with_model_title">Choose a model to regenerate</string>
   <string name="ui_reset_built_in_configuration_35b6ec">Reset built-in configuration</string>
   <string name="ui_reset_browser_session_791b36">Reset browser session</string>
   <string name="ui_lock_screen_evokes_automatic_voice_input_1cde18">Start voice input automatically when invoked from the lock screen</string>

@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -229,6 +230,8 @@ internal fun ChatMessageItem(
     onEditMessage: (String) -> Unit = {},
     onDeleteMessage: (String) -> Unit = {},
     onRegenerateMessage: (String) -> Unit = {},
+    /** 非空时在重答按钮旁多给一个「换模型重答」入口；工作过程里的中间条目传 null。 */
+    onRegenerateWithModel: ((String) -> Unit)? = null,
     onTranslateMessage: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     /** 上次翻译使用的目标语言标签（BCP-47），打开对话框时默认选中对应芯片。 */
     initialTranslationLanguage: String? = null,
@@ -271,6 +274,7 @@ internal fun ChatMessageItem(
             messageActionsEnabled = messageActionsEnabled,
             onDelete = { onDeleteMessage(message.id) },
             onRegenerate = { onRegenerateMessage(message.id) },
+            onRegenerateWithModel = onRegenerateWithModel?.let { callback -> { callback(message.id) } },
             onTranslate = onTranslateMessage,
             initialTranslationLanguage = initialTranslationLanguage,
             messageRating = messageRating,
@@ -321,6 +325,7 @@ internal fun ChatMessageItem(
                 messageActionsEnabled = messageActionsEnabled,
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },
+                onRegenerateWithModel = onRegenerateWithModel?.let { callback -> { callback(message.id) } },
                 showMessageTime = showMessageTime,
                 modifier = modifier,
             )
@@ -777,6 +782,7 @@ private fun AgentMessageBlock(
     messageActionsEnabled: Boolean,
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
+    onRegenerateWithModel: (() -> Unit)? = null,
     onTranslate: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     initialTranslationLanguage: String? = null,
     messageRating: Boolean? = null,
@@ -1009,6 +1015,19 @@ private fun AgentMessageBlock(
                             onClick = onRegenerate,
                             enabled = messageActionsEnabled,
                         )
+                    }
+                    if (onRegenerateWithModel != null) {
+                        TooltipBox(
+                            text = stringResource(R.string.chat_regenerate_with_model),
+                            enabled = messageActionsEnabled,
+                        ) {
+                            AnswerActionButton(
+                                icon = Icons.Rounded.SwapHoriz,
+                                contentDescription = stringResource(R.string.chat_regenerate_with_model),
+                                onClick = onRegenerateWithModel,
+                                enabled = messageActionsEnabled,
+                            )
+                        }
                     }
                     TooltipBox(text = stringResource(R.string.ui_delete_3755f5), enabled = messageActionsEnabled) {
                         AnswerActionButton(

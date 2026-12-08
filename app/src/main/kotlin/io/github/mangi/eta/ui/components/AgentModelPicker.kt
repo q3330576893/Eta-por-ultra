@@ -165,6 +165,41 @@ internal fun AgentModelPickerButton(
     }
 }
 
+/**
+ * 「换模型重答」的模型选择面板：复用主模型面板的搜索、服务商筛选与分组，
+ * 但只负责挑一个模型，选中即收起，不改变会话当前绑定的模型。
+ */
+@Composable
+internal fun RegenerateWithModelSheet(
+    show: Boolean,
+    state: AgentModelPickerUiState,
+    title: String,
+    onDismissRequest: () -> Unit,
+    onModelSelected: (String) -> Unit,
+) {
+    // 每次打开换一个 key，搜索词与滚动位置都从头开始。
+    var session by remember { mutableIntStateOf(0) }
+    LaunchedEffect(show) {
+        if (show) session += 1
+    }
+    OverlayBottomSheet(
+        show = show,
+        title = title,
+        onDismissRequest = onDismissRequest,
+        insideMargin = DpSize(0.dp, 0.dp),
+    ) {
+        key(session) {
+            ModelSheetContent(
+                state = state,
+                onModelSelected = { modelId ->
+                    onDismissRequest()
+                    onModelSelected(modelId)
+                },
+            )
+        }
+    }
+}
+
 @Composable
 private fun ModelQuickList(
     state: AgentModelPickerUiState,

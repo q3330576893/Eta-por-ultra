@@ -3251,7 +3251,11 @@ internal class AgentAppState(
         persistConversations()
     }
 
-    fun regenerateMessage(messageId: String) {
+    /**
+     * 重答一条消息。[modelId] 非空时这一轮改用指定模型，会话本身的模型保持不变，
+     * 避免「只想换一次」把整个会话悄悄换掉。
+     */
+    fun regenerateMessage(messageId: String, modelId: String? = null) {
         if (homeState.isStreaming || homeState.messageEdit != null) return
         val conversationId = selectedConversationId ?: return
         if (homeState.roleplay != null) {
@@ -3264,6 +3268,7 @@ internal class AgentAppState(
                     pendingRewrites = homeState.roleplayMessages.pendingRewrites + (runId to messageId),
                 )), homeState.reasoningEffort, operation = AgentRuntimeWire.OP_REWRITE_REPLY,
                 rewriteTargetMessageId = messageId,
+                modelIdOverride = modelId,
             )
             return
         }
@@ -3292,6 +3297,7 @@ internal class AgentAppState(
             messages = homeState.messages.take(boundary.userMessageIndex + 1),
             state = homeState.copy(journal = boundary.journalPrefix),
             reasoningEffort = homeState.reasoningEffort,
+            modelIdOverride = modelId,
         )
     }
 
@@ -3321,16 +3327,21 @@ internal class AgentAppState(
         rewriteTargetMessageId: String? = null,
         resumeContinuation: Boolean = false,
         imageConfig: AgentModelClient.ModelConfig? = null,
+        /** 只对本轮生效的模型覆盖：会话模型保持不变。 */
+        modelIdOverride: String? = null,
     ) {
         runConversationIds[runId] = conversationId
         currentRunId = runId
         // 发送即绑定；图片使用已经通过准入的同一冻结条目，不再解析选择器。
-        val runModelId = imageConfig?.modelEntryId?.takeIf(String::isNotBlank) ?: state.effectiveModelId
+        val runModelId = imageConfig?.modelEntryId?.takeIf(String::isNotBlank)
+            ?: modelIdOverride?.takeIf(String::isNotBlank)
+            ?: state.effectiveModelId
 
         updateConversation(
             conversationId,
             state.copy(
-                modelId = runModelId,
+                // 覆盖模型只在这一次运行里生效，不写回会话，免得「换模型重答」顺手改掉整段对话。
+                modelId = if (modelIdOverride.isNullOrBlank()) runModelId else state.modelId,
                 isStreaming = true,
                 history = if (operation == AgentRuntimeWire.OP_REWRITE_REPLY) state.history else history + listOfNotNull(userHistoryMessage),
                 journal = state.journal.ifEmpty { state.history } + listOfNotNull(userHistoryMessage),
