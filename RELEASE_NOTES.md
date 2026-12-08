@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.34
+
+本区记录生成期间屏幕常亮；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.34:start -->
+### v3.5.34
+
+- 生成期间屏幕常亮：AI 流式回答或上下文压缩进行时，聊天页保持屏幕常亮，长回答不会因为系统息屏而中断；生成结束、离开聊天页或切到别的会话都会立刻恢复系统默认行为，不与灵屏的唤醒锁叠加。外观设置新增开关（默认开启），可随时关闭。
+- 回归覆盖：设置层新增开关默认值、写入与数据流一致性断言，保证偏好读写路径在改动后仍按预期工作。
+- English: The chat screen now keeps the display awake while a reply is streaming or the context is being compacted, so long answers are not cut off by system sleep; the flag is released as soon as generation ends, the page is left or another conversation opens, and it never stacks with the virtual-screen wake lock. A new appearance toggle (on by default) controls it. Regression coverage asserts the toggle default, the write path and flow consistency so the preference plumbing stays verifiable after future changes.
+<!-- eta-release:3.5.34:end -->
+
 ## 本次发布摘要 — v3.5.33
 
 本区记录静态 Markdown 文档缓存统一；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

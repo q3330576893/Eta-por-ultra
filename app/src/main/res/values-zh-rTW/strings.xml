@@ -175,6 +175,8 @@
   <string name="appearance_predictive_back_summary">啟用預測性返回動畫效果</string>
   <string name="appearance_show_message_time">顯示訊息時間</string>
   <string name="appearance_show_message_time_summary">在每則訊息氣泡上顯示傳送時間（當天顯示時分，跨天顯示月日）</string>
+  <string name="appearance_keep_screen_on">生成時螢幕常亮</string>
+  <string name="appearance_keep_screen_on_summary">AI 生成回覆期間保持螢幕常亮，長回答不會中途熄屏</string>
   <string name="external_app_link_title">開啟外部應用程式？</string>
   <string name="external_app_link_summary">確認後才會開啟下方目標。提醒選擇只對此通訊協定、目標應用程式和連結站點生效。</string>
   <string name="external_app_link_target">目標應用程式</string>

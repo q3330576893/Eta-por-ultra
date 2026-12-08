@@ -21,7 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
+import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.AppearanceAccentColor
 import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
@@ -62,6 +64,8 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
     var showScaleDialog by remember { mutableStateOf(false) }
     var scaleInput by remember { mutableStateOf("") }
     val blurSupported = isRuntimeShaderSupported()
+    val chatKeepScreenOn by SettingsDataStore.chatKeepScreenOnFlow()
+        .collectAsStateWithLifecycle(initialValue = true)
 
     fun update(transform: (AppearanceSettings) -> AppearanceSettings) {
         coroutineScope.launch {
@@ -248,6 +252,15 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     checked = appearance.showMessageTime,
                     onCheckedChange = { enabled ->
                         update { current -> current.copy(showMessageTime = enabled) }
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = false)
+                EtaSwitchPreference(
+                    title = stringResource(R.string.appearance_keep_screen_on),
+                    summary = stringResource(R.string.appearance_keep_screen_on_summary),
+                    checked = chatKeepScreenOn,
+                    onCheckedChange = { enabled ->
+                        coroutineScope.launch { SettingsDataStore.setChatKeepScreenOn(enabled) }
                     },
                 )
                 EtaPreferenceDivider(hasLeading = false)

@@ -343,6 +343,12 @@ internal fun AgentChatBody(
     var sentFromKeyboard by remember { mutableStateOf(false) }
     var keepBottomAnchored by remember { mutableStateOf(true) }
 
+    // 生成期间保持屏幕常亮（可在外观设置里关闭）：只在流式生成或上下文压缩期间置位，
+    // 结束或离开页面立即还原，避免与灵屏的唤醒锁叠加。
+    val keepScreenOnEnabled by SettingsDataStore.chatKeepScreenOnFlow()
+        .collectAsStateWithLifecycle(initialValue = true)
+    KeepScreenOnWhile(active = keepScreenOnEnabled && (isStreaming || isCompacting))
+
     LaunchedEffect(isStreaming, quickAction?.generation) {
         if ((isStreaming || quickAction != null) && sentFromKeyboard) {
             keyboard?.hide()

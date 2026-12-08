@@ -175,6 +175,8 @@
   <string name="appearance_predictive_back_summary">Enable predictive back animations</string>
   <string name="appearance_show_message_time">Show message time</string>
   <string name="appearance_show_message_time_summary">Show the send time on each message bubble (HH:mm today, month/day on older messages)</string>
+  <string name="appearance_keep_screen_on">Keep screen on while generating</string>
+  <string name="appearance_keep_screen_on_summary">Keep the screen awake while the AI is replying so long answers are not cut off by sleep</string>
   <string name="external_app_link_title">Open an external app?</string>
   <string name="external_app_link_summary">Open the target below only after confirmation. Your reminder choice applies only to this scheme, app and link authority.</string>
   <string name="external_app_link_target">Target app</string>

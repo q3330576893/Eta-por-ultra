@@ -16,6 +16,8 @@ data class Settings(
     val usageBudgetDailyTokens: Int = 0,
     /** 上次 AI 翻译使用的目标语言（BCP-47 标签），下次翻译默认沿用。 */
     val lastTranslationLanguage: String? = null,
+    /** 生成回复期间保持屏幕常亮，避免长回答中途熄屏。 */
+    val chatKeepScreenOn: Boolean = true,
     val autoMemoryEnabled: Boolean = true,
     val autoSkillsEnabled: Boolean = true,
     val virtualScreenEnabled: Boolean = false,

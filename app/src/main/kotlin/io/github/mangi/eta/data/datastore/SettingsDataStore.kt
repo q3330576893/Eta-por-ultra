@@ -123,6 +123,7 @@ internal object SettingsDataStore {
     private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
     private val USAGE_BUDGET_DAILY_TOKENS = intPreferencesKey("usage_budget_daily_tokens")
     private val LAST_TRANSLATION_LANGUAGE = stringPreferencesKey("last_translation_language")
+    private val CHAT_KEEP_SCREEN_ON = booleanPreferencesKey("chat_keep_screen_on")
     private val AUTO_SKILLS_ENABLED = booleanPreferencesKey("auto_skills_enabled")
     private val VIRTUAL_SCREEN_ENABLED = booleanPreferencesKey("virtual_screen_enabled")
     private val VIRTUAL_SCREEN_OFF_ENABLED = booleanPreferencesKey("virtual_screen_off_enabled")
@@ -283,6 +284,7 @@ internal object SettingsDataStore {
             prefs[USAGE_BUDGET_ENABLED] = updated.usageBudgetEnabled
             prefs[USAGE_BUDGET_DAILY_TOKENS] = updated.usageBudgetDailyTokens.coerceAtLeast(0)
             prefs.putOrRemove(LAST_TRANSLATION_LANGUAGE, updated.lastTranslationLanguage?.takeIf { it.isNotBlank() })
+            prefs[CHAT_KEEP_SCREEN_ON] = updated.chatKeepScreenOn
             prefs[AUTO_SKILLS_ENABLED] = updated.autoSkillsEnabled
             prefs[VIRTUAL_SCREEN_ENABLED] = updated.virtualScreenEnabled
             prefs[VIRTUAL_SCREEN_OFF_ENABLED] = updated.virtualScreenOffEnabled
@@ -406,6 +408,9 @@ internal object SettingsDataStore {
     fun lastTranslationLanguageFlow(): Flow<String?> =
         settingsFlow().map { it.lastTranslationLanguage }
 
+    fun chatKeepScreenOnFlow(): Flow<Boolean> =
+        settingsFlow().map { it.chatKeepScreenOn }
+
     fun linuxDistributionFlow(): Flow<String?> {
         ensureInitialized()
         return dataStore.data
@@ -489,6 +494,10 @@ internal object SettingsDataStore {
 
     suspend fun setLastTranslationLanguage(tag: String?) {
         updateSettings { it.copy(lastTranslationLanguage = tag?.takeIf { it.isNotBlank() }) }
+    }
+
+    suspend fun setChatKeepScreenOn(enabled: Boolean) {
+        updateSettings { it.copy(chatKeepScreenOn = enabled) }
     }
 
     /** 消息点赞/点踩集合：{messageId: true/false}，JSON 对象落盘。 */
@@ -579,6 +588,7 @@ internal object SettingsDataStore {
         usageBudgetEnabled = this[USAGE_BUDGET_ENABLED] ?: false,
         usageBudgetDailyTokens = (this[USAGE_BUDGET_DAILY_TOKENS] ?: 0).coerceAtLeast(0),
         lastTranslationLanguage = this[LAST_TRANSLATION_LANGUAGE]?.takeIf { it.isNotBlank() },
+        chatKeepScreenOn = this[CHAT_KEEP_SCREEN_ON] ?: true,
         autoSkillsEnabled = this[AUTO_SKILLS_ENABLED] ?: true,
         virtualScreenEnabled = this[VIRTUAL_SCREEN_ENABLED] ?: false,
         virtualScreenOffEnabled = this[VIRTUAL_SCREEN_OFF_ENABLED] ?: false,

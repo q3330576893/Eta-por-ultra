@@ -66,6 +66,7 @@ class SettingsDataStoreBudgetAndTranslationTest {
         SettingsDataStore.init(RuntimeEnvironment.getApplication())
         val before = SettingsDataStore.settings()
         assertNull(before.lastTranslationLanguage)
+        assertTrue(before.chatKeepScreenOn)
 
         try {
             SettingsDataStore.setLastTranslationLanguage("ja")
@@ -74,8 +75,21 @@ class SettingsDataStoreBudgetAndTranslationTest {
 
             SettingsDataStore.setLastTranslationLanguage("   ")
             assertNull(SettingsDataStore.settings().lastTranslationLanguage)
+
+            SettingsDataStore.setChatKeepScreenOn(false)
+            assertFalse(SettingsDataStore.settings().chatKeepScreenOn)
+            assertFalse(SettingsDataStore.chatKeepScreenOnFlow().first())
+
+            SettingsDataStore.setChatKeepScreenOn(true)
+            assertTrue(SettingsDataStore.settings().chatKeepScreenOn)
+            assertTrue(SettingsDataStore.chatKeepScreenOnFlow().first())
         } finally {
-            SettingsDataStore.updateSettings { it.copy(lastTranslationLanguage = before.lastTranslationLanguage) }
+            SettingsDataStore.updateSettings {
+                it.copy(
+                    lastTranslationLanguage = before.lastTranslationLanguage,
+                    chatKeepScreenOn = before.chatKeepScreenOn,
+                )
+            }
         }
     }
 
