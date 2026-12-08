@@ -1,5 +1,17 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.33
+
+本区记录静态 Markdown 文档缓存统一；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.33:start -->
+### v3.5.33
+
+- 静态 Markdown 缓存统一：聊天历史消息与流式回答结束后的文档现在共用同一个有界缓存，避免两套缓存分别保存相同解析结果；滚动回看和流式交接可直接复用同一份 `MarkdownDocument` 实例。
+- 缓存边界保持一致：UTF-16 源码字符预算、最少条目权重与超长文档不准入规则由单一实现负责；新增回归测试确认相同内容和行内样式的重复解析复用同一文档实例。
+- English: Static Markdown caching is unified: historical chat messages and completed streaming handoffs now share one bounded cache instead of retaining duplicate parsed documents, so scrolling back and streaming handoff can reuse the same `MarkdownDocument` instance. The UTF-16 source budget, minimum entry weight and oversized-document admission rule remain defined in one implementation, with a regression test for repeated content/style reuse.
+<!-- eta-release:3.5.33:end -->
+
 ## 本次发布摘要 — v3.5.32
 
 本区记录会话列表摘要投影缓存；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

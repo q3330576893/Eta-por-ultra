@@ -31,9 +31,11 @@ internal class StaticMarkdownDocumentCache(
         if (snapshot.isComplete) admit(snapshot.originalSource, snapshot.document)
     }
 
+    /** 缓存未命中时才在调用线程解析；UI 调用方应切到后台调度器。 */
     fun parse(content: String, style: MarkdownInlineStyle): MarkdownDocument =
-        StreamingGfmParserSession().parse(content, isComplete = true, style = style).document
-            .also { admit(content, it) }
+        get(content, style)
+            ?: StreamingGfmParserSession().parse(content, isComplete = true, style = style).document
+                .also { admit(content, it) }
 
     private fun admit(content: String, document: MarkdownDocument) {
         // 巨型回复仍完整显示，但不挤出整批小文档；流式交接和静态解析共用准入边界。

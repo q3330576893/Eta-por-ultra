@@ -1,8 +1,10 @@
 package io.github.mangi.eta.ui.markdown
 
 import android.app.Application
+import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
@@ -22,7 +24,7 @@ class StaticMarkdownDocumentCacheTest {
         cache.parse("第二条", style)
         cache.parse("第三条", style)
         cache.parse("第四条", style)
-        assertSame(first, cache.get("第一条", style))
+        assertSame(first, cache.parse("第一条", style))
 
         cache.parse("第五条", style)
 
@@ -31,6 +33,66 @@ class StaticMarkdownDocumentCacheTest {
         assertNotNull(cache.get("第三条", style))
         assertNotNull(cache.get("第四条", style))
         assertNotNull(cache.get("第五条", style))
+    }
+
+    @Test
+    fun repeatedParseForTheSameContentAndStyleReusesTheCachedDocument() {
+        val cache = cache()
+
+        val first = cache.parse("**可复用的静态文档**", style)
+        val second = cache.parse(String("**可复用的静态文档**".toCharArray()), style.copy())
+
+        assertSame(first, second)
+    }
+
+    @Test
+    fun differentContentsNeverReuseAnUnrelatedDocument() {
+        val cache = cache()
+        val first = cache.parse("第一条内容", style)
+        val second = cache.parse("第二条内容", style)
+
+        assertNotSame(first, second)
+        assertSame(first, cache.parse("第一条内容", style))
+        assertEquals("第二条内容", (second.blocks.single() as MarkdownParagraph).text.text)
+    }
+
+    @Test
+    fun everyInlineStyleColorIsPartOfTheCacheKey() {
+        val cache = cache()
+        val content = "[link](https://e.test) `c`"
+        val original = cache.parse(content, style)
+        val linkStyle = style.copy(linkColor = Color.Red)
+        val codeStyle = style.copy(codeBackground = Color.Blue)
+        val changedLink = cache.parse(content, linkStyle)
+        val changedCode = cache.parse(content, codeStyle)
+
+        assertNotSame(original, changedLink)
+        assertNotSame(original, changedCode)
+        assertNotSame(changedLink, changedCode)
+        assertEquals(linkStyle, changedLink.inlineStyle)
+        assertEquals(codeStyle, changedCode.inlineStyle)
+        assertSame(changedCode, cache.parse(content, codeStyle))
+    }
+
+    @Test
+    fun staticParseReusesTheCompletedStreamingDocument() {
+        val cache = cache()
+        val snapshot = StreamingGfmParserSession().parse("**交接到静态渲染**", isComplete = true)
+        cache.put(snapshot)
+
+        assertSame(snapshot.document, cache.parse(snapshot.originalSource, style))
+    }
+
+    @Test
+    fun incompleteStreamingDocumentIsNeverReusedAsCompletedContent() {
+        val cache = cache()
+        val snapshot = StreamingGfmParserSession().parse("**还在生成", isComplete = false)
+        cache.put(snapshot)
+
+        assertNull(cache.get(snapshot.originalSource, style))
+        val completed = cache.parse(snapshot.originalSource, style)
+        assertNotSame(snapshot.document, completed)
+        assertSame(completed, cache.get(snapshot.originalSource, style))
     }
 
     @Test
@@ -56,8 +118,11 @@ class StaticMarkdownDocumentCacheTest {
         val oversized = "长".repeat(61)
 
         val rendered = cache.parse(oversized, style)
+        val renderedAgain = cache.parse(oversized, style)
 
         assertEquals(oversized, (rendered.blocks.single() as MarkdownParagraph).text.text)
+        assertEquals(oversized, (renderedAgain.blocks.single() as MarkdownParagraph).text.text)
+        assertNotSame(rendered, renderedAgain)
         assertNull(cache.get(oversized, style))
         assertSame(small, cache.get("保留的短回复", style))
     }
