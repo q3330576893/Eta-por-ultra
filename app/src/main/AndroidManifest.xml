@@ -119,6 +119,18 @@
             </intent-filter>
         </activity>
 
+        <!-- 崩溃自救反馈页/悬浮窗：独立 :crash 进程，主进程被杀后仍能展示诊断与复制/分享/重启。 -->
+        <activity
+            android:name=".ui.screens.crash.CrashReportActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.Eta" />
+        <service
+            android:name=".ui.screens.crash.CrashOverlayService"
+            android:exported="false"
+            android:process=":crash" />
+
         <receiver android:name=".agent.display.MainScreenFallbackReceiver" android:exported="false" />
         <receiver android:name=".agent.display.dashboard.AgentLiveActionReceiver" android:exported="false" />
         <activity android:name=".agent.runtime.SupplementActivity" android:exported="false"

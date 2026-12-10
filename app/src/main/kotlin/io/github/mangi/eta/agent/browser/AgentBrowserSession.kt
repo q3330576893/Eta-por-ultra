@@ -59,6 +59,7 @@ internal data class BrowserSessionSnapshot(
     val canGoForward: Boolean = false,
     val error: String? = null,
     val isUserControlling: Boolean = false,
+    val isDesktopMode: Boolean = false,
     val lastAgentRunId: String? = null,
     val lastAgentToolCallId: String? = null,
 )
@@ -142,6 +143,11 @@ internal object AgentBrowserSession {
     private var currentLoading: Boolean = false
 
     @Volatile
+    private var currentDesktopMode: Boolean = false
+
+    private var defaultUserAgent: String? = null
+
+    @Volatile
     private var currentPageVisible: Boolean = false
 
     @Volatile
@@ -199,15 +205,36 @@ internal object AgentBrowserSession {
         return result
     }
 
-    fun navigateFromUser(context: Context, url: String): BrowserToolResult {
+    fun navigateFromUser(context: Context, url: String, desktopMode: Boolean? = null): BrowserToolResult {
         val target = url.trim().let { value ->
             if (value.isNotBlank() && "://" !in value) "https://$value" else value
         }
+        val args = JSONObject().put("action", "navigate").put("url", target)
+        if (desktopMode != null) {
+            args.put("desktop_mode", desktopMode)
+        }
         return executeInternal(
             context = context,
-            args = JSONObject().put("action", "navigate").put("url", target),
+            args = args,
             userInitiated = true,
         )
+    }
+
+    /** 用户手动切换桌面版 UA：有页面时按新 UA 重新加载当前页，无页面时只改设置。 */
+    fun setDesktopModeFromUser(context: Context, enabled: Boolean): BrowserToolResult {
+        initialize(context)
+        val url = currentUrl.trim()
+        if (url.isNotBlank()) {
+            return navigateFromUser(context.applicationContext, url, desktopMode = enabled)
+        }
+        return operationLock.withLock {
+            callOnMain {
+                currentDesktopMode = enabled
+                webView?.let { applyDesktopModeOnMain(it, enabled) }
+                publishSnapshotOnMain()
+            }
+            toolResult(baseEnvelope("set_desktop_mode", ok = true, status = "ok"))
+        }
     }
 
     fun goBackFromUser(): BrowserToolResult =
@@ -381,6 +408,12 @@ internal object AgentBrowserSession {
         val rawUrl = args.optString("url").trim()
         if (rawUrl.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "navigate 缺少 url")
         val view = ensureWebView()
+        if (args.has("desktop_mode")) {
+            val requestedDesktop = args.optBoolean("desktop_mode", false)
+            callOnMain {
+                applyDesktopModeOnMain(view, requestedDesktop)
+            }
+        }
         val epoch = activeOperationEpoch
         val waiter = LoadWaiter()
         currentLoadWaiter = waiter
@@ -683,6 +716,9 @@ internal object AgentBrowserSession {
                 }
                 CookieManager.getInstance().setAcceptCookie(true)
                 CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+                if (currentDesktopMode) {
+                    applyDesktopModeOnMain(view, true)
+                }
                 contextWrapper = wrapper
                 webView = view
                 layoutOffscreenOnMain(view)
@@ -945,6 +981,7 @@ internal object AgentBrowserSession {
             canGoForward = runCatching { view?.canGoForward() == true }.getOrDefault(false),
             error = currentError,
             isUserControlling = userControlActive,
+            isDesktopMode = currentDesktopMode,
             lastAgentRunId = lastAgentRunId,
             lastAgentToolCallId = lastAgentToolCallId,
         )
@@ -1112,6 +1149,17 @@ internal object AgentBrowserSession {
         override val message: String,
         val status: String = "error",
     ) : RuntimeException(message)
+
+    private fun applyDesktopModeOnMain(view: WebView, enabled: Boolean) {
+        currentDesktopMode = enabled
+        val baseUa = defaultUserAgent ?: view.settings.userAgentString.also { defaultUserAgent = it }
+        view.settings.userAgentString = if (enabled) DESKTOP_USER_AGENT else baseUa
+        view.settings.useWideViewPort = enabled
+        view.settings.loadWithOverviewMode = enabled
+    }
+
+    private val DESKTOP_USER_AGENT =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
     private val SUPPORTED_ACTIONS = setOf(
         "navigate",

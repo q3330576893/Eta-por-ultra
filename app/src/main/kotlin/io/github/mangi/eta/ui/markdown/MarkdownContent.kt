@@ -170,6 +170,15 @@ private fun MarkdownBlockView(block: MarkdownBlock, scope: MarkdownRenderScope) 
                 .height(0.5.dp)
                 .background(scope.style.dividerColor),
         )
+        is MarkdownImageGrid -> io.github.mangi.eta.ui.markdown.rich.EtaImageGridCard(
+            spec = block.spec,
+            style = scope.style,
+        )
+        is MarkdownVideoCard -> io.github.mangi.eta.ui.markdown.rich.EtaVideoCard(
+            spec = block.spec,
+            style = scope.style,
+        )
+        is MarkdownRichPlaceholder -> MarkdownText(block, scope.style.code, scope)
     }
 }
 

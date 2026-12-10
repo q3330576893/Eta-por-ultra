@@ -38,11 +38,13 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AdsClick
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -190,6 +192,14 @@ internal fun AgentBrowserScreen(
             onBack = { launchBrowserAction { AgentBrowserSession.goBackFromUser() } },
             onForward = { launchBrowserAction { AgentBrowserSession.goForwardFromUser() } },
             onRefresh = ::refreshOrStop,
+            onToggleDesktopMode = {
+                launchBrowserAction {
+                    AgentBrowserSession.setDesktopModeFromUser(
+                        context.applicationContext,
+                        !snapshot.isDesktopMode,
+                    )
+                }
+            },
             onOpenExternal = {
                 val currentUrl = snapshot.url.takeIf { it.startsWith("http://") || it.startsWith("https://") }
                 if (currentUrl != null) {
@@ -258,6 +268,7 @@ private fun BrowserAddressRow(
     onBack: () -> Unit,
     onForward: () -> Unit,
     onRefresh: () -> Unit,
+    onToggleDesktopMode: () -> Unit,
     onOpenExternal: () -> Unit,
     onReset: () -> Unit,
 ) {
@@ -351,6 +362,9 @@ private fun BrowserAddressRow(
         BrowserOverflowMenu(
             enabled = snapshot.available,
             resetEnabled = snapshot.available && !actionPending,
+            desktopModeEnabled = snapshot.isDesktopMode,
+            desktopToggleEnabled = !actionPending,
+            onToggleDesktopMode = onToggleDesktopMode,
             onOpenExternal = onOpenExternal,
             onReset = onReset,
         )
@@ -361,11 +375,27 @@ private fun BrowserAddressRow(
 private fun BrowserOverflowMenu(
     enabled: Boolean,
     resetEnabled: Boolean,
+    desktopModeEnabled: Boolean,
+    desktopToggleEnabled: Boolean,
+    onToggleDesktopMode: () -> Unit,
     onOpenExternal: () -> Unit,
     onReset: () -> Unit,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val items = listOf(
+        DropdownItem(
+            text = stringResource(
+                if (desktopModeEnabled) R.string.browser_switch_mobile_site else R.string.browser_switch_desktop_site,
+            ),
+            enabled = desktopToggleEnabled,
+            icon = { modifier ->
+                Icon(
+                    if (desktopModeEnabled) Icons.Rounded.Smartphone else Icons.Rounded.DesktopWindows,
+                    contentDescription = null,
+                    modifier = modifier.size(20.dp),
+                )
+            },
+        ),
         DropdownItem(
             text = stringResource(R.string.browser_open_external),
             enabled = enabled,
@@ -402,7 +432,11 @@ private fun BrowserOverflowMenu(
                         index = index,
                         onSelectedIndexChange = {
                             expanded = false
-                            if (index == 0) onOpenExternal() else onReset()
+                            when (index) {
+                                0 -> onToggleDesktopMode()
+                                1 -> onOpenExternal()
+                                else -> onReset()
+                            }
                         },
                     )
                 }

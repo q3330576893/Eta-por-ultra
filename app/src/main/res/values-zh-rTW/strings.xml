@@ -190,10 +190,12 @@
   <string name="external_app_link_failed">外部應用程式開啟失敗，請重試</string>
   <string name="external_app_link_memory_failed">本次操作未記憶，請下次重新確認</string>
   <string name="appearance_interface_scale">介面縮放</string>
-  <string name="appearance_interface_scale_summary" formatted="false">調整全域顯示比例（80%–110%）</string>
+  <string name="appearance_interface_scale_summary" formatted="false">調整全域顯示比例（75%–120%）</string>
   <string name="appearance_interface_scale_dialog_title">介面縮放</string>
-  <string name="appearance_interface_scale_dialog_summary">請輸入 80 至 110 之間的整數</string>
+  <string name="appearance_interface_scale_dialog_summary">請輸入 75 至 120 之間的整數</string>
   <string name="appearance_interface_scale_input_label">百分比</string>
+  <string name="appearance_enter_to_send">Enter 鍵傳送訊息</string>
+  <string name="appearance_enter_to_send_summary">開啟後按 Enter 或輸入法傳送鍵直接傳送；Shift+Enter 仍為換行</string>
   <string name="conversation_unnamed">新對話</string>
   <string name="conversation_search_hint">搜尋對話</string>
   <string name="conversation_message_count">%1$d 條訊息</string>
@@ -2346,4 +2348,51 @@
     <string name="task_completion_capsule_ok">已完成</string>
     <string name="task_completion_capsule_fail">失敗</string>
     <string name="task_completion_capsule_stopped">已停止</string>
+<string name="ui_about_update_title">檢查更新</string>
+<string name="ui_about_update_summary">檢查 Eta Ultra 是否有新版本發布</string>
+<string name="ui_about_update_checking">正在檢查…</string>
+<string name="ui_update_already_latest">目前已是最新版本</string>
+<string name="ui_update_check_failed">檢查更新失敗，請稍後重試</string>
+<string name="ui_update_available_title">發現新版本</string>
+<string name="ui_update_available_message">最新版本 %1$s，目前版本 %2$s</string>
+<string name="about_update_quark">夸克網盤下載</string>
+<string name="about_update_baidu">百度網盤下載</string>
+<string name="about_update_baidu_passcode">百度網盤下載（自動複製提取碼 %1$s）</string>
+<string name="about_update_github_fallback">GitHub Releases 備用下載</string>
+<string name="about_update_dismiss_version">暫不提醒</string>
+<string name="about_update_passcode_copied">已複製提取碼 %1$s</string>
+<string name="browser_switch_desktop_site">桌面版網站</string>
+<string name="browser_switch_mobile_site">行動版網站</string>
+    <!-- 崩潰自救 -->
+    <string name="crash_page_title">Eta Ultra 剛才意外結束</string>
+    <string name="crash_page_subtitle">已自動為你儲存本機診斷報告。請複製或分享給開發者，協助快速定位修復。</string>
+    <string name="crash_page_default_headline">程序意外終止</string>
+    <string name="crash_action_copy">一鍵複製診斷報告</string>
+    <string name="crash_action_share">分享診斷日誌檔案</string>
+    <string name="crash_action_restart">重新啟動應用</string>
+    <string name="crash_copied_toast">診斷報告已複製至剪貼簿</string>
+    <string name="crash_share_failed">無法分享診斷日誌檔案</string>
+    <string name="crash_resume_dialog_title">偵測到上次應用意外結束</string>
+    <string name="crash_resume_dialog_summary">已自動儲存本機診斷報告（%1$s），可複製或分享傳送至回報群以便排查。</string>
+    <string name="crash_resume_dismiss">忽略</string>
+    <string name="crash_overlay_title">Eta Ultra 發生閃退</string>
+    <string name="crash_overlay_copy_log">複製完整日誌</string>
+    <string name="crash_overlay_open_detail">詳情 / 分享</string>
+    <string name="crash_overlay_close">關閉</string>
+    <string name="crash_log_path_label">本機日誌路徑（點擊複製）：</string>
+    <string name="crash_path_copied_toast">日誌路徑已複製至剪貼簿</string>
+    <string name="crash_notification_channel_name">崩潰診斷提醒</string>
+    <string name="crash_notification_channel_desc">應用意外結束時顯示本機日誌路徑並可一鍵開啟診斷頁</string>
+    <string name="crash_notification_title">Eta Ultra 剛才意外結束</string>
+    <string name="crash_notification_body">%1$s\n日誌已儲存至：%2$s</string>
+    <string name="tool_image_search">圖片搜尋</string>
+    <string name="rich_image_loading">載入中…</string>
+    <string name="rich_image_load_failed">圖片載入失敗</string>
+    <string name="rich_image_tap_retry">輕觸重試</string>
+    <string name="rich_video">影片</string>
+    <string name="crash_text_path_unavailable">（本機路徑不可用）</string>
+    <string name="crash_report_truncated_marker">\n\n=== [報告已截斷：僅保留前 200 KB] ===\n</string>
+    <string name="crash_text_no_log_file">（找不到本機日誌檔）</string>
+    <string name="crash_action_copy_stack">複製堆疊</string>
+    <string name="crash_stack_copied_toast">堆疊已複製到剪貼簿</string>
 </resources>

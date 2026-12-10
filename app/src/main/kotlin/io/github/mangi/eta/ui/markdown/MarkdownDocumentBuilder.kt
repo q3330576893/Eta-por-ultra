@@ -120,7 +120,25 @@ private class BlockConverter(
             }
         }
         if (body.endsWith('\n')) body.setLength(body.length - 1)
-        return MarkdownCode(node.startOffset, language, AnnotatedString(body.toString()))
+        val rawBody = body.toString()
+        when (io.github.mangi.eta.ui.markdown.rich.RichBlockParser.normalizeLanguage(language)) {
+            "eta-gallery", "eta-images" -> {
+                val spec = io.github.mangi.eta.ui.markdown.rich.RichBlockParser.parseImageGrid(rawBody)
+                if (spec != null) return MarkdownImageGrid(node.startOffset, spec)
+            }
+            "eta-video", "video" -> {
+                val spec = io.github.mangi.eta.ui.markdown.rich.RichBlockParser.parseVideoCard(rawBody)
+                if (spec != null) return MarkdownVideoCard(node.startOffset, spec)
+            }
+        }
+        if (io.github.mangi.eta.ui.markdown.rich.RichBlockParser.isRichJsonFence(language)) {
+            return MarkdownRichPlaceholder(
+                offset = node.startOffset,
+                kindLabel = io.github.mangi.eta.ui.markdown.rich.RichBlockParser.placeholderLabelFor(language),
+                text = AnnotatedString(rawBody),
+            )
+        }
+        return MarkdownCode(node.startOffset, language, AnnotatedString(rawBody))
     }
 
     private fun indentedCode(node: ASTNode): MarkdownBlock {
@@ -260,6 +278,7 @@ internal fun List<MarkdownBlock>.revealKeys(): Set<RevealBlockKey> = buildSet {
             is MarkdownList -> block.items.forEach { item -> item.blocks.forEach(::collect) }
             is MarkdownTable -> (block.header + block.rows.flatten()).forEach(::collect)
             is MarkdownRule -> Unit
+            is MarkdownImageGrid, is MarkdownVideoCard -> Unit
         }
     }
     this@revealKeys.forEach(::collect)
@@ -275,6 +294,7 @@ private fun List<MarkdownBlock>.firstRevealKey(): RevealBlockKey? = asSequence()
             is MarkdownList -> block.items.firstOrNull()?.markerRevealKey
             is MarkdownTable -> block.header.firstOrNull { it.text.isNotEmpty() }?.revealKey
             is MarkdownRule -> null
+            is MarkdownImageGrid, is MarkdownVideoCard -> null
         }
     }
     .firstOrNull()

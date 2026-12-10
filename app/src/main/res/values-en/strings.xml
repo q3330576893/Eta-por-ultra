@@ -190,10 +190,12 @@
   <string name="external_app_link_failed">Could not open the app. Try again.</string>
   <string name="external_app_link_memory_failed">This choice was not saved. Confirm again next time.</string>
   <string name="appearance_interface_scale">Interface scale</string>
-  <string name="appearance_interface_scale_summary" formatted="false">Adjust the overall display scale (80%–110%)</string>
+  <string name="appearance_interface_scale_summary" formatted="false">Adjust the overall display scale (75%–120%)</string>
   <string name="appearance_interface_scale_dialog_title">Interface scale</string>
-  <string name="appearance_interface_scale_dialog_summary">Enter a whole number from 80 to 110</string>
+  <string name="appearance_interface_scale_dialog_summary">Enter a whole number from 75 to 120</string>
   <string name="appearance_interface_scale_input_label">Percentage</string>
+  <string name="appearance_enter_to_send">Enter to send</string>
+  <string name="appearance_enter_to_send_summary">Press Enter or the IME send key to send directly; Shift+Enter inserts a newline</string>
   <string name="conversation_unnamed">New conversation</string>
   <string name="conversation_search_hint">Search conversations</string>
   <string name="conversation_message_count">%1$d messages</string>
@@ -2367,4 +2369,51 @@
     <string name="task_completion_capsule_ok">Completed</string>
     <string name="task_completion_capsule_fail">Failed</string>
     <string name="task_completion_capsule_stopped">Stopped</string>
+<string name="ui_about_update_title">Check for updates</string>
+<string name="ui_about_update_summary">Check whether Eta Ultra has a new release</string>
+<string name="ui_about_update_checking">Checking…</string>
+<string name="ui_update_already_latest">Already on the latest version</string>
+<string name="ui_update_check_failed">Update check failed. Try again later</string>
+<string name="ui_update_available_title">Update available</string>
+<string name="ui_update_available_message">Latest version %1$s, current version %2$s</string>
+<string name="about_update_quark">Quark Drive Download</string>
+<string name="about_update_baidu">Baidu Netdisk Download</string>
+<string name="about_update_baidu_passcode">Baidu Netdisk (Copy code %1$s)</string>
+<string name="about_update_github_fallback">GitHub Releases (Fallback)</string>
+<string name="about_update_dismiss_version">Ignore version</string>
+<string name="about_update_passcode_copied">Passcode %1$s copied</string>
+<string name="browser_switch_desktop_site">Desktop site</string>
+<string name="browser_switch_mobile_site">Mobile site</string>
+    <!-- Crash self-rescue -->
+    <string name="crash_page_title">Eta Ultra stopped unexpectedly</string>
+    <string name="crash_page_subtitle">A local diagnostic report has been saved. Please copy or share it in the feedback channel so we can fix it quickly.</string>
+    <string name="crash_page_default_headline">Unexpected process crash</string>
+    <string name="crash_action_copy">Copy Diagnostic Report</string>
+    <string name="crash_action_share">Share Log File</string>
+    <string name="crash_action_restart">Restart App</string>
+    <string name="crash_copied_toast">Diagnostic report copied</string>
+    <string name="crash_share_failed">Unable to share log file</string>
+    <string name="crash_resume_dialog_title">Previous unexpected exit detected</string>
+    <string name="crash_resume_dialog_summary">A diagnostic report was saved locally (%1$s). Copy or share it to help troubleshoot.</string>
+    <string name="crash_resume_dismiss">Dismiss</string>
+    <string name="crash_overlay_title">Eta Ultra Crashed</string>
+    <string name="crash_overlay_copy_log">Copy Log</string>
+    <string name="crash_overlay_open_detail">Details / Share</string>
+    <string name="crash_overlay_close">Close</string>
+    <string name="crash_log_path_label">Local log path (tap to copy):</string>
+    <string name="crash_path_copied_toast">Log path copied to clipboard</string>
+    <string name="crash_notification_channel_name">Crash Diagnostics</string>
+    <string name="crash_notification_channel_desc">Show local log path and diagnostic actions after an unexpected crash</string>
+    <string name="crash_notification_title">Eta Ultra stopped unexpectedly</string>
+    <string name="crash_notification_body">%1$s\nLog saved to: %2$s</string>
+    <string name="tool_image_search">Image search</string>
+    <string name="rich_image_loading">Loading…</string>
+    <string name="rich_image_load_failed">Image failed to load</string>
+    <string name="rich_image_tap_retry">Tap to retry</string>
+    <string name="rich_video">Video</string>
+    <string name="crash_text_path_unavailable">(local path unavailable)</string>
+    <string name="crash_report_truncated_marker">\n\n=== [report truncated: first 200 KB kept] ===\n</string>
+    <string name="crash_text_no_log_file">(no local log file found)</string>
+    <string name="crash_action_copy_stack">Copy stack trace</string>
+    <string name="crash_stack_copied_toast">Stack trace copied to clipboard</string>
 </resources>

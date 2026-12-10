@@ -183,6 +183,8 @@ internal object SettingsDataStore {
     private val APPEARANCE_INTERFACE_SCALE = floatPreferencesKey("appearance_interface_scale")
     private val APPEARANCE_SHOW_MESSAGE_TIME =
         booleanPreferencesKey("appearance_show_message_time")
+    private val APPEARANCE_ENTER_TO_SEND_ENABLED =
+        booleanPreferencesKey("appearance_enter_to_send_enabled")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -649,6 +651,7 @@ internal object SettingsDataStore {
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
             interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: 1f,
             showMessageTime = this[APPEARANCE_SHOW_MESSAGE_TIME] ?: false,
+        enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
         ).normalized(),
     )
 
@@ -664,5 +667,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
         this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
         this[APPEARANCE_SHOW_MESSAGE_TIME] = settings.showMessageTime
+        this[APPEARANCE_ENTER_TO_SEND_ENABLED] = settings.enterToSendEnabled
     }
 }

@@ -1,5 +1,20 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.5.37
+
+本区记录崩溃自救页、搜图画廊与更新检查；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.5.37:start -->
+### v3.5.37
+
+- 崩溃自救：闪退时先落盘一份报告，再在独立进程里拉起崩溃页与通知。崩溃页能复制堆栈、分享诊断包、一键重启；系统级被杀（内存不足、ANR、native 崩溃）也会在下次打开时补一份未读记录，并在回到前台时提示。崩溃路径全程有超时与兜底，不会因为记录本身再崩一次。
+- 富媒体卡片：Markdown 里的图片组会渲染成画廊——单图自适应、多图 2×2 网格、带标题时切换成可左右滑动的扇形卡片，点开可全屏缩放；视频链接会渲染成带封面的视频卡，直链就地播放，其余交给系统打开。图片加载带防盗链来源与登录态，失败可点击重试。
+- 更新检查：设置页「检查更新」会先看缓存，再走镜像与 GitHub 两条链路；发现新版本时弹出下载面板，可复制网盘提取码或直接去 GitHub。启动后也会静默检查一次（12 小时冷却），有更新时在侧栏点红点提醒。
+- 外观：界面缩放范围放宽到 75%–120%，新增「回车键发送消息」开关（关闭时回车换行，Shift+回车始终换行）。
+- 浏览器：新增桌面版网站切换，一键把 UA 与视口切成 PC 版，小红书、微博、知乎这类站点排版不再被压成移动版。
+- English: crashes now leave a report behind and open a dedicated crash page in a separate process — copy the stack, share a diagnostic bundle, or restart in one tap — while system-level kills (low memory, ANR, native crash) are picked up as an unread record on the next launch. Markdown image groups render as a gallery (single image, 2×2 grid, or a swipeable fan card with a title), and video links render as poster cards that play in place when the source is a direct link. The update check consults its cache first, then mirrors and GitHub, and a background check runs once after launch with a 12-hour cooldown. Interface scale now spans 75%–120%, enter-to-send is a new toggle, and the browser can switch to desktop sites with a PC user agent and wide viewport.
+<!-- eta-release:3.5.37:end -->
+
 ## 本次发布摘要 — v3.5.36
 
 本区记录单条消息换模型重答；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

@@ -11,7 +11,6 @@ import io.github.mangi.eta.agent.display.VscrDiag
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
-import io.github.mangi.eta.core.CrashRecorder
 import io.github.mangi.eta.agent.automation.AutoBackupAlarm
 import io.github.mangi.eta.data.repository.AutoBackupRunner
 import io.github.mangi.eta.core.safeLogType
@@ -68,8 +67,9 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         applicationScope.launch {
             runCatching { AgentConversationStore.preload(this@EtaApp) }
         }
-        // 崩溃留证：任何进程一启动就装好，写入失败也不影响原有崩溃流程。
-        runCatching { CrashRecorder.install(this) }
+        // 崩溃自救：唯一写入口。快速落盘→通知→拉起 :crash 反馈页→杀进程，
+        // 并检测系统级异常退出（ApplicationExitInfo）。:crash 进程内部自动跳过。
+        runCatching { io.github.mangi.eta.core.CrashReportStore.install(this) }
         // 自留日志：任何进程启动就落盘，诊断包不再依赖 logcat 的 2 分钟缓冲。
         runCatching { io.github.mangi.eta.core.EtaTrace.init(this) }
         if (!AppProcessPolicy.shouldInitializeFullRuntime(Application.getProcessName(), packageName)) {
@@ -83,6 +83,11 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
         RootAccess.initialize(this)
         applicationScope.launch { TerminalRuntime.backgroundJobs(this@EtaApp).resume() }
         SettingsDataStore.init(this)
+        // 系统级异常退出检测：上次被 LMK/ANR/native crash 杀掉时没有 Java handler 落盘，
+        // 这里用 ApplicationExitInfo 补一份未读报告，回到前台时弹恢复提示。
+        applicationScope.launch(Dispatchers.IO) {
+            runCatching { io.github.mangi.eta.core.CrashReportStore.checkSystemExitCrash(this@EtaApp) }
+        }
         runCatching { VscrDiag.init(this) }
         VirtualScreenFloatWindow.init(this)
         // 待答/待审批卡片：上一次被杀掉时没答完的那条要能捡回来，

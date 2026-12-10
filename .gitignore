@@ -48,3 +48,7 @@ google-services.json
 # 本地生成的提示词预设包，不进仓库
 presets_out/
 Eta-提示词预设包.zip
+
+# 本地协作工具运行时状态（不进仓库）
+/.agent-teams/
+/.dsh-autopilot-relay/

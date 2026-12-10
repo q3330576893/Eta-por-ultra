@@ -3,6 +3,8 @@ package io.github.mangi.eta.ui.app
 import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -20,12 +22,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.zIndex
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -80,6 +84,8 @@ import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
 import io.github.mangi.eta.ui.components.ConversationNavigatorSheet
 import io.github.mangi.eta.ui.components.EtaSettingsTheme
+import io.github.mangi.eta.ui.components.EtaTextButton
+import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.screens.branches.ConversationBranchScreen
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.RegenerateWithModelSheet
@@ -130,8 +136,10 @@ import io.github.mangi.eta.ui.voice.SpeechOssScreen
 import io.github.mangi.eta.ui.voice.SpeechRecognitionScreen
 import io.github.mangi.eta.ui.voice.SpeechSettingsScreen
 import io.github.mangi.eta.ui.voice.SpeechSynthesisScreen
+import io.github.mangi.eta.data.update.AppUpdateManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -179,6 +187,33 @@ fun AgentAppRoot(
     val uiScope = rememberCoroutineScope()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     val navigator = remember(backStack) { AgentNavigator(backStack) }
+    // 静默检更：启动延迟后按 12h 冷却检查一次，有新版本时点亮设置页红点。
+    LaunchedEffect(context) {
+        AppUpdateManager.init(context)
+        delay(2_500L)
+        AppUpdateManager.checkSilentlyIfDue(
+            currentVersionName = io.github.mangi.eta.BuildConfig.VERSION_NAME,
+            currentVersionCode = io.github.mangi.eta.BuildConfig.VERSION_CODE.toLong(),
+        )
+    }
+    // 崩溃自救：回到前台时检查上次未读崩溃报告，弹恢复提示；并记录路由轨迹供诊断包使用。
+    var unreadCrash by remember { mutableStateOf<io.github.mangi.eta.core.CrashReportSummary?>(null) }
+    var retainedCrash by remember { mutableStateOf<io.github.mangi.eta.core.CrashReportSummary?>(null) }
+    LaunchedEffect(context) {
+        val summary = runCatching {
+            io.github.mangi.eta.core.CrashReportStore.peekUnreadCrash(context)
+        }.getOrNull()
+        if (summary != null) {
+            unreadCrash = summary
+            retainedCrash = summary
+        }
+    }
+    LaunchedEffect(backStack.lastOrNull()) {
+        val route = backStack.lastOrNull() ?: return@LaunchedEffect
+        runCatching {
+            io.github.mangi.eta.core.CrashReportStore.recordRoute(route::class.simpleName ?: route.toString())
+        }
+    }
     val settingsNavigation = rememberSaveable(saver = SettingsNavigationState.Saver) {
         SettingsNavigationState()
     }
@@ -585,6 +620,7 @@ fun AgentAppRoot(
         LocalAppearanceSettings.current.swipeDismissEnabled
     }
     key(navigationResetKey) {
+        io.github.mangi.eta.ui.components.ChatImagePreviewHost(modifier = Modifier.fillMaxSize()) {
         NavDisplay(
             backStack = backStack,
             onBack = { popRoute() },
@@ -1313,6 +1349,7 @@ fun AgentAppRoot(
                 )
             }
         }
+        }
     }
 
 
@@ -1538,6 +1575,75 @@ fun AgentAppRoot(
                 }
             },
         )
+    }
+
+    // 崩溃自救恢复弹窗：上次崩溃未读时提示，可复制/分享诊断包，或忽略。
+    val activeCrash = unreadCrash ?: retainedCrash
+    EtaWindowDialog(
+        show = unreadCrash != null,
+        title = stringResource(R.string.crash_resume_dialog_title),
+        summary = activeCrash?.let { summary ->
+            stringResource(R.string.crash_resume_dialog_summary, summary.headline)
+        },
+        onDismissRequest = {
+            io.github.mangi.eta.core.CrashReportStore.markUnreadCrashHandled(context)
+            unreadCrash = null
+        },
+        onDismissFinished = { if (unreadCrash == null) retainedCrash = null },
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                EtaTextButton(
+                    text = stringResource(R.string.crash_action_copy),
+                    onClick = {
+                        val report = activeCrash ?: return@EtaTextButton
+                        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                            ClipData.newPlainText("Eta Ultra Crash Report", report.reportText),
+                        )
+                        Toast.makeText(context, R.string.crash_copied_toast, Toast.LENGTH_SHORT).show()
+                        io.github.mangi.eta.core.CrashReportStore.markUnreadCrashHandled(context)
+                        unreadCrash = null
+                    },
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    modifier = Modifier.weight(1f),
+                )
+                EtaTextButton(
+                    text = stringResource(R.string.crash_action_share),
+                    onClick = {
+                        val report = activeCrash ?: return@EtaTextButton
+                        val shareIntent = io.github.mangi.eta.core.CrashReportStore.createShareDiagnosticIntent(
+                            context, report.reportText,
+                        )
+                        if (shareIntent != null) {
+                            runCatching {
+                                context.startActivity(
+                                    Intent.createChooser(shareIntent, context.getString(R.string.crash_action_share)),
+                                )
+                            }.onFailure {
+                                Toast.makeText(context, R.string.crash_share_failed, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                        io.github.mangi.eta.core.CrashReportStore.markUnreadCrashHandled(context)
+                        unreadCrash = null
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            EtaTextButton(
+                text = stringResource(R.string.crash_resume_dismiss),
+                onClick = {
+                    io.github.mangi.eta.core.CrashReportStore.markUnreadCrashHandled(context)
+                    unreadCrash = null
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 

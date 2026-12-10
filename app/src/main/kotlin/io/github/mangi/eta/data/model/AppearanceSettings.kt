@@ -2,8 +2,8 @@ package io.github.mangi.eta.data.model
 
 import kotlinx.serialization.Serializable
 
-const val MIN_INTERFACE_SCALE = 0.8f
-const val MAX_INTERFACE_SCALE = 1.1f
+const val MIN_INTERFACE_SCALE = 0.75f
+const val MAX_INTERFACE_SCALE = 1.2f
 const val DEFAULT_INTERFACE_SCALE = 1f
 
 @Serializable
@@ -20,6 +20,8 @@ data class AppearanceSettings(
     val interfaceScale: Float = DEFAULT_INTERFACE_SCALE,
     /** 是否在消息气泡上显示发送时间；默认关闭，老数据无损兼容。 */
     val showMessageTime: Boolean = false,
+    /** 回车键发送消息：开启后输入法 Send/物理回车直接提交，Shift+回车仍换行；默认关闭。 */
+    val enterToSendEnabled: Boolean = false,
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),

@@ -126,6 +126,7 @@ internal object AgentToolNaming {
 
         // 搜索与网页
         "web_search" to "搜索与网页|网页搜索",
+        "image_search" to "搜索与网页|图片搜索",
         "fetch_url" to "搜索与网页|抓网页正文",
         "browser_use" to "搜索与网页|操作浏览器",
         "search_files" to "搜索与网页|找共享文件",

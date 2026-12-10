@@ -256,6 +256,15 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                 )
                 EtaPreferenceDivider(hasLeading = false)
                 EtaSwitchPreference(
+                    title = stringResource(R.string.appearance_enter_to_send),
+                    summary = stringResource(R.string.appearance_enter_to_send_summary),
+                    checked = appearance.enterToSendEnabled,
+                    onCheckedChange = { enabled ->
+                        update { current -> current.copy(enterToSendEnabled = enabled) }
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = false)
+                EtaSwitchPreference(
                     title = stringResource(R.string.appearance_keep_screen_on),
                     summary = stringResource(R.string.appearance_keep_screen_on_summary),
                     checked = chatKeepScreenOn,
@@ -285,7 +294,7 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                             valueRange = (MIN_INTERFACE_SCALE * 100f)..(MAX_INTERFACE_SCALE * 100f),
                             onValueChangeFinished = { commitScale(scaleDraft) },
                             showKeyPoints = true,
-                            keyPoints = listOf(80f, 90f, 100f, 110f),
+                            keyPoints = listOf(75f, 85f, 100f, 110f, 120f),
                             magnetThreshold = 0.01f,
                             hapticEffect = SliderDefaults.SliderHapticEffect.Step,
                         )
@@ -323,7 +332,7 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             )
             MiuixDialogActions(
                 confirmText = stringResource(R.string.action_confirm),
-                confirmEnabled = parsedScale != null && parsedScale in 80..110,
+                confirmEnabled = parsedScale != null && parsedScale in 75..120,
                 onCancel = { showScaleDialog = false },
                 onConfirm = {
                     parsedScale?.let { commitScale(it.toFloat()) }

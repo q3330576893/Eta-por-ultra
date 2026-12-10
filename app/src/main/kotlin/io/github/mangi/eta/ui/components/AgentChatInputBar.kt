@@ -73,6 +73,14 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.isAltPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -98,6 +106,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import androidx.compose.ui.platform.LocalContext
 import io.github.mangi.eta.ui.app.ChatDraftStore
 import io.github.mangi.eta.ui.model.AgentCommand
@@ -211,6 +220,7 @@ internal fun AgentChatInputBar(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current
+    val enterToSendEnabled = LocalAppearanceSettings.current.enterToSendEnabled
     val focusRequester = remember { FocusRequester() }
     // 3.5.2：聚焦时给输入容器点一圈品牌渐变光晕；只读焦点状态，不参与任何提交逻辑。
     var inputFocused by remember { mutableStateOf(false) }
@@ -757,13 +767,36 @@ internal fun AgentChatInputBar(
                             .fillMaxWidth()
                             .testTag("agent_chat_input")
                             .focusRequester(focusRequester)
-                            .onFocusChanged { inputFocused = it.isFocused },
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        onKeyboardAction = {
-                            if (canSend) {
-                                dictation.cancel()
-                                submitLocalDraft(::submitToTarget)
+                            .onFocusChanged { inputFocused = it.isFocused }
+                            .onPreviewKeyEvent { keyEvent ->
+                                if (enterToSendEnabled &&
+                                    keyEvent.type == KeyEventType.KeyDown &&
+                                    (keyEvent.key == Key.Enter || keyEvent.key == Key.NumPadEnter) &&
+                                    !keyEvent.isShiftPressed &&
+                                    !keyEvent.isCtrlPressed &&
+                                    !keyEvent.isAltPressed
+                                ) {
+                                    if (canSend) {
+                                        dictation.cancel()
+                                        submitLocalDraft(::submitToTarget)
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            },
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = if (enterToSendEnabled) ImeAction.Send else ImeAction.Default,
+                        ),
+                        onKeyboardAction = if (enterToSendEnabled) {
+                            {
+                                if (canSend) {
+                                    dictation.cancel()
+                                    submitLocalDraft(::submitToTarget)
+                                }
                             }
+                        } else {
+                            null
                         },
                         textStyle = inputTextStyle.copy(color = MiuixTheme.colorScheme.onSurface),
                         cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),

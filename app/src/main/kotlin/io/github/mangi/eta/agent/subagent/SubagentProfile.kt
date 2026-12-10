@@ -131,6 +131,7 @@ internal data class SubagentProfile(
             "grep_files",
             "read_image",
             "web_search",
+            "image_search",
             "fetch_url",
             "get_current_context",
             "search_apps",

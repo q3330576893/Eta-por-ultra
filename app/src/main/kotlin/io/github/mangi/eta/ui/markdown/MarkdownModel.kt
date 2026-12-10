@@ -95,3 +95,19 @@ internal data class MarkdownTableCell(
 internal enum class MarkdownColumnAlign { Start, Center, End }
 
 internal data class MarkdownRule(override val offset: Int) : MarkdownBlock
+
+internal data class MarkdownImageGrid(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.ImageGridSpec,
+) : MarkdownBlock
+
+internal data class MarkdownVideoCard(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.VideoCardSpec,
+) : MarkdownBlock
+
+internal data class MarkdownRichPlaceholder(
+    override val offset: Int,
+    val kindLabel: String,
+    override val text: AnnotatedString,
+) : MarkdownTextBlock

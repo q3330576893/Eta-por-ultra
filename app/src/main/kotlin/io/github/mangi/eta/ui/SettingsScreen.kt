@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.ImportContacts
@@ -96,6 +97,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import androidx.core.content.FileProvider
 import java.io.File
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -130,6 +132,10 @@ import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.EtaPreferenceGroupTitle
 import io.github.mangi.eta.ui.components.EtaPreferenceIcon
 import io.github.mangi.eta.ui.components.EtaSwitchPreference
+import io.github.mangi.eta.data.update.AppLatestRelease
+import io.github.mangi.eta.data.update.AppUpdateChecker
+import io.github.mangi.eta.data.update.AppUpdateManager
+import io.github.mangi.eta.data.update.ManualUpdateCheckResult
 import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.components.LanguagePreference
 import io.github.mangi.eta.ui.components.MiuixDialogActions
@@ -199,6 +205,46 @@ private fun SettingsPageContent(
     val enhancementHistory = remember(context.applicationContext) { EnhancementSettingsHistory(context) }
     var hasConnectedFramework by remember { mutableStateOf(enhancementHistory.hasConnected) }
     var showTestConsent by remember { mutableStateOf(false) }
+
+    // 静默更新：设置页收到红点后支持手动检查，弹窗提供网盘/GitHub 下载与版本忽略。
+    AppUpdateManager.init(context)
+    val updateBadgeState by AppUpdateManager.stateFlow.collectAsStateWithLifecycle()
+    val checkingUpdate = updateBadgeState.isChecking
+    var availableUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
+    var retainedUpdate by remember { mutableStateOf<AppLatestRelease?>(null) }
+    if (availableUpdate != null) retainedUpdate = availableUpdate
+    val appVersionName = io.github.mangi.eta.BuildConfig.VERSION_NAME
+    val checkForUpdate: () -> Unit = {
+        val cachedRelease = updateBadgeState.availableRelease
+        if (cachedRelease != null && AppUpdateChecker.isNewer(
+                release = cachedRelease,
+                currentVersionName = appVersionName,
+                currentVersionCode = io.github.mangi.eta.BuildConfig.VERSION_CODE.toLong(),
+            )
+        ) {
+            availableUpdate = cachedRelease
+        } else if (!checkingUpdate) {
+            coroutineScope.launch {
+                val result = AppUpdateManager.checkManually(
+                    currentVersionName = appVersionName,
+                    currentVersionCode = io.github.mangi.eta.BuildConfig.VERSION_CODE.toLong(),
+                )
+                when (result) {
+                    is ManualUpdateCheckResult.Available -> availableUpdate = result.release
+                    ManualUpdateCheckResult.UpToDate -> Toast.makeText(
+                        context,
+                        context.getString(R.string.ui_update_already_latest),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                    ManualUpdateCheckResult.Failed -> Toast.makeText(
+                        context,
+                        context.getString(R.string.ui_update_check_failed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
+    }
 
     // 悬浮窗权限状态：授权后从系统设置返回时（ON_RESUME）刷新。
     var overlayGranted by remember {
@@ -1010,15 +1056,19 @@ private fun SettingsPageContent(
                         EtaPreferenceDivider()
                         SettingsInlineTarget("about.latest", browser.focusedSettingId) {
                             EtaArrowPreference(
-                                title = stringResource(R.string.about_group_title),
-                                summary = stringResource(R.string.about_group_summary),
+                                title = stringResource(R.string.ui_about_update_title),
+                                summary = if (checkingUpdate) {
+                                    stringResource(R.string.ui_about_update_checking)
+                                } else {
+                                    stringResource(R.string.ui_about_update_summary)
+                                },
                                 startAction = {
                                     EtaPreferenceIcon(
-                                        icon = Icons.Rounded.Groups,
+                                        icon = Icons.Rounded.SystemUpdate,
                                         tint = EtaPreferenceColors.Blue,
                                     )
                                 },
-                                onClick = { openUrl("$PROJECT_REPO_URL/releases/latest") },
+                                onClick = checkForUpdate,
                             )
                         }
 
@@ -1077,10 +1127,105 @@ private fun SettingsPageContent(
                 onDismiss = { showTestConsent = false },
             )
         }
+
+        // 更新弹窗：版本对比 + changelog + 双网盘与 GitHub 回落，可暂不提醒此版本。
+        val activeUpdate = availableUpdate ?: retainedUpdate
+        EtaWindowDialog(
+            show = availableUpdate != null,
+            title = stringResource(R.string.ui_update_available_title),
+            summary = activeUpdate?.let { update ->
+                val baseMsg =
+                    stringResource(R.string.ui_update_available_message, update.version, appVersionName)
+                if (update.changelog.isNotBlank()) "$baseMsg\n\n${update.changelog}" else baseMsg
+            },
+            onDismissRequest = { availableUpdate = null },
+            onDismissFinished = { if (availableUpdate == null) retainedUpdate = null },
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (activeUpdate?.quarkUrl?.isNotBlank() == true) {
+                    EtaTextButton(
+                        text = stringResource(R.string.about_update_quark),
+                        onClick = {
+                            val target = activeUpdate
+                            availableUpdate = null
+                            if (target.quarkPasscode.isNotBlank()) {
+                                copyUpdatePasscode(context, target.quarkPasscode)
+                            }
+                            openUrl(target.quarkUrl)
+                        },
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                val baiduCode = activeUpdate?.baiduPasscode?.takeIf { it.isNotBlank() }
+                if (activeUpdate?.baiduUrl?.isNotBlank() == true) {
+                    EtaTextButton(
+                        text = if (baiduCode != null) {
+                            stringResource(R.string.about_update_baidu_passcode, baiduCode)
+                        } else {
+                            stringResource(R.string.about_update_baidu)
+                        },
+                        onClick = {
+                            val target = activeUpdate
+                            availableUpdate = null
+                            if (target.baiduPasscode.isNotBlank()) {
+                                copyUpdatePasscode(context, target.baiduPasscode)
+                            }
+                            openUrl(target.baiduUrl)
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    EtaTextButton(
+                        text = stringResource(R.string.about_update_github_fallback),
+                        onClick = {
+                            val target = activeUpdate ?: return@EtaTextButton
+                            availableUpdate = null
+                            openUrl(target.url)
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                    EtaTextButton(
+                        text = stringResource(R.string.about_update_dismiss_version),
+                        onClick = {
+                            activeUpdate?.let(AppUpdateManager::dismissUpdate)
+                            availableUpdate = null
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+        }
     }
 }
 
 // ── 带图标的布尔开关 ─────────────────────────────────────────────────────────
+
+/** 复制网盘提取码并提示；失败静默（部分 ROM 剪贴板策略限制）。 */
+private fun copyUpdatePasscode(context: android.content.Context, passcode: String) {
+    runCatching {
+        val manager = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+            as? android.content.ClipboardManager ?: return
+        manager.setPrimaryClip(
+            android.content.ClipData.newPlainText(
+                "Eta Update Passcode",
+                passcode,
+            ),
+        )
+        android.widget.Toast.makeText(
+            context,
+            context.getString(R.string.about_update_passcode_copied, passcode),
+            android.widget.Toast.LENGTH_SHORT,
+        ).show()
+    }
+}
 
 /**
  * 单个布尔开关：状态随 [prefs]/[key] 变化重读，切换时同步写入。

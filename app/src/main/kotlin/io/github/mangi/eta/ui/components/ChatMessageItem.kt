@@ -113,6 +113,7 @@ import io.github.mangi.eta.ui.model.SuggestionChipsMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
+import io.github.mangi.eta.ui.model.TokenUsageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -1070,7 +1071,41 @@ private fun AgentMessageBlock(
                 }
             }
         }
+
+        AgentUsageBadge(
+            usage = message.usage,
+            visible = !message.isStreaming && message.content.isNotBlank(),
+        )
     }
+}
+
+/**
+ * 回答下方的用量小字：生成速度 · 总耗时 · 输出 token。
+ * 数据来自 [TokenUsageUi]，缺哪项就不显示哪项，全缺时整行不占位。
+ */
+@Composable
+private fun AgentUsageBadge(usage: TokenUsageUi?, visible: Boolean) {
+    if (!visible || usage == null) return
+    val tps = usage.generationTokensPerSecond ?: usage.averageTokensPerSecond
+    val seconds = usage.requestDurationMs?.takeIf { it > 0 }?.div(1000.0)
+    val label = buildString {
+        tps?.let { append(String.format(java.util.Locale.US, "%.1f tok/s", it)) }
+        seconds?.let {
+            if (isNotEmpty()) append(" · ")
+            append(String.format(java.util.Locale.US, "%.1fs", it))
+        }
+        usage.outputTokens?.takeIf { it > 0 }?.let {
+            if (isNotEmpty()) append(" · ")
+            append(it).append(" tok")
+        }
+    }
+    if (label.isEmpty()) return
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.footnote2,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
+        modifier = Modifier.padding(top = 2.dp, start = 2.dp),
+    )
 }
 
 /** 开场白消息由开始对话时写入，标识前缀与写入方保持一致。 */
