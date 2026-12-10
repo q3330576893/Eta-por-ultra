@@ -419,6 +419,7 @@
   <string name="ui_delete_model_cf24da">删除模型</string>
   <string name="ui_delete_user_skills_f319a9">删除 Skill</string>
   <string name="ui_delete_this_conversation_3f351b">删除这轮对话</string>
+  <string name="chat_action_quote_follow_up">引用追问</string>
   <string name="ui_long_press_with_two_fingers_to_trigger_a_circle_sear_ab597a">双指长按触发一圈即搜</string>
   <string name="ui_cancel_edit_c698df">取消编辑</string>
   <string name="ui_available_capacity_743337">可用能力</string>

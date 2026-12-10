@@ -422,6 +422,7 @@
   <string name="ui_delete_model_cf24da">Delete model</string>
   <string name="ui_delete_user_skills_f319a9">Delete Skill</string>
   <string name="ui_delete_this_conversation_3f351b">Delete this conversation turn</string>
+  <string name="chat_action_quote_follow_up">Quote &amp; follow up</string>
   <string name="ui_long_press_with_two_fingers_to_trigger_a_circle_sear_ab597a">Long-press with two fingers to launch Circle to Search</string>
   <string name="ui_cancel_edit_c698df">Cancel editing</string>
   <string name="ui_available_capacity_743337">Available capabilities</string>

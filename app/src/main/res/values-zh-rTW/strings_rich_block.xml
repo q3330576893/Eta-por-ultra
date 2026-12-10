@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 任務狀態卡（eta-task / eta-status） -->
+    <string name="rich_task_status_pending">待處理</string>
+    <string name="rich_task_status_running">進行中</string>
+    <string name="rich_task_status_completed">已完成</string>
+    <string name="rich_task_status_failed">失敗</string>
+
+    <!-- 互動表單卡（eta-ui / eta-form） -->
+    <string name="rich_ui_submit_send">提交並發送</string>
+    <string name="rich_ui_fill_input">填入輸入欄</string>
+    <string name="rich_ui_reset">重設</string>
+    <string name="rich_ui_submitted_badge">已提交</string>
+    <string name="rich_ui_reedit">重新修改</string>
+    <string name="rich_ui_required_hint">請填寫所有必填欄位</string>
+    <string name="rich_ui_input_placeholder">請輸入內容…</string>
+    <string name="rich_ui_selected_count">已選擇 %1$d 項</string>
+    <string name="rich_ui_open_link">開啟連結</string>
+
+    <!-- 寫作文件卡片與全螢幕編輯器（eta-doc / eta-writing / eta-document） -->
+    <string name="rich_doc_close">關閉編輯器</string>
+    <string name="rich_doc_undo">復原</string>
+    <string name="rich_doc_redo">重做</string>
+    <string name="rich_doc_mode_read">閱讀模式</string>
+    <string name="rich_doc_mode_edit">編輯模式</string>
+    <string name="rich_doc_char_count">%1$d 字</string>
+    <string name="rich_doc_edited_badge">已修改</string>
+    <string name="rich_doc_restore_original">還原原文</string>
+    <string name="rich_doc_send_to_ai">發回 AI 潤飾</string>
+    <string name="rich_doc_open_edit">編輯</string>
+    <string name="rich_doc_open_read">檢視</string>
+    <string name="rich_doc_copy">複製文字</string>
+    <string name="rich_doc_untitled">未命名文件</string>
+    <string name="rich_doc_placeholder_hint">目前共 %1$d 個字元</string>
+    <string name="rich_doc_empty">文件正文為空</string>
+    <string name="rich_doc_kind_article">文章</string>
+    <string name="rich_doc_kind_email">郵件</string>
+    <string name="rich_doc_kind_outline">大綱</string>
+    <string name="rich_doc_kind_notes">筆記</string>
+    <string name="rich_doc_kind_codedoc">規範文件</string>
+    <string name="rich_doc_kind_generic">文件</string>
+</resources>

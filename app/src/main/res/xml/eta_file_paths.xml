@@ -2,6 +2,7 @@
 <paths>
     <cache-path name="diagnostics" path="diagnostics/" />
     <cache-path name="shared_images" path="images/" />
+    <cache-path name="shared_videos" path="shared_videos/" />
     <cache-path name="shared_docs" path="shared_docs/" />
     <!-- 工作区文件直接由 FileProvider 供给，不再先复制进 cache：
          避免 2 MB 预览上限和 UTF-8 解码把 APK / 图片 / 压缩包判成「读取失败」。 -->

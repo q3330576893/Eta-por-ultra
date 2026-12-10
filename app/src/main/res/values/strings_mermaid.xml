@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mermaid 离线渲染子系统（移植自 Eta Flat rich_mermaid_* 字符串） -->
+    <string name="mermaid_preview_title">Mermaid 图表</string>
+    <string name="mermaid_close">关闭预览</string>
+    <string name="mermaid_view_diagram">查看图表</string>
+    <string name="mermaid_view_source">查看源码</string>
+    <string name="mermaid_open_fullscreen">全屏预览</string>
+    <string name="mermaid_render_button">渲染图表</string>
+    <string name="mermaid_streaming">正在生成图表...</string>
+    <string name="mermaid_summary">%1$s · %2$d 行</string>
+    <string name="mermaid_kind_flowchart">流程图</string>
+    <string name="mermaid_kind_sequence">时序图</string>
+    <string name="mermaid_kind_class">类图</string>
+    <string name="mermaid_kind_state">状态图</string>
+    <string name="mermaid_kind_er">实体关系图</string>
+    <string name="mermaid_kind_gantt">甘特图</string>
+    <string name="mermaid_kind_pie">饼图</string>
+    <string name="mermaid_kind_mindmap">思维导图</string>
+    <string name="mermaid_kind_generic">结构图</string>
+</resources>

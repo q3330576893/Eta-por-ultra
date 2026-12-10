@@ -73,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
+import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.runtime.AgentRuntimeWire
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
@@ -82,6 +83,7 @@ import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.SettingsScreen
+import io.github.mangi.eta.ui.components.AgentInputDrafts
 import io.github.mangi.eta.ui.components.ConversationNavigatorSheet
 import io.github.mangi.eta.ui.components.EtaSettingsTheme
 import io.github.mangi.eta.ui.components.EtaTextButton
@@ -122,6 +124,9 @@ import io.github.mangi.eta.ui.screens.tasks.AgentTasksScreen
 import io.github.mangi.eta.ui.screens.usage.DataUsageScreen
 import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
+import io.github.mangi.eta.ui.screens.plugins.AgentPluginsScreen
+import io.github.mangi.eta.ui.screens.plugins.PluginDetailScreen
+import io.github.mangi.eta.ui.screens.plugins.PluginPanelScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxEnvironmentScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxFilesScreen
@@ -266,6 +271,7 @@ fun AgentAppRoot(
         return
     }
     val skills = appViewModel.skills
+    val plugins = appViewModel.plugins
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth
     // 分享进来的内容：界面就绪后回到首页，填进当前会话输入框并附图。
@@ -860,6 +866,100 @@ fun AgentAppRoot(
             }
             entry<AppRoute.Subagents>(swipeDismiss = swipeDismiss) {
                 SubagentSettingsScreen(onBack = ::popRoute)
+            }
+            entry<AppRoute.Plugins>(swipeDismiss = swipeDismiss) {
+                LaunchedEffect(Unit) {
+                    plugins.refresh()
+                }
+                // 连接器登录在外部浏览器完成后回到本页：重新拉取授权态，避免开关停在旧值。
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) plugins.refreshAuthStates()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                AgentPluginsScreen(
+                    state = plugins.uiState,
+                    onBack = ::popRoute,
+                    onSearchQueryChange = plugins::updateSearchQuery,
+                    onInstallBuiltinConnector = plugins::installBuiltinConnector,
+                    onCreateCustomConnector = { name, loginUrl, description, desktopMode, onCreated ->
+                        plugins.createCustomWebConnector(name, loginUrl, description, desktopMode, onCreated)
+                    },
+                    onImportArchive = plugins::importArchive,
+                    onConfirmPending = plugins::confirmPendingInstall,
+                    onDismissPending = plugins::dismissPendingInstall,
+                    onTogglePlugin = plugins::togglePlugin,
+                    onOpenDetail = { pluginId -> pushRoute(AppRoute.PluginDetail(pluginId)) },
+                    onAskAiBuildPlugin = {
+                        createConversation()
+                        AgentInputDrafts.inject("请使用 plugin-builder 技能帮我制作一个 Eta 插件：")
+                        navigator.popToHome()
+                    },
+                    onDismissNotice = plugins::dismissNotice,
+                )
+            }
+            entry<AppRoute.PluginDetail>(swipeDismiss = swipeDismiss) { route ->
+                DisposableEffect(lifecycleOwner, route.pluginId) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) plugins.refreshAuthStates()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                val record = plugins.uiState.plugins.firstOrNull { it.manifest.id == route.pluginId }
+                PluginDetailScreen(
+                    record = record,
+                    storageBytes = plugins.storageSizeBytes(route.pluginId),
+                    authConnected = plugins.uiState.authConnectedMap[route.pluginId] == true,
+                    hasSavedTokenField = { key -> plugins.hasSavedTokenField(route.pluginId, key) },
+                    notice = plugins.uiState.notice,
+                    onDismissNotice = plugins::dismissNotice,
+                    onBack = ::popRoute,
+                    onToggleEnabled = { enabled -> plugins.togglePlugin(route.pluginId, enabled) },
+                    onToggleSurface = { surface, enabled -> plugins.toggleSurface(route.pluginId, surface, enabled) },
+                    onOpenPanel = { panelId -> pushRoute(AppRoute.PluginPanel(route.pluginId, panelId)) },
+                    onOpenWebLogin = { loginUrl, desktopMode ->
+                        if (loginUrl.isNotBlank()) {
+                            // 复用内建浏览器会话：登录产生的 Cookie 直接落进连接器作用域，
+                            // 不再另开一个与工具链脱节的 WebView。
+                            AgentBrowserSession.navigateFromUser(
+                                context = context,
+                                url = loginUrl,
+                                desktopMode = desktopMode,
+                            )
+                            pushRoute(AppRoute.Browser)
+                        }
+                    },
+                    onSaveTokenFields = { values -> plugins.saveTokenAuth(route.pluginId, values) },
+                    onDisconnectAuth = { plugins.disconnectAuth(route.pluginId) },
+                    onAskAiFixPlugin = { broken ->
+                        val dir = plugins.pluginDir(broken.manifest.id).absolutePath
+                        createConversation()
+                        AgentInputDrafts.inject(
+                            "请使用 plugin-builder 技能帮我检查并修复插件「${broken.manifest.name}」" +
+                                "（目录：$dir），最近报错：${broken.lastError.orEmpty()}",
+                        )
+                        navigator.popToHome()
+                    },
+                    onUninstall = {
+                        plugins.uninstallPlugin(route.pluginId)
+                        popRoute()
+                    },
+                )
+            }
+            entry<AppRoute.PluginPanel>(swipeDismiss = swipeDismiss) { route ->
+                LaunchedEffect(route.pluginId, route.panelId) {
+                    plugins.openPanel(route.pluginId, route.panelId)
+                }
+                PluginPanelScreen(
+                    state = plugins.panelState,
+                    pluginDir = plugins.pluginDir(route.pluginId),
+                    onBack = ::popRoute,
+                    onRefresh = { plugins.openPanel(route.pluginId, route.panelId) },
+                    onAction = plugins::dispatchPanelAction,
+                )
             }
             entry<AppRoute.Skills>(swipeDismiss = swipeDismiss) {
                 LaunchedEffect(Unit) {

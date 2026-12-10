@@ -106,8 +106,34 @@ internal data class MarkdownVideoCard(
     val spec: io.github.mangi.eta.ui.markdown.rich.VideoCardSpec,
 ) : MarkdownBlock
 
+internal data class MarkdownChart(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.ChartBlockSpec,
+) : MarkdownBlock
+
 internal data class MarkdownRichPlaceholder(
     override val offset: Int,
     val kindLabel: String,
     override val text: AnnotatedString,
 ) : MarkdownTextBlock
+
+internal data class MarkdownMermaid(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.MermaidBlockSpec,
+    val isStreamingOpen: Boolean = false,
+) : MarkdownBlock
+
+internal data class MarkdownTaskCard(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.TaskStatusSpec,
+) : MarkdownBlock
+
+internal data class MarkdownInteractiveUi(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.InteractiveUiSpec,
+) : MarkdownBlock
+
+internal data class MarkdownDocumentCard(
+    override val offset: Int,
+    val spec: io.github.mangi.eta.ui.markdown.rich.DocumentBlockSpec,
+) : MarkdownBlock

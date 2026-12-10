@@ -6,6 +6,64 @@ const val MIN_INTERFACE_SCALE = 0.75f
 const val MAX_INTERFACE_SCALE = 1.2f
 const val DEFAULT_INTERFACE_SCALE = 1f
 
+/** 聊天背景类型：无背景 / 预设渐变 / 自定义图片壁纸。 */
+@Serializable
+enum class ChatBackgroundType(val persistedValue: String) {
+    NONE("none"),
+    PRESET_GRADIENT("preset_gradient"),
+    CUSTOM_IMAGE("custom_image");
+
+    companion object {
+        fun fromPersistedValue(value: String?): ChatBackgroundType =
+            entries.firstOrNull { it.persistedValue == value } ?: NONE
+    }
+}
+
+/** 消息卡片底板样式：通透 / 实色卡片 / 半透明卡片。 */
+@Serializable
+enum class ChatMessageSurfaceStyle(val persistedValue: String) {
+    TRANSPARENT("transparent"),
+    SOLID_CARD("solid_card"),
+    TRANSLUCENT_CARD("translucent_card");
+
+    companion object {
+        fun fromPersistedValue(value: String?): ChatMessageSurfaceStyle =
+            entries.firstOrNull { it.persistedValue == value } ?: SOLID_CARD
+    }
+}
+
+/**
+ * 聊天区背景与消息底板配置。
+ *
+ * 全部字段都有安全默认值，因此老版本只存了其余外观字段时反序列化不会失败；
+ * 任何脏数据（手改的 presetId、越界的模糊度）都由渲染层兜底，不需要调用侧判空。
+ */
+@Serializable
+data class ChatBackgroundSettings(
+    val type: ChatBackgroundType = ChatBackgroundType.NONE,
+    val presetId: String = "mist_blue",
+    val customImagePath: String? = null,
+    /** 壁纸模糊半径（dp），0 表示不模糊；仅 Android 12+ 生效。 */
+    val blurDp: Float = 0f,
+    /** 背景压暗蒙版透明度，避免亮壁纸吃掉正文对比度。 */
+    val dimAlpha: Float = 0.16f,
+    val surfaceStyle: ChatMessageSurfaceStyle = ChatMessageSurfaceStyle.SOLID_CARD,
+    /** 半透明卡片的底板透明度，与 [surfaceStyle] 联动。 */
+    val cardAlpha: Float = 0.92f,
+)
+
+/** 聊天界面观感：扁平极简（默认）/ 主页液态玻璃。 */
+@Serializable
+enum class ChatChromeStyle(val persistedValue: String) {
+    FLAT_MINIMAL("flat_minimal"),
+    LIQUID_GLASS("liquid_glass");
+
+    companion object {
+        fun fromPersistedValue(value: String?): ChatChromeStyle =
+            entries.firstOrNull { it.persistedValue == value } ?: FLAT_MINIMAL
+    }
+}
+
 @Serializable
 data class AppearanceSettings(
     val themeMode: AppearanceThemeMode = AppearanceThemeMode.SYSTEM,
@@ -22,9 +80,20 @@ data class AppearanceSettings(
     val showMessageTime: Boolean = false,
     /** 回车键发送消息：开启后输入法 Send/物理回车直接提交，Shift+回车仍换行；默认关闭。 */
     val enterToSendEnabled: Boolean = false,
+    /** 主页观感：扁平极简（默认）或液态玻璃。 */
+    val chatChromeStyle: ChatChromeStyle = ChatChromeStyle.FLAT_MINIMAL,
+    /** 聊天区背景与消息底板。 */
+    val chatBackground: ChatBackgroundSettings = ChatBackgroundSettings(),
 ) {
     fun normalized(): AppearanceSettings = copy(
         interfaceScale = normalizeInterfaceScale(interfaceScale),
+        chatBackground = chatBackground.copy(
+            blurDp = normalizeChatBackgroundBlurDp(chatBackground.blurDp),
+            dimAlpha = normalizeChatBackgroundDimAlpha(chatBackground.dimAlpha),
+            cardAlpha = normalizeChatMessageCardAlpha(chatBackground.cardAlpha),
+            presetId = chatBackground.presetId.ifBlank { "mist_blue" },
+            customImagePath = chatBackground.customImagePath?.takeIf { it.isNotBlank() },
+        ),
     )
 }
 
@@ -93,3 +162,15 @@ fun normalizeInterfaceScale(value: Float): Float =
     } else {
         DEFAULT_INTERFACE_SCALE
     }
+
+/** 壁纸模糊度：0..24dp，非法值归零。 */
+fun normalizeChatBackgroundBlurDp(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(0f, 24f) else 0f
+
+/** 背景压暗蒙版：0..0.7，非法值退回默认 0.16。 */
+fun normalizeChatBackgroundDimAlpha(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(0f, 0.7f) else 0.16f
+
+/** 半透明卡片底板透明度：0.55..0.96，非法值退回默认 0.92。 */
+fun normalizeChatMessageCardAlpha(value: Float): Float =
+    if (value.isFinite()) value.coerceIn(0.55f, 0.96f) else 0.92f

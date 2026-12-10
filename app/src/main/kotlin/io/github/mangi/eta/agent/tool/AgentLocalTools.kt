@@ -56,6 +56,12 @@ import io.github.mangi.eta.agent.terminal.LinuxEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.terminalEnvironment
 import io.github.mangi.eta.agent.terminal.RootShellTerminalController
 import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.plugin.runtime.PluginManager
+import io.github.mangi.eta.agent.plugin.tool.AgentPluginToolCatalog
+import io.github.mangi.eta.agent.plugin.tool.PluginManagerToolRuntime
+import io.github.mangi.eta.agent.plugin.tool.PluginRunSnapshot
+import io.github.mangi.eta.agent.plugin.tool.PluginRunSnapshots
+import io.github.mangi.eta.agent.plugin.tool.PluginToolExecutor
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.core.HookSupport
@@ -127,6 +133,19 @@ internal class AgentLocalTools(
     // Non-Runtime callers may omit browserRunId; never let such executors share one empty plan scope.
     private val taskWorkspaceScope = browserRunId.ifBlank { "local-" + java.util.UUID.randomUUID().toString() }
     private val taskWorkspaceTools by lazy { AgentTaskWorkspaceTools(context, taskWorkspaceScope, memoryWritable) }
+    /**
+     * 插件工具执行器（QuickJS-NG 插件底座）。
+     *
+     * 快照在首次使用时装载一次（run 开始即冻结），避免 run 中途插件启用/禁用导致
+     * 工具目录漂移；无已启用插件时快照为空，管理三件套仍可用（`plugin_list` 返回空）。
+     */
+    private val pluginTools by lazy {
+        PluginToolExecutor(
+            context = context,
+            snapshot = runCatching { PluginRunSnapshots.load(context) }.getOrDefault(PluginRunSnapshot.EMPTY),
+            runtime = PluginManagerToolRuntime(PluginManager.get(context)),
+        )
+    }
     private val closed = AtomicBoolean(false)
     private val retainVirtualScreen = AtomicBoolean(false)
     private val virtualRouting = VirtualScreenRoutingPolicy(initialVirtualRouting)
@@ -190,6 +209,7 @@ internal class AgentLocalTools(
         webTools.close()
         terminalController.interruptAll()
         rootCommandExecutor.close()
+        runCatching { pluginTools.close() }
         githubSkillSource?.close()
         inspectedGitHubSnapshots.clear()
     }
@@ -199,6 +219,17 @@ internal class AgentLocalTools(
         else capabilities.copy(virtualUiTreeAvailable = !virtualUiTools.uiTreeUnavailable)
 
     fun retainVirtualScreenOnSuccess() { retainVirtualScreen.set(true) }
+
+    /**
+     * 把插件工具 schema 追加到模型的可见工具表：三个管理工具
+     * （`plugin_list` / `plugin_validate` / `plugin_stage_install`）+ 本次 run 快照中
+     * 全部已启用插件的注册工具。调用方在 [AgentRuntimeRunExecutor][io.github.mangi.eta.agent.runtime.AgentRuntimeRunExecutor]
+     * 构造 `runTools` 后调用；执行路由由 RoutingToolExecutor → [execute] 自动完成。
+     */
+    fun appendPluginToolSchemas(destination: JSONArray) {
+        AgentPluginToolCatalog.appendTo(destination)
+        pluginTools.snapshot.appendModelTools(destination)
+    }
 
     private fun handleVirtualResult(name: String, result: AgentModelClient.ToolResult): AgentModelClient.ToolResult = synchronized(fallbackLock) {
         val response = JSONObject(result.content)
@@ -344,6 +375,12 @@ internal class AgentLocalTools(
                 val result = virtualUiExecutor?.invoke(toolCall.name, args) ?: virtualUiTools.execute(toolCall.name, args)
                 VirtualScreenSession.recordOperation(virtualScreenOwner, browserRunId, toolCall.name, JSONObject(result.content).optBoolean("ok"))
                 return@runCatching handleVirtualResult(toolCall.name, result)
+            }
+            // 插件工具（管理三件套 plugin_* + 已启用插件注册工具 plugin_<id>_<tool>）：
+            // 前缀匹配，避免每次工具调用都触碰 pluginTools 懒加载；when(subject) 的分支
+            // 不能写任意 Boolean 条件，故置于 when 之前单独处理。
+            if (toolCall.name.startsWith("plugin_")) {
+                return@runCatching pluginTools.execute(toolCall)
             }
             when (toolCall.name) {
                 in AgentTaskWorkspaceToolCatalog.names -> taskWorkspaceTools.execute(toolCall.name, args)

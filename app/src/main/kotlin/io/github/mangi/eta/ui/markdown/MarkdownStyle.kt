@@ -53,6 +53,7 @@ internal class MarkdownStyle(
         codeBackground = codeBackground,
         tableHeaderBackground = tableHeaderBackground,
         inline = inline,
+        isDark = isDark,
     )
 }
 

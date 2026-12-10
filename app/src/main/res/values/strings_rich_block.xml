@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 任务状态卡（eta-task / eta-status） -->
+    <string name="rich_task_status_pending">待处理</string>
+    <string name="rich_task_status_running">进行中</string>
+    <string name="rich_task_status_completed">已完成</string>
+    <string name="rich_task_status_failed">失败</string>
+
+    <!-- 交互表单卡（eta-ui / eta-form） -->
+    <string name="rich_ui_submit_send">提交并发送</string>
+    <string name="rich_ui_fill_input">填入输入栏</string>
+    <string name="rich_ui_reset">重置</string>
+    <string name="rich_ui_submitted_badge">已提交</string>
+    <string name="rich_ui_reedit">重新修改</string>
+    <string name="rich_ui_required_hint">请填写所有必填项</string>
+    <string name="rich_ui_input_placeholder">请输入内容…</string>
+    <string name="rich_ui_selected_count">已选择 %1$d 项</string>
+    <string name="rich_ui_open_link">打开链接</string>
+
+    <!-- 写作文档卡片与全屏编辑器（eta-doc / eta-writing / eta-document） -->
+    <string name="rich_doc_close">关闭编辑器</string>
+    <string name="rich_doc_undo">撤销</string>
+    <string name="rich_doc_redo">重做</string>
+    <string name="rich_doc_mode_read">阅读模式</string>
+    <string name="rich_doc_mode_edit">编辑模式</string>
+    <string name="rich_doc_char_count">%1$d 字</string>
+    <string name="rich_doc_edited_badge">已修改</string>
+    <string name="rich_doc_restore_original">恢复原文</string>
+    <string name="rich_doc_send_to_ai">发回 AI 润色</string>
+    <string name="rich_doc_open_edit">编辑</string>
+    <string name="rich_doc_open_read">查看</string>
+    <string name="rich_doc_copy">复制文本</string>
+    <string name="rich_doc_untitled">未命名文档</string>
+    <string name="rich_doc_placeholder_hint">当前共 %1$d 个字符</string>
+    <string name="rich_doc_empty">文档正文为空</string>
+    <string name="rich_doc_kind_article">文章</string>
+    <string name="rich_doc_kind_email">邮件</string>
+    <string name="rich_doc_kind_outline">大纲</string>
+    <string name="rich_doc_kind_notes">笔记</string>
+    <string name="rich_doc_kind_codedoc">规范文档</string>
+    <string name="rich_doc_kind_generic">文档</string>
+</resources>

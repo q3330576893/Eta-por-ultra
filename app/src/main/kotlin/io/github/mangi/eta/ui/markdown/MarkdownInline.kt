@@ -29,6 +29,8 @@ import org.intellij.markdown.parser.LinkMap
 internal data class MarkdownInlineStyle(
     val linkColor: Color,
     val codeBackground: Color,
+    /** 代码高亮配色依赖明暗主题；随样式一起进缓存键，主题切换时整表重建。 */
+    val isDark: Boolean = false,
 ) {
     companion object {
         val Default = MarkdownInlineStyle(linkColor = Color(0xFF3482FF), codeBackground = Color(0x1F808080))

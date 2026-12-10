@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_liquid_glass_chrome">主頁液態玻璃</string>
+    <string name="appearance_liquid_glass_chrome_summary">為聊天頂欄、標題膠囊與輸入欄啟用即時液態玻璃折射（略微增加 GPU 開銷）</string>
+</resources>

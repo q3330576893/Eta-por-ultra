@@ -19,13 +19,19 @@ internal object RichBlockParser {
         language?.trim()?.lowercase().orEmpty()
 
     fun isRichJsonFence(language: String?): Boolean = when (normalizeLanguage(language)) {
-        "eta-gallery", "eta-images", "eta-video", "video" -> true
+        "eta-gallery", "eta-images", "eta-video", "video", "eta-chart", "chart",
+        "eta-task", "eta-status", "eta-ui", "eta-form", "eta-doc", "eta-writing", "eta-document",
+        -> true
         else -> false
     }
 
     fun placeholderLabelFor(language: String?): String = when (normalizeLanguage(language)) {
         "eta-gallery", "eta-images" -> "Gallery"
         "eta-video", "video" -> "Video"
+        "eta-chart", "chart" -> "Chart"
+        "eta-task", "eta-status" -> "Task"
+        "eta-ui", "eta-form" -> "Form"
+        "eta-doc", "eta-writing", "eta-document" -> "Document"
         else -> "RichBlock"
     }
 

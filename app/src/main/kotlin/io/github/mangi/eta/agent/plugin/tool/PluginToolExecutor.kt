@@ -249,7 +249,7 @@ internal class PluginDirectoryValidator(
  */
 internal class PluginToolExecutor(
     context: Context,
-    private val snapshot: PluginRunSnapshot,
+    val snapshot: PluginRunSnapshot,
     private val runtime: PluginToolRuntimePort,
     private val validator: PluginDirectoryValidator = PluginDirectoryValidator(),
     private val userWorkspacePath: String = TerminalRuntime.userWorkspacePath,

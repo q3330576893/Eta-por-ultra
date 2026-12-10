@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mermaid 離線算繪子系統（移植自 Eta Flat rich_mermaid_* 字串） -->
+    <string name="mermaid_preview_title">Mermaid 圖表</string>
+    <string name="mermaid_close">關閉預覽</string>
+    <string name="mermaid_view_diagram">檢視圖表</string>
+    <string name="mermaid_view_source">檢視原始碼</string>
+    <string name="mermaid_open_fullscreen">全螢幕預覽</string>
+    <string name="mermaid_render_button">算繪圖表</string>
+    <string name="mermaid_streaming">正在產生圖表...</string>
+    <string name="mermaid_summary">%1$s · %2$d 行</string>
+    <string name="mermaid_kind_flowchart">流程圖</string>
+    <string name="mermaid_kind_sequence">循序圖</string>
+    <string name="mermaid_kind_class">類別圖</string>
+    <string name="mermaid_kind_state">狀態圖</string>
+    <string name="mermaid_kind_er">實體關聯圖</string>
+    <string name="mermaid_kind_gantt">甘特圖</string>
+    <string name="mermaid_kind_pie">圓餅圖</string>
+    <string name="mermaid_kind_mindmap">心智圖</string>
+    <string name="mermaid_kind_generic">結構圖</string>
+</resources>

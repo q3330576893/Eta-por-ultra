@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="chat_bg_preset_mist_blue">Mist Blue</string>
+    <string name="chat_bg_preset_twilight_violet">Twilight Violet</string>
+    <string name="chat_bg_preset_warm_sand">Warm Sand</string>
+    <string name="chat_bg_preset_celadon_fog">Celadon Fog</string>
+    <string name="chat_bg_preset_deep_nebula">Deep Nebula</string>
+    <string name="chat_bg_none">Default solid color</string>
+    <string name="chat_bg_pick_album">Pick wallpaper from album</string>
+    <string name="chat_bg_reset_default">Reset to default color</string>
+    <string name="chat_bg_blur_label">Background blur</string>
+    <string name="chat_bg_dim_label">Background dim</string>
+    <string name="chat_bg_card_alpha_label">Message card opacity</string>
+    <string name="chat_bg_surface_style_label">Message surface</string>
+    <string name="chat_bg_surface_solid">Solid card</string>
+    <string name="chat_bg_surface_translucent">Translucent</string>
+    <string name="chat_bg_surface_transparent">No surface</string>
+    <string name="chat_bg_preview_user">Help me organize today\'s progress</string>
+    <string name="chat_bg_preview_ai">Done. Text, formulas and code remain readable over wallpapers.</string>
+    <string name="appearance_group_chat_background">Chat background</string>
+    <string name="chat_bg_import_failed">Wallpaper import failed</string>
+</resources>

@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.markdown
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -178,6 +179,41 @@ private fun MarkdownBlockView(block: MarkdownBlock, scope: MarkdownRenderScope) 
             spec = block.spec,
             style = scope.style,
         )
+        is MarkdownChart -> when (block.spec.kind) {
+            io.github.mangi.eta.ui.markdown.rich.ChartKind.Line ->
+                io.github.mangi.eta.ui.markdown.rich.EtaLineChart(spec = block.spec, style = scope.style)
+            io.github.mangi.eta.ui.markdown.rich.ChartKind.Bar ->
+                io.github.mangi.eta.ui.markdown.rich.EtaBarChart(spec = block.spec, style = scope.style)
+            io.github.mangi.eta.ui.markdown.rich.ChartKind.Donut ->
+                io.github.mangi.eta.ui.markdown.rich.EtaDonutChart(spec = block.spec, style = scope.style)
+        }
+        is MarkdownMermaid -> DisableSelection {
+            io.github.mangi.eta.ui.markdown.rich.MermaidPreviewCard(
+                spec = block.spec,
+                style = scope.style,
+                isStreamingOpen = block.isStreamingOpen,
+            )
+        }
+        is MarkdownTaskCard -> DisableSelection {
+            io.github.mangi.eta.ui.markdown.rich.EtaTaskStatusCard(
+                spec = block.spec,
+                style = scope.style,
+            )
+        }
+        is MarkdownInteractiveUi -> DisableSelection {
+            io.github.mangi.eta.ui.markdown.rich.EtaInteractiveUiCard(
+                spec = block.spec,
+                blockOffset = block.offset,
+                style = scope.style,
+            )
+        }
+        is MarkdownDocumentCard -> DisableSelection {
+            io.github.mangi.eta.ui.markdown.rich.EtaDocumentCard(
+                spec = block.spec,
+                blockOffset = block.offset,
+                style = scope.style,
+            )
+        }
         is MarkdownRichPlaceholder -> MarkdownText(block, scope.style.code, scope)
     }
 }

@@ -79,6 +79,10 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         "子智能体 子代理 子智慧體 subagent agent", AppRoute.Subagents),
     page("tools.skills", SettingsSection.TOOLS_EXTENSIONS, R.string.route_skills,
         "技能 扩展 擴充 skill extension", AppRoute.Skills),
+    page("tools.plugins", SettingsSection.TOOLS_EXTENSIONS, R.string.plugin_route_plugins,
+        "插件 外挂 外掛 连接器 連接器 网站连接 網站連接 小红书 小紅書 pixiv github bilibili 微博 登录 登入 " +
+            "cookie 令牌 金鑰 账号 帳號 plugin connector extension etaplugin import 导入 匯入 自定义网站 自訂網站",
+        AppRoute.Plugins),
     page("tools.mcp", SettingsSection.TOOLS_EXTENSIONS, R.string.route_mcp_servers,
         "mcp 服务器 伺服器 连接器 連接器 connector server", AppRoute.McpServers),
     page("tools.mcp.authentication", SettingsSection.TOOLS_EXTENSIONS, R.string.eta_settings_mcp_authentication,

@@ -1,5 +1,8 @@
 package io.github.mangi.eta.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -18,9 +21,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import android.widget.Toast
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.datastore.SettingsDataStore
@@ -29,6 +34,10 @@ import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.data.model.ChatChromeStyle
+import io.github.mangi.eta.data.model.ChatMessageSurfaceStyle
 import io.github.mangi.eta.data.model.MAX_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.MIN_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.normalizeInterfaceScale
@@ -44,6 +53,8 @@ import io.github.mangi.eta.ui.components.EtaSwitchPreference
 import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundStorage
+import io.github.mangi.eta.ui.screens.settings.ChatBackgroundSettingsSection
 import io.github.mangi.eta.ui.markdown.ExternalAppLinkMemoryResetButton
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -56,6 +67,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
 internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
     val appearance = LocalAppearanceSettings.current
     val coroutineScope = rememberCoroutineScope()
     var scaleDraft by remember(appearance.interfaceScale) {
@@ -77,6 +89,40 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         val scale = normalizeInterfaceScale(percent.roundToInt() / 100f)
         scaleDraft = scale * 100f
         update { current -> current.copy(interfaceScale = scale) }
+    }
+
+    val wallpaperPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        coroutineScope.launch {
+            val imported = ChatBackgroundStorage.importWallpaper(context, uri)
+            if (imported.isNullOrBlank()) {
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.chat_bg_import_failed),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return@launch
+            }
+            update { current ->
+                val switchingIntoImage = current.chatBackground.type != ChatBackgroundType.CUSTOM_IMAGE
+                current.copy(
+                    chatBackground = current.chatBackground.copy(
+                        type = ChatBackgroundType.CUSTOM_IMAGE,
+                        customImagePath = imported,
+                        blurDp = if (switchingIntoImage) 6f else current.chatBackground.blurDp,
+                        dimAlpha = if (switchingIntoImage) 0.22f else current.chatBackground.dimAlpha,
+                        surfaceStyle = if (switchingIntoImage) {
+                            ChatMessageSurfaceStyle.TRANSLUCENT_CARD
+                        } else {
+                            current.chatBackground.surfaceStyle
+                        },
+                        cardAlpha = if (switchingIntoImage) 0.82f else current.chatBackground.cardAlpha,
+                    ),
+                )
+            }
+        }
     }
 
     val themeModes = AppearanceThemeMode.entries
@@ -229,6 +275,24 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                 }
                 EtaPreferenceDivider(hasLeading = false)
                 EtaSwitchPreference(
+                    title = stringResource(R.string.appearance_liquid_glass_chrome),
+                    summary = stringResource(R.string.appearance_liquid_glass_chrome_summary),
+                    checked = appearance.chatChromeStyle == ChatChromeStyle.LIQUID_GLASS,
+                    enabled = blurSupported,
+                    onCheckedChange = { enabled ->
+                        update { current ->
+                            current.copy(
+                                chatChromeStyle = if (enabled) {
+                                    ChatChromeStyle.LIQUID_GLASS
+                                } else {
+                                    ChatChromeStyle.FLAT_MINIMAL
+                                },
+                            )
+                        }
+                    },
+                )
+                EtaPreferenceDivider(hasLeading = false)
+                EtaSwitchPreference(
                     title = stringResource(R.string.appearance_swipe_dismiss),
                     summary = stringResource(R.string.appearance_swipe_dismiss_summary),
                     checked = appearance.swipeDismissEnabled,
@@ -306,6 +370,28 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
                     holdDownState = showScaleDialog,
                 )
             }
+        }
+        item(key = "appearance_chat_background") {
+            ChatBackgroundSettingsSection(
+                settings = appearance.chatBackground,
+                hasCustomWallpaper = !appearance.chatBackground.customImagePath.isNullOrBlank(),
+                onUpdate = { transform ->
+                    update { current ->
+                        current.copy(chatBackground = transform(current.chatBackground))
+                    }
+                },
+                onPickCustomWallpaper = {
+                    wallpaperPicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                    )
+                },
+                onResetDefault = {
+                    coroutineScope.launch {
+                        ChatBackgroundStorage.clearCustomWallpaper(context)
+                        update { current -> current.copy(chatBackground = ChatBackgroundSettings()) }
+                    }
+                },
+            )
         }
         item(key = "external_app_link_memory_reset") {
             EtaPreferenceGroup(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 16.dp)) {

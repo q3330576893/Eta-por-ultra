@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mermaid offline rendering subsystem (ported from Eta Flat rich_mermaid_* strings) -->
+    <string name="mermaid_preview_title">Mermaid Diagram</string>
+    <string name="mermaid_close">Close preview</string>
+    <string name="mermaid_view_diagram">View diagram</string>
+    <string name="mermaid_view_source">View source</string>
+    <string name="mermaid_open_fullscreen">Fullscreen preview</string>
+    <string name="mermaid_render_button">Render diagram</string>
+    <string name="mermaid_streaming">Generating diagram...</string>
+    <string name="mermaid_summary">%1$s · %2$d lines</string>
+    <string name="mermaid_kind_flowchart">Flowchart</string>
+    <string name="mermaid_kind_sequence">Sequence Diagram</string>
+    <string name="mermaid_kind_class">Class Diagram</string>
+    <string name="mermaid_kind_state">State Diagram</string>
+    <string name="mermaid_kind_er">ER Diagram</string>
+    <string name="mermaid_kind_gantt">Gantt Chart</string>
+    <string name="mermaid_kind_pie">Pie Chart</string>
+    <string name="mermaid_kind_mindmap">Mind Map</string>
+    <string name="mermaid_kind_generic">Diagram</string>
+</resources>

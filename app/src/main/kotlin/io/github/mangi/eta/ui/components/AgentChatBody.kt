@@ -55,6 +55,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.lifecycle.Lifecycle
@@ -63,6 +64,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -109,6 +111,10 @@ import io.github.mangi.eta.agent.planning.TaskPlanStatus
 import io.github.mangi.eta.ui.app.LocalBlurEnabled
 import io.github.mangi.eta.ui.app.TaskPlanProjection
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownState
+import io.github.mangi.eta.ui.markdown.rich.DocumentRevisionStore
+import io.github.mangi.eta.ui.markdown.rich.InteractiveFormStateStore
+import io.github.mangi.eta.ui.markdown.rich.LocalRichMarkdownHost
+import io.github.mangi.eta.ui.markdown.rich.RichMarkdownInteractionHost
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentCommand
 import io.github.mangi.eta.ui.model.CommandConfirmUi
@@ -344,6 +350,32 @@ internal fun AgentChatBody(
     var sentFromKeyboard by remember { mutableStateOf(false) }
     var keepBottomAnchored by remember { mutableStateOf(true) }
 
+    // 富 Markdown 卡片（交互表单 / 可编辑文档）通过 CompositionLocal 把「回填输入框」「发消息」
+    // 交给聊天舞台。本地草稿只在组合内保存，避免逐字输入把消息流/滚动带入重组。
+    var localDraftText by remember { mutableStateOf<String?>(null) }
+    var localDraftVersion by remember { mutableIntStateOf(0) }
+    LaunchedEffect(inputSyncVersion) {
+        localDraftText = null
+    }
+    val documentRevisionStore = remember { DocumentRevisionStore() }
+    val interactiveFormStateStore = remember { InteractiveFormStateStore() }
+    val richMarkdownHost = remember(documentRevisionStore, interactiveFormStateStore, onSubmit) {
+        RichMarkdownInteractionHost(
+            onSendPrompt = { prompt ->
+                localDraftText = null
+                sentFromKeyboard = true
+                keepBottomAnchored = true
+                onSubmit(prompt)
+            },
+            onFillInput = { draft ->
+                localDraftText = draft
+                localDraftVersion += 1
+            },
+            revisionStore = documentRevisionStore,
+            formStateStore = interactiveFormStateStore,
+        )
+    }
+
     // 生成期间保持屏幕常亮（可在外观设置里关闭）：只在流式生成或上下文压缩期间置位，
     // 结束或离开页面立即还原，避免与灵屏的唤醒锁叠加。
     val keepScreenOnEnabled by SettingsDataStore.chatKeepScreenOnFlow()
@@ -366,13 +398,14 @@ internal fun AgentChatBody(
 
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = displayedMessages, isStreaming = isStreaming)
+        CompositionLocalProvider(LocalRichMarkdownHost provides richMarkdownHost) {
         AgentChatScaffold(
             visibleMessages = visibleMessages,
             draftKey = draftKey,
             hasMessages = visibleMessages.isNotEmpty(),
             onOpenModelProviders = onOpenModelProviders,
             scrollState = scrollState,
-            input = input,
+            input = localDraftText ?: input,
             modelPickerState = modelPickerState,
             isCompacting = isCompacting,
             contextUsage = contextUsage,
@@ -382,15 +415,18 @@ internal fun AgentChatBody(
             pendingImages = pendingImages,
             pendingFileReferences = pendingFileReferences,
             queuedMessages = queuedMessages,
-            inputSyncVersion = inputSyncVersion,
+            inputSyncVersion = inputSyncVersion + localDraftVersion,
             messageEdit = messageEdit,
             showEmptySuggestions = !isKeyboardVisible,
             keepBottomAnchored = keepBottomAnchored,
             onBottomAnchorChanged = { keepBottomAnchored = it },
             // 三个回调包着组合内可变状态；remember 住避免每帧新建 lambda
             // 喂给 Scaffold，导致 scaffold 子树随重组级联。
-            onSubmit = remember(onSubmit) {
-                { text -> sentFromKeyboard = true; keepBottomAnchored = true; onSubmit(text) }
+            onSubmit = { text ->
+                localDraftText = null
+                sentFromKeyboard = true
+                keepBottomAnchored = true
+                onSubmit(text)
             },
             allowLocalSubmit = allowLocalSubmit,
             onQueueMessage = onQueueMessage,
@@ -466,6 +502,7 @@ internal fun AgentChatBody(
             onLoadEarlierMessages = onLoadEarlierMessages,
             modifier = modifier,
         )
+        }
     }
 }
 

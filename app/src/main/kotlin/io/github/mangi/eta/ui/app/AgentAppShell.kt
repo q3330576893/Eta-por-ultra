@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.LocalToolProfileStore
+import io.github.mangi.eta.data.model.AppearanceSettings
+import io.github.mangi.eta.data.model.ChatBackgroundType
+import io.github.mangi.eta.data.model.ChatChromeStyle
+import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
+import io.github.mangi.eta.ui.components.LocalChatWallpaperBackdrop
+import io.github.mangi.eta.ui.components.LocalGlassPageBackdrop
+import io.github.mangi.eta.ui.components.captureGlassBackdrop
+import io.github.mangi.eta.ui.components.rememberGlassBackdrop
 import io.github.mangi.eta.ui.components.EtaDesign
 import io.github.mangi.eta.ui.components.EtaStarCoreDot
 import io.github.mangi.eta.ui.components.etaBrandBrush
@@ -80,6 +89,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.ScrollBehavior
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.blur.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowListPopup
 import io.github.mangi.eta.ui.voice.SpeechAutoReadToggle
@@ -148,58 +158,95 @@ internal fun AgentAppShell(
     onOpenCharacter: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
+    val appearance = LocalAppearanceSettings.current
+    val chatBg = appearance.chatBackground
+    val isHomeRoute = currentRoute is AppRoute.Home
+    val hasCustomHomeBg = isHomeRoute && chatBg.type != ChatBackgroundType.NONE
+    val useLiquidGlassHome = isHomeRoute &&
+        appearance.chatChromeStyle == ChatChromeStyle.LIQUID_GLASS &&
+        isRuntimeShaderSupported()
     val scrollBehavior = MiuixScrollBehavior()
-    val backdrop = rememberTopBarBackdrop()
-    val topBarColor = topBarContainerColor(backdrop)
+    val pageBackdrop = when {
+        useLiquidGlassHome -> rememberGlassBackdrop(
+            containerColor = if (hasCustomHomeBg) Color.Transparent else MiuixTheme.colorScheme.surface,
+        )
+        isHomeRoute -> null
+        else -> rememberTopBarBackdrop()
+    }
+    val topBarColor = topBarContainerColor(pageBackdrop)
+    val wallpaperBackdrop = if (useLiquidGlassHome && hasCustomHomeBg) {
+        rememberGlassBackdrop(containerColor = Color.Transparent)
+    } else {
+        null
+    }
     val pageContent: @Composable () -> Unit = {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            contentWindowInsets = WindowInsets.safeDrawing.only(
-                WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
-            ),
-            topBar = {
-                if (currentRoute !is AppRoute.Settings) {
-                    TopBarBackdrop(backdrop) {
-                        AgentTopBar(
-                            route = currentRoute,
-                            scrollBehavior = scrollBehavior,
-                            color = topBarColor,
-                            onBack = onBack,
-                            onOpenConversationPane = onOpenConversationPane,
-                            onNewConversation = onNewConversation,
-                            onOpenTerminal = onOpenTerminal,
-                            onOpenBrowser = onOpenBrowser,
-                            onOpenBranchGraph = onOpenBranchGraph,
-                            homeCharacter = homeCharacter,
-                            onOpenCharacter = onOpenCharacter,
-                            conversationStatus = conversationStatus,
-                            conversationTrimmed = conversationTrimmed,
-                        )
-                    }
-                }
-            },
-        ) { padding ->
-            // 首页顶栏是自绘的，不参与折叠；此时再把内容接到 MiuixScrollBehavior 上，
-            // 它的 onPreScroll 会持续吞掉上滑（想把工具栏往上收却没人收），表现就是只能下滑不能上滑。
-            val contentScrollConnection = remember(currentRoute) {
-                if (currentRoute is AppRoute.Home) null else scrollBehavior.nestedScrollConnection
+        Box(modifier = Modifier.fillMaxSize()) {
+            if (hasCustomHomeBg && !useLiquidGlassHome) {
+                ChatBackgroundLayer(settings = chatBg, modifier = Modifier.fillMaxSize())
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .captureForTopBar(backdrop)
-                    .then(
-                        if (contentScrollConnection != null) {
-                            Modifier.nestedScroll(contentScrollConnection)
-                        } else {
-                            Modifier
-                        },
-                    ),
-            ) {
-                // 只移内容层：顶栏在 Scaffold 的 topBar 里，不在这棵子树，所以不会跟着走。
-                // 这就是「顶栏不动、会话页左移」与「整页滑出」的区别。
-                WorkspaceShiftHost(shifted = workspaceShifted) {
-                    content(padding)
+            Scaffold(
+                modifier = Modifier.fillMaxSize(),
+                containerColor = if (hasCustomHomeBg) Color.Transparent else MiuixTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets.safeDrawing.only(
+                    WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                ),
+                topBar = {
+                    if (currentRoute !is AppRoute.Settings) {
+                        TopBarBackdrop(pageBackdrop) {
+                            AgentTopBar(
+                                route = currentRoute,
+                                scrollBehavior = scrollBehavior,
+                                color = topBarColor,
+                                onBack = onBack,
+                                onOpenConversationPane = onOpenConversationPane,
+                                onNewConversation = onNewConversation,
+                                onOpenTerminal = onOpenTerminal,
+                                onOpenBrowser = onOpenBrowser,
+                                onOpenBranchGraph = onOpenBranchGraph,
+                                homeCharacter = homeCharacter,
+                                onOpenCharacter = onOpenCharacter,
+                                conversationStatus = conversationStatus,
+                                conversationTrimmed = conversationTrimmed,
+                            )
+                        }
+                    }
+                },
+            ) { padding ->
+                // 首页顶栏是自绘的，不参与折叠；此时再把内容接到 MiuixScrollBehavior 上，
+                // 它的 onPreScroll 会持续吞掉上滑（想把工具栏往上收却没人收），表现就是只能下滑不能上滑。
+                val contentScrollConnection = remember(currentRoute) {
+                    if (currentRoute is AppRoute.Home) null else scrollBehavior.nestedScrollConnection
+                }
+                CompositionLocalProvider(
+                    LocalGlassPageBackdrop provides pageBackdrop,
+                    LocalChatWallpaperBackdrop provides wallpaperBackdrop,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .captureGlassBackdrop(pageBackdrop)
+                            .then(
+                                if (contentScrollConnection != null) {
+                                    Modifier.nestedScroll(contentScrollConnection)
+                                } else {
+                                    Modifier
+                                },
+                            ),
+                    ) {
+                        if (hasCustomHomeBg && useLiquidGlassHome) {
+                            ChatBackgroundLayer(
+                                settings = chatBg,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .captureGlassBackdrop(wallpaperBackdrop),
+                            )
+                        }
+                        // 只移内容层：顶栏在 Scaffold 的 topBar 里，不在这棵子树，所以不会跟着走。
+                        // 这就是「顶栏不动、会话页左移」与「整页滑出」的区别。
+                        WorkspaceShiftHost(shifted = workspaceShifted) {
+                            content(padding)
+                        }
+                    }
                 }
             }
         }
@@ -535,6 +582,9 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.Tools -> stringResource(R.string.route_tools)
     is AppRoute.WebToolsSettings -> stringResource(R.string.web_tools_settings_title)
     is AppRoute.Skills -> stringResource(R.string.route_skills)
+    is AppRoute.Plugins -> "插件"
+    is AppRoute.PluginDetail -> "插件详情"
+    is AppRoute.PluginPanel -> "插件面板"
     is AppRoute.Subagents -> "Subagent"
     is AppRoute.Characters -> "角色"
     is AppRoute.CharacterDetail -> "角色详情"

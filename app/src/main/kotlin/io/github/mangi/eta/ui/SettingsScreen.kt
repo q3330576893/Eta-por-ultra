@@ -19,6 +19,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.GppMaybe
 import androidx.compose.material.icons.rounded.Groups
@@ -639,6 +640,18 @@ private fun SettingsPageContent(
                                 )
                             },
                             onClick = { onNavigate(AppRoute.Skills) },
+                        )
+
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = stringResource(R.string.plugin_route_plugins),
+                            startAction = {
+                                EtaPreferenceIcon(
+                                    icon = Icons.Rounded.Extension,
+                                    tint = EtaPreferenceColors.Orange,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.Plugins) },
                         )
 
                         EtaPreferenceDivider()

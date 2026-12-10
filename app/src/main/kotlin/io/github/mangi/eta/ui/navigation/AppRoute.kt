@@ -21,6 +21,17 @@ sealed interface AppRoute : NavKey {
     data object WebToolsSettings : AppRoute
 
     @Serializable
+    data object Plugins : AppRoute
+
+    /** 单个插件的详情页：连接状态、表面开关、Token 凭据与卸载。 */
+    @Serializable
+    data class PluginDetail(val pluginId: String) : AppRoute
+
+    /** 插件声明的原生面板：由插件 JS 渲染的文档流。 */
+    @Serializable
+    data class PluginPanel(val pluginId: String, val panelId: String) : AppRoute
+
+    @Serializable
     data object Skills : AppRoute
 
     @Serializable
@@ -87,6 +98,8 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object DiagnosticsCenter : AppRoute
 
+    /** 诊断巡检：从设置页巡检入口进入，必须参与导航返回栈的保存与恢复。 */
+    @Serializable
     data object DiagnosticsPatrol : AppRoute
 
     @Serializable

@@ -350,6 +350,7 @@ internal class AgentRuntimeRunExecutor(
                 }
                 if (historyTool != null) tools.put(AgentConversationToolCatalog.schema())
                 if (characterMemoryTools != null && memoryEnabled) CharacterMemoryTools.appendSchemas(tools)
+                executor.appendPluginToolSchemas(tools)
             }
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
                 val result = if (call.name in AgentSubagentToolCatalog.names) {

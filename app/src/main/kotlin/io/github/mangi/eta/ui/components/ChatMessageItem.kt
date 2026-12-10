@@ -51,6 +51,7 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Refresh
@@ -59,6 +60,7 @@ import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -106,6 +108,7 @@ import io.github.mangi.eta.ui.markdown.StaticMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdown
 import io.github.mangi.eta.ui.markdown.StreamingMarkdownState
 import io.github.mangi.eta.ui.markdown.THINKING_LINE_HEIGHT_SP
+import io.github.mangi.eta.ui.markdown.rich.LocalMarkdownMessageId
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.RunTraceMessageUi
@@ -855,24 +858,28 @@ private fun AgentMessageBlock(
                 )
             }
             streamingState != null && !revealComplete -> {
-                StreamingMarkdown(
-                    state = streamingState,
-                    content = message.content,
-                    isStreaming = message.isStreaming,
-                    tone = MarkdownTone.Answer,
-                    onRevealCompleteChange = { streamingRevealComplete = it },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                CompositionLocalProvider(LocalMarkdownMessageId provides message.id) {
+                    StreamingMarkdown(
+                        state = streamingState,
+                        content = message.content,
+                        isStreaming = message.isStreaming,
+                        tone = MarkdownTone.Answer,
+                        onRevealCompleteChange = { streamingRevealComplete = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
             message.renderMarkdown -> {
                 SelectionContainer {
-                    StaticMarkdown(
-                        content = message.content,
-                        tone = MarkdownTone.Answer,
-                        parsed = completedDocument,
-                        highlight = speechHighlight,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    CompositionLocalProvider(LocalMarkdownMessageId provides message.id) {
+                        StaticMarkdown(
+                            content = message.content,
+                            tone = MarkdownTone.Answer,
+                            parsed = completedDocument,
+                            highlight = speechHighlight,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
             message.content.isNotBlank() -> {
@@ -1026,6 +1033,19 @@ private fun AgentMessageBlock(
                                 icon = Icons.Rounded.SwapHoriz,
                                 contentDescription = stringResource(R.string.chat_regenerate_with_model),
                                 onClick = onRegenerateWithModel,
+                                enabled = messageActionsEnabled,
+                            )
+                        }
+                    }
+                    if (message.content.isNotBlank()) {
+                        TooltipBox(
+                            text = stringResource(R.string.chat_action_quote_follow_up),
+                            enabled = messageActionsEnabled,
+                        ) {
+                            AnswerActionButton(
+                                icon = Icons.Rounded.FormatQuote,
+                                contentDescription = stringResource(R.string.chat_action_quote_follow_up),
+                                onClick = { AgentInputDrafts.inject(buildQuoteFollowUpDraft(message.content)) },
                                 enabled = messageActionsEnabled,
                             )
                         }
@@ -1340,6 +1360,7 @@ internal fun ThinkingRow(
         }
 
         AnimatedVisibility(visible = expanded && message.content.isNotBlank()) {
+            CompositionLocalProvider(LocalMarkdownMessageId provides message.id) {
             Column {
                 if (!compact) {
                     Box(
@@ -1380,6 +1401,7 @@ internal fun ThinkingRow(
                         modifier = contentModifier,
                     )
                 }
+            }
             }
         }
     }
@@ -1664,4 +1686,17 @@ private fun TranslationResultDialog(
             )
         }
     }
+}
+
+/**
+ * 划选引用追问：把一条消息正文裁成短块引用，灌进输入框草稿，
+ * 供用户在其后直接接着提问。每行前缀 `> ` 做 Markdown 块引用，
+ * 整体超出 [maxChars] 时截断并附省略号。
+ */
+internal fun buildQuoteFollowUpDraft(content: String, maxChars: Int = 600): String {
+    val text = content.trim()
+    if (text.isEmpty()) return ""
+    val quoted = text.lines().joinToString("\n") { "> " + it }
+    val clipped = if (quoted.length <= maxChars) quoted else quoted.substring(0, maxChars).trimEnd() + "…"
+    return "$clipped\n"
 }

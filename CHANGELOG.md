@@ -1,6 +1,21 @@
 # 变更记录
 
-## 发布维护／诊断交付 · 未发布草稿 · 2026-11-28
+## Eta Flat 功能移植（v4.1.0 + v4.3.0）· 开发工作区 · 2026-12-11
+
+参照征南 Eta Flat（`reference/eta-flat-src`，ZhengNan-dev/eta-flat）把其 v4.1.0 与 v4.3.0 的好功能移植进 Eta Ultra，全部通过本地测试；不代表公开发布或真机验收。
+
+- 崩溃修复：`DiagnosticsPatrol`（诊断巡逻页）运行时被 `CrashReportStore.recordRoute` 记为 `uh0`，退后台时 `onSaveInstanceState` 对其做多态 Kotlinx 序列化崩溃（"Serializer for subclass 'uh0' is not found"）。给 `DiagnosticsPatrol` 加 `@Serializable`，并把路由序列化测试改写成编译期穷尽 `when` 守卫 + `allRoutes()` 全覆盖往返，新增路由漏登记会直接编译失败。
+- 图表富块（v4.1.0）：新增 `MarkdownChart` 与 `eta-chart` 三张原生图（`ui/markdown/rich/EtaLineChart/EtaBarChart/EtaDonutChart.kt` + `ChartBlockModels.kt` + `ChartBlockParser.kt`，共约 58 KB）。
+- 交互块（v4.1.0）：新增 `MarkdownTaskCard`/`MarkdownInteractiveUi`/`MarkdownDocumentCard` 三块，配 `TaskBlockModels/TaskBlockParser/EtaTaskStatusCard/EtaInteractiveUiCard/EtaDocumentCard/EtaDocumentEditorDialog.kt`（约 71 KB），支持 `eta-task`/`eta-ui`/`eta-doc`。
+- Mermaid + 代码高亮（v4.1.0）：新增 `MarkdownMermaid` + `MermaidBlockModels/MermaidBlockParser/Eta…MermaidPreviewCard/MermaidFullscreenDialog.kt`、离线 `CodeSyntaxHighlighter.kt`、`assets/mermaid/mermaid.min.js`（3.5 MB 离线引擎）与 `mermaid_preview.html`。
+- 完整视频播放卡（v4.3.0）：`EtaVideoCard.kt` 扩到 66 KB，支持播放控制、进度拖拽、倍速、画质与全屏。
+- 插件管理（v4.1.0）：QuickJS-NG 插件底座之上补 UI 接线——新增 `ui/screens/plugins/AgentPluginsScreen/PluginDetailScreen/PluginPanelScreen`、`ui/components/plugin/PluginInstallConfirmCard/PluginViewRenderer`、`ui/state/AgentPluginsStore`、`agent/plugin/tool/PluginManagerToolRuntime`；`AppRoute` 加 `Plugins/PluginDetail/PluginPanel` 三路由，设置页与搜索索引加「插件」入口；运行时 `AgentLocalTools.appendPluginToolSchemas` + `AgentRuntimeRunExecutor` 把插件工具 schema 挂进工具目录、`plugin_*` 走 `PluginToolExecutor`。
+- 液态玻璃 + 壁纸（v4.3.0）：接入 `ui/components/chat/shell/ChatBackgroundLayer/ChatBackgroundPresets/ChatBackgroundStorage/ChatShellStyle/FlatChatChrome` 与 `ChatBackgroundSettingsSection`，聊天背景可纯色/渐变/壁纸，`FLAT_MINIMAL` 与 `LIQUID_GLASS` 两种壳风格可切换。
+- 划选引用追问：消息动作行加「引用追问」按钮（`Icons.Rounded.FormatQuote`），把该条消息裁成 `>` 块引用经 `AgentInputDrafts.inject` 灌进输入框，用户接着追问。
+- 其余既有能力保留：界面缩放 75%–120%、消息时间戳、回车发送、静默更新红点、共存包名。
+- 三语文案：新增 `strings_rich_chart/strings_rich_block/strings_mermaid/strings_video/strings_plugins/strings_chat_background` 及 `chat_action_quote_follow_up`，简中/英/繁同步。
+- 验证：`:app:testDebugUnitTest` 3553 用例 0 失败（69 跳过为 Robolectric linux-aarch64 平台限制，非覆盖）；`:app:assembleRelease` 带 R8 与裁剪出可安装包。
+
 
 - 发布摘要、历史原文与未发布草稿分离；生成器只接收精确版本条目，拒绝草稿断言。新增离线 metadata/tag/commit/APK/hash/README 一致性契约。
 - 下载面板纠正为父侧转交的 v3.5.6.29 公开身份快照，并保留 v3.5.6.28 历史原文；本轮没有重新联网、下载或公开发布。

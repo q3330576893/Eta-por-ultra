@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_liquid_glass_chrome">Liquid glass chrome</string>
+    <string name="appearance_liquid_glass_chrome_summary">Enable real-time refractive glass for chat top bar, title pill, and input bar (uses slightly more GPU)</string>
+</resources>

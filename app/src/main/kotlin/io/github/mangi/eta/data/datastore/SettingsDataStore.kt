@@ -18,6 +18,9 @@ import io.github.mangi.eta.data.model.AppearancePaletteStyle
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.data.model.AppearanceTopBarBlurStyle
+import io.github.mangi.eta.data.model.ChatBackgroundSettings
+import io.github.mangi.eta.data.model.ChatChromeStyle
+import io.github.mangi.eta.data.model.DEFAULT_INTERFACE_SCALE
 import io.github.mangi.eta.data.model.SpeechSettings
 import io.github.mangi.eta.data.model.SubagentSettings
 import io.github.mangi.eta.data.model.WebToolsSettings
@@ -185,6 +188,10 @@ internal object SettingsDataStore {
         booleanPreferencesKey("appearance_show_message_time")
     private val APPEARANCE_ENTER_TO_SEND_ENABLED =
         booleanPreferencesKey("appearance_enter_to_send_enabled")
+    private val APPEARANCE_CHAT_CHROME_STYLE =
+        stringPreferencesKey("appearance_chat_chrome_style")
+    private val APPEARANCE_CHAT_BACKGROUND_JSON =
+        stringPreferencesKey("appearance_chat_background_json")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -649,24 +656,32 @@ internal object SettingsDataStore {
             ),
             swipeDismissEnabled = this[APPEARANCE_SWIPE_DISMISS_ENABLED] ?: true,
             predictiveBackEnabled = this[APPEARANCE_PREDICTIVE_BACK_ENABLED] ?: true,
-            interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: 1f,
+            interfaceScale = this[APPEARANCE_INTERFACE_SCALE] ?: DEFAULT_INTERFACE_SCALE,
             showMessageTime = this[APPEARANCE_SHOW_MESSAGE_TIME] ?: false,
-        enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
+            enterToSendEnabled = this[APPEARANCE_ENTER_TO_SEND_ENABLED] ?: false,
+            chatChromeStyle = ChatChromeStyle.fromPersistedValue(this[APPEARANCE_CHAT_CHROME_STYLE]),
+            // 脏 JSON / 老版本缺字段一律静默回退默认配置，不阻塞整份外观设置读取。
+            chatBackground = this[APPEARANCE_CHAT_BACKGROUND_JSON]?.let { raw ->
+                runCatching { speechJson.decodeFromString<ChatBackgroundSettings>(raw) }.getOrNull()
+            } ?: ChatBackgroundSettings(),
         ).normalized(),
     )
 
     private fun MutablePreferences.putAppearance(settings: AppearanceSettings) {
-        this[APPEARANCE_THEME_MODE] = settings.themeMode.persistedValue
-        this[APPEARANCE_MONET_ENABLED] = settings.monetEnabled
-        this[APPEARANCE_PALETTE_STYLE] = settings.paletteStyle.persistedValue
-        this[APPEARANCE_ACCENT_COLOR] = settings.accentColor.persistedValue
-        this[APPEARANCE_PURE_BLACK_ENABLED] = settings.pureBlackEnabled
-        this[APPEARANCE_BLUR_ENABLED] = settings.blurEnabled
-        this[APPEARANCE_TOP_BAR_BLUR_STYLE] = settings.topBarBlurStyle.persistedValue
-        this[APPEARANCE_SWIPE_DISMISS_ENABLED] = settings.swipeDismissEnabled
-        this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = settings.predictiveBackEnabled
-        this[APPEARANCE_INTERFACE_SCALE] = settings.interfaceScale
-        this[APPEARANCE_SHOW_MESSAGE_TIME] = settings.showMessageTime
-        this[APPEARANCE_ENTER_TO_SEND_ENABLED] = settings.enterToSendEnabled
+        val normalized = settings.normalized()
+        this[APPEARANCE_THEME_MODE] = normalized.themeMode.persistedValue
+        this[APPEARANCE_MONET_ENABLED] = normalized.monetEnabled
+        this[APPEARANCE_PALETTE_STYLE] = normalized.paletteStyle.persistedValue
+        this[APPEARANCE_ACCENT_COLOR] = normalized.accentColor.persistedValue
+        this[APPEARANCE_PURE_BLACK_ENABLED] = normalized.pureBlackEnabled
+        this[APPEARANCE_BLUR_ENABLED] = normalized.blurEnabled
+        this[APPEARANCE_TOP_BAR_BLUR_STYLE] = normalized.topBarBlurStyle.persistedValue
+        this[APPEARANCE_SWIPE_DISMISS_ENABLED] = normalized.swipeDismissEnabled
+        this[APPEARANCE_PREDICTIVE_BACK_ENABLED] = normalized.predictiveBackEnabled
+        this[APPEARANCE_INTERFACE_SCALE] = normalized.interfaceScale
+        this[APPEARANCE_SHOW_MESSAGE_TIME] = normalized.showMessageTime
+        this[APPEARANCE_ENTER_TO_SEND_ENABLED] = normalized.enterToSendEnabled
+        this[APPEARANCE_CHAT_CHROME_STYLE] = normalized.chatChromeStyle.persistedValue
+        this[APPEARANCE_CHAT_BACKGROUND_JSON] = speechJson.encodeToString(normalized.chatBackground)
     }
 }
