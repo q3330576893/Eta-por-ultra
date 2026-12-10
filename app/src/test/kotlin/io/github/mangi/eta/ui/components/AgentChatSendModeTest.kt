@@ -5,6 +5,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inspector.WindowInspector
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.ViewRootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -17,7 +18,9 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.subagent.SubagentRunRegistry
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.testsupport.EtaRobolectricTestRunner
 import io.github.mangi.eta.ui.app.ChatDraftStore
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
@@ -334,47 +337,49 @@ class AgentChatSendModeTest {
         stop: () -> Unit = {},
     ) {
         val selected = AgentModelOptionUi("entry", "provider", "Fixture", "custom", "model", "Fixture model", 32000)
-        AgentChatInputBar(
-            input = Draft,
-            draftKey = draftKey,
-            modelPickerState = AgentModelPickerUiState(
-                providerGroups = listOf(AgentModelProviderGroupUi("provider", "Fixture", "custom", listOf(selected))),
-                selectedModel = selected,
-                loaded = true,
-            ),
-            isCompacting = false,
-            contextUsage = AgentContextUsageUi(null, null),
-            showContextUsage = false,
-            isStreaming = streaming,
-            reasoningEffort = ReasoningEffort.OFF,
-            availableReasoningEfforts = emptyList(),
-            pendingImages = if (image) listOf(PendingImageUi("image", "content://fixture/image", "", "image/png")) else emptyList(),
-            pendingFileReferences = emptyList(),
-            isEditingMessage = editing,
-            editHasLaterTurns = false,
-            preserveFollowingMessages = false,
-            onReasoningEffortChange = {},
-            onCompactContext = {},
-            canCompactContext = false,
-            onModelSelected = {},
-            onSubmit = { calls += AgentSendIntent.APPEND_TO_NEXT_TURN to it },
-            onQueueMessage = { calls += AgentSendIntent.WAIT_FOR_CURRENT_RUN to it },
-            onInterruptAndSubmit = { calls += AgentSendIntent.STOP_AND_SEND_NOW to it },
-            onStop = stop,
-            onAttachImage = {},
-            onRemoveImage = {},
-            onAttachFiles = {},
-            onAttachFolder = {},
-            onAttachFilePath = {},
-            onRemoveFileReference = {},
-            onCancelMessageEdit = {},
-            pendingMessageRefs = emptyList(),
-            onAttachReference = {},
-            onRemoveReference = {},
-            toolAccess = ToolAccessUiState(),
-            onRefreshToolAccess = {},
-            onToggleTool = { _, _ -> },
-        )
+        CompositionLocalProvider(LocalAppearanceSettings provides AppearanceSettings(enterToSendEnabled = true)) {
+            AgentChatInputBar(
+                input = Draft,
+                draftKey = draftKey,
+                modelPickerState = AgentModelPickerUiState(
+                    providerGroups = listOf(AgentModelProviderGroupUi("provider", "Fixture", "custom", listOf(selected))),
+                    selectedModel = selected,
+                    loaded = true,
+                ),
+                isCompacting = false,
+                contextUsage = AgentContextUsageUi(null, null),
+                showContextUsage = false,
+                isStreaming = streaming,
+                reasoningEffort = ReasoningEffort.OFF,
+                availableReasoningEfforts = emptyList(),
+                pendingImages = if (image) listOf(PendingImageUi("image", "content://fixture/image", "", "image/png")) else emptyList(),
+                pendingFileReferences = emptyList(),
+                isEditingMessage = editing,
+                editHasLaterTurns = false,
+                preserveFollowingMessages = false,
+                onReasoningEffortChange = {},
+                onCompactContext = {},
+                canCompactContext = false,
+                onModelSelected = {},
+                onSubmit = { calls += AgentSendIntent.APPEND_TO_NEXT_TURN to it },
+                onQueueMessage = { calls += AgentSendIntent.WAIT_FOR_CURRENT_RUN to it },
+                onInterruptAndSubmit = { calls += AgentSendIntent.STOP_AND_SEND_NOW to it },
+                onStop = stop,
+                onAttachImage = {},
+                onRemoveImage = {},
+                onAttachFiles = {},
+                onAttachFolder = {},
+                onAttachFilePath = {},
+                onRemoveFileReference = {},
+                onCancelMessageEdit = {},
+                pendingMessageRefs = emptyList(),
+                onAttachReference = {},
+                onRemoveReference = {},
+                toolAccess = ToolAccessUiState(),
+                onRefreshToolAccess = {},
+                onToggleTool = { _, _ -> },
+            )
+        }
     }
 
     private companion object {

@@ -38,7 +38,7 @@ class OpenAiResponsesProviderTest {
             assertEquals(if (enabled) 0 else 1, all.count { it.optString("type") == "function" && it.optString("name") == "web_search" })
             assertEquals(1, all.count { it.optString("name") == "fetch_url" })
         }
-        assertEquals("原始目录不得被 Provider 投影修改", 2, functions.length())
+        assertEquals("原始目录不得被 Provider 投影修改", 3, functions.length())
     }
 
     @Test

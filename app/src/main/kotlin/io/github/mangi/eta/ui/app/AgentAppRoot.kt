@@ -1579,6 +1579,7 @@ fun AgentAppRoot(
 
     // 崩溃自救恢复弹窗：上次崩溃未读时提示，可复制/分享诊断包，或忽略。
     val activeCrash = unreadCrash ?: retainedCrash
+    val crashShareLabel = stringResource(R.string.crash_action_share)
     EtaWindowDialog(
         show = unreadCrash != null,
         title = stringResource(R.string.crash_resume_dialog_title),
@@ -1623,7 +1624,7 @@ fun AgentAppRoot(
                         if (shareIntent != null) {
                             runCatching {
                                 context.startActivity(
-                                    Intent.createChooser(shareIntent, context.getString(R.string.crash_action_share)),
+                                    Intent.createChooser(shareIntent, crashShareLabel),
                                 )
                             }.onFailure {
                                 Toast.makeText(context, R.string.crash_share_failed, Toast.LENGTH_SHORT).show()

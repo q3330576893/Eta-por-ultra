@@ -391,7 +391,7 @@ internal object CrashReportStore {
         }.getOrDefault("")
         val text = buildString {
             append(runCatching { buildEnvironmentHeader(context) }.getOrDefault(""))
-            append("\nThread: ").append(thread.name).append(" (id=").append(thread.threadId()).append(")\n")
+            append("\nThread: ").append(thread.name).append(" (id=").append(thread.id).append(")\n")
             append("Time: ").append(formatTime(System.currentTimeMillis())).append('\n')
             append("Exception: ").append(throwable.javaClass.name).append(": ")
             append(sanitizeSensitiveText(throwable.message.orEmpty())).append('\n')
