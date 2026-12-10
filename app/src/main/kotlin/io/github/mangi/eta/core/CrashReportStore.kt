@@ -113,9 +113,9 @@ internal object CrashReportStore {
     ) {
         if (installed) return
         val processName = runCatching { Application.getProcessName() }.getOrNull().orEmpty()
-        // :crash 进程自身崩溃不再套娃；robolectric 测试环境跳过。
+        // :crash 进程自身崩溃不再套娃；测试/JVM 环境绝不安装崩溃 handler。
         if (processName.endsWith(":crash")) return
-        if (processName.contains("robolectric")) return
+        if (isTestEnvironment(processName)) return
         synchronized(this) {
             if (installed) return
             val appContext = application.applicationContext
@@ -133,6 +133,23 @@ internal object CrashReportStore {
             }
             installed = true
         }
+    }
+
+    /**
+     * 测试环境判定不能只看进程名：CI 的 Robolectric 可能把 getProcessName() 报告成应用包名，
+     * 导致崩溃 handler 被误装；任何未捕获异常都会走到 exitProcess(10) 直接干掉测试 JVM。
+     * 这里同时看进程名/JVM 参数/classpath 上的 Robolectric/JUnit 类，任一命中即视为测试环境。
+     */
+    private fun isTestEnvironment(processName: String): Boolean {
+        if (processName.contains("robolectric", ignoreCase = true)) return true
+        val jvmFlags = runCatching { System.getProperty("sun.java.command").orEmpty() }.getOrDefault("")
+        if (jvmFlags.contains("robolectric", ignoreCase = true)) return true
+        return listOf(
+            "org.robolectric.RobolectricTestRunner",
+            "org.robolectric.Robolectric",
+            "org.junit.runner.JUnitCore",
+            "org.junit.platform.launcher.core.LauncherFactory",
+        ).any { name -> runCatching { Class.forName(name) }.isSuccess }
     }
 
     /**
