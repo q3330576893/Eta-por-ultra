@@ -91,6 +91,10 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
         update { current -> current.copy(interfaceScale = scale) }
     }
 
+    // 在组合期取本地化文案，避免在 ActivityResult 回调里用 LocalContext.current 查资源
+    // （配置变化后会拿到过期值，Compose lint 的 LocalContextGetResourceValueCall 会报错）。
+    val wallpaperImportFailedText = stringResource(R.string.chat_bg_import_failed)
+
     val wallpaperPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
@@ -100,7 +104,7 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             if (imported.isNullOrBlank()) {
                 Toast.makeText(
                     context,
-                    context.getString(R.string.chat_bg_import_failed),
+                    wallpaperImportFailedText,
                     Toast.LENGTH_SHORT,
                 ).show()
                 return@launch
