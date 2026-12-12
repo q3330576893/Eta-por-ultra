@@ -1384,7 +1384,7 @@ internal object VirtualScreenFloatWindow {
         val ctx = context ?: return
         scope.launch {
             runCatching {
-                val intent = Intent(ctx, AgentRuntimeService::class.java).setAction(action)
+                val intent = AgentRuntimeService.startIntent(ctx, action)
                 if (runId.isNotBlank()) {
                     intent.putExtra(AgentRuntimeService.EXTRA_RUN_ID, runId)
                 }

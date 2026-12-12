@@ -387,7 +387,7 @@ internal object AgentLiveCoordinator {
 
     private fun sendRuntime(context: Context, action: String, runId: String = "") {
         runCatching {
-            val intent = Intent(context.applicationContext, AgentRuntimeService::class.java).setAction(action)
+            val intent = AgentRuntimeService.startIntent(context.applicationContext, action)
             if (runId.isNotBlank()) {
                 intent.putExtra(AgentRuntimeService.EXTRA_RUN_ID, runId)
             }

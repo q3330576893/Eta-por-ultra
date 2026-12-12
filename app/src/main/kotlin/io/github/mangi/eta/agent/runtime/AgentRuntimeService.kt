@@ -196,6 +196,14 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             stopSelf()
             return START_NOT_STICKY
         }
+        // exported 服务：带动作的 start 必须来自本进程（令牌校验）。系统重启的 null intent
+        // 与 KEEP_ALIVE 没有副作用，照旧放行；其它外部 start 一律忽略并留痕。
+        if (intent?.action != null && intent.action != ACTION_KEEP_ALIVE && !tokenMatches(intent)) {
+            AndroidAgentLogger.warnThrottled("runtime_start_rejected") {
+                "Rejected external start action=${intent.action.orEmpty().take(64)}"
+            }
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_PAUSE_RUNS -> requestPause(null)
             ACTION_RESUME_RUNS -> requestResume(null)
@@ -636,7 +644,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         islandBridge.start(request)
         lastCompletedRunContext = null
         runCatching {
-            startService(Intent(this, AgentRuntimeService::class.java).setAction(ACTION_KEEP_ALIVE))
+            startService(startIntent(this, ACTION_KEEP_ALIVE))
         }.onFailure { throwable ->
             AndroidAgentLogger.warnThrottled("runtime_keep_alive_start_failed") {
                 "Agent runtime keep-alive start failed: type=${throwable.safeLogType()}"
@@ -1278,6 +1286,26 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         const val ACTION_REFRESH_FLUID = "io.github.mangi.eta.agent.runtime.REFRESH_FLUID"
         const val EXTRA_MARK_READ_CONVERSATION_ID = "io.github.mangi.eta.agent.runtime.MARK_READ_CONVERSATION_ID"
         const val ACTION_CLEAR_READ = "io.github.mangi.eta.agent.runtime.CLEAR_READ"
+
+        /**
+         * 服务是 exported（小布/小爱/Vivo 助手需要跨进程绑定），所以 start 动作必须带进程内令牌：
+         * 外部应用即使知道 action，也拿不到这个随机值，无法停止/注入/刷新会话。
+         * PendingIntent 由本应用自己创建，令牌随 Intent 一并封存，通知栏动作不受影响。
+         */
+        const val EXTRA_START_TOKEN = "io.github.mangi.eta.agent.runtime.EXTRA_START_TOKEN"
+
+        /** 进程内一次性令牌；不落盘，重启进程即失效。 */
+        private val START_TOKEN: String = java.util.UUID.randomUUID().toString()
+
+        /** 统一构造“自己人”的 start Intent：组件 + action + 令牌。 */
+        fun startIntent(context: Context, action: String?): Intent =
+            Intent(context, AgentRuntimeService::class.java)
+                .setAction(action)
+                .putExtra(EXTRA_START_TOKEN, START_TOKEN)
+
+        private fun tokenMatches(intent: Intent?): Boolean =
+            intent?.getStringExtra(EXTRA_START_TOKEN) == START_TOKEN
+
         /** 最近打开过的对话：内部最多记 5 条，面板上最多显示 3 条（多的折叠）。 */
         /** 胶囊允许贴到屏幕边缘（0 = 不留白），展开面板的留白另有处理。 */
         /** 「最新回复」栏最多列几条。 */

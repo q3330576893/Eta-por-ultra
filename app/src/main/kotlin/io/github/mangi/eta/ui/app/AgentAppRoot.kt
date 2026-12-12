@@ -181,10 +181,10 @@ fun AgentAppRoot(
     LaunchedEffect(Unit) {
         runCatching {
             context.startService(
-                android.content.Intent(
+                io.github.mangi.eta.agent.runtime.AgentRuntimeService.startIntent(
                     context,
-                    io.github.mangi.eta.agent.runtime.AgentRuntimeService::class.java,
-                ).setAction(io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_CLEAR_READ),
+                    io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_CLEAR_READ,
+                ),
             )
         }
     }

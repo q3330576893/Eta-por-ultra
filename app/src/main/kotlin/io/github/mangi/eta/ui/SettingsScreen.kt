@@ -1262,8 +1262,10 @@ private fun FluidPinnedPref() {
                 SettingsDataStore.updateSettings { it.copy(overlayFluidPinned = value) }
                 runCatching {
                     context.startService(
-                        Intent(context, io.github.mangi.eta.agent.runtime.AgentRuntimeService::class.java)
-                            .setAction(io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID)
+                        io.github.mangi.eta.agent.runtime.AgentRuntimeService.startIntent(
+                            context,
+                            io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID,
+                        )
                     )
                 }
             }
@@ -1296,8 +1298,10 @@ private fun FluidDowngradePref() {
                 SettingsDataStore.updateSettings { it.copy(overlayFluidDowngrade = value) }
                 runCatching {
                     context.startService(
-                        Intent(context, io.github.mangi.eta.agent.runtime.AgentRuntimeService::class.java)
-                            .setAction(io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID)
+                        io.github.mangi.eta.agent.runtime.AgentRuntimeService.startIntent(
+                            context,
+                            io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID,
+                        )
                     )
                 }
             }

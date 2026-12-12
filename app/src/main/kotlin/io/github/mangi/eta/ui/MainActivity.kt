@@ -235,8 +235,7 @@ class MainActivity : ComponentActivity() {
             openedId?.let { conversationId ->
                 runCatching {
                     startService(
-                        Intent(this, AgentRuntimeService::class.java)
-                            .setAction(AgentRuntimeService.ACTION_MARK_READ)
+                        AgentRuntimeService.startIntent(this, AgentRuntimeService.ACTION_MARK_READ)
                             .putExtra(
                                 AgentRuntimeService.EXTRA_MARK_READ_CONVERSATION_ID,
                                 conversationId,
