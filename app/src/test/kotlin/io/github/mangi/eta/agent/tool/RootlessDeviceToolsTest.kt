@@ -45,6 +45,25 @@ class RootlessDeviceToolsTest {
     }
 
     @Test
+    fun pressKeyValidatesButtonNameBeforeCheckingAccessibility() {
+        val controller = RootShellDeviceController(NoOpLogger, rootAvailable = { false })
+        // 非法按键名：直接报参数错误，不能落到后面的无障碍 / Root 检查被误报成无障碍未连接。
+        listOf("", "MENU", "menu", "BACKSPACE").forEach { button ->
+            val json = JSONObject(controller.pressKey(button))
+            assertEquals("INVALID_ARGUMENT", json.getString("code"))
+            assertFalse("非法按键 $button 不应报无障碍未连接",
+                json.getString("code") == "ACCESSIBILITY_UNAVAILABLE")
+        }
+        // 合法按键名通过校验：当前无障碍未连接、非 Root，落到的是既有兜底错误，而不是参数错误。
+        listOf("BACK", "HOME", "ENTER", "RECENTS", "NOTIFICATIONS", "QUICK_SETTINGS").forEach { button ->
+            val json = JSONObject(controller.pressKey(button))
+            assertFalse("合法按键 $button 不应报参数错误", json.has("code") && json.getString("code") == "INVALID_ARGUMENT")
+        }
+        // PASTE 单独走 Root 校验，非 Root 时是 ROOT_REQUIRED，同样不是参数错误。
+        assertEquals("ROOT_REQUIRED", JSONObject(controller.pressKey("PASTE")).getString("code"))
+    }
+
+    @Test
     fun rootExecutorRejectsBeforeStartingAProcess() {
         BoundedRootCommandExecutor(NoOpLogger, rootAvailable = { false }).use { executor ->
             assertEquals("ROOT_REQUIRED", executor.execute("id").errorCode)

@@ -251,6 +251,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             )
         }
         pendingStartRequests.clear()
+        // 暂停只由本服务发起，而 RunControl 是进程级的：遗留的暂停会让其它入口的操作一直等待
+        RunControl.clearAllPaused("runtime.destroy")
         sessions.values.forEach { session -> session.cancel("Agent Runtime 服务已停止") }
         sessions.clear()
         islandBridge.close()
@@ -582,7 +584,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 val current = sessionFor(request.runId)
                 if (current != null && event is AgentEvent.ToolStarted &&
                     (event.name in VirtualScreenRoutingPolicy.uiTools || event.name == "virtual_screen") &&
-                    runBlocking { SettingsDataStore.settings() }.virtualScreenEnabled
+                    SettingsDataStore.cachedSettings()?.virtualScreenEnabled == true
                 ) {
                     current.virtualUiRouted.set(true)
                 }
@@ -720,7 +722,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         val revealsOperation = AgentOverlayVisibilityPolicy.shouldRevealFor(event)
         val dismissesEntrySurface = AgentOverlayVisibilityPolicy.shouldDismissEntrySurfaceFor(event)
         val virtualScreenEnabled = (revealsOperation || dismissesEntrySurface || event is AgentEvent.ToolStarted) &&
-            runBlocking { SettingsDataStore.settings() }.virtualScreenEnabled
+            SettingsDataStore.cachedSettings()?.virtualScreenEnabled == true
         val virtualUi = usesVirtualUi(session, virtualScreenEnabled)
         val revealsForegroundOperation = !virtualUi && revealsOperation
         val requiresEntrySurfaceDismissal = !virtualUi && dismissesEntrySurface
@@ -1212,7 +1214,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     }
 
     private fun fluidPinned(): Boolean = runCatching {
-        runBlocking { SettingsDataStore.settings() }.overlayFluidPinned
+        SettingsDataStore.cachedSettings()?.overlayFluidPinned == true
     }.getOrDefault(false)
 
     private fun usesVirtualUi(session: AgentRuntimeSession, virtualScreenEnabled: Boolean = false): Boolean =

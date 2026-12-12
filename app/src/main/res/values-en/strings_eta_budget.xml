@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="budget_guard_title">Run reached its budget limit</string>
+    <string name="budget_guard_round_tools">Round %1$d · %2$d model-initiated tool calls</string>
+    <string name="budget_guard_exhausted_message">Paused. Continue to keep going, or stop to end this run.</string>
+    <string name="budget_guard_approaching_message">This run used %1$d%% of its budget.</string>
+    <string name="budget_guard_stop">Stop</string>
+    <string name="budget_dimension_rounds">rounds</string>
+    <string name="budget_dimension_tool_calls">tool calls</string>
+    <string name="budget_dimension_duration">duration</string>
+    <string name="budget_dimension_tokens">tokens</string>
+</resources>

@@ -54,6 +54,13 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
     @Volatile
     private var paused = false
 
+    /**
+     * 暂停状态变化回调（true=已暂停，false=已恢复/取消）。会话把它接到 RunControl 登记，
+     * 保证预算暂停、手动暂停、恢复、取消在通知栏 / 悬浮胶囊 / 主界面三处状态一致。
+     */
+    @Volatile
+    var onPauseChanged: ((Boolean) -> Unit)? = null
+
     fun cancel() {
         lock.withLock {
             cancelled = true
@@ -62,6 +69,7 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
             paused = false
             pauseCondition.signalAll()
         }
+        onPauseChanged?.invoke(false)
         onSupplementCancel?.invoke()
         resources.forEach { resource ->
             runCatching { resource.cancel() }
@@ -105,6 +113,7 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
      */
     fun pause() {
         lock.withLock { paused = true }
+        onPauseChanged?.invoke(true)
     }
 
     /**
@@ -115,6 +124,7 @@ internal class AgentRunController(private val pauseParent: AgentRunController? =
             paused = false
             pauseCondition.signalAll()
         }
+        onPauseChanged?.invoke(false)
     }
 
     /**

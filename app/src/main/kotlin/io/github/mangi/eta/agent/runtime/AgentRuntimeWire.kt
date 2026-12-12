@@ -911,6 +911,25 @@ internal object AgentRuntimeWire {
                 putString(KEY_TYPE, "run_failed")
                 putString("reason", event.reason)
             }
+
+            is AgentEvent.BudgetApproaching -> {
+                putString(KEY_TYPE, "budget_approaching")
+                putInt("round", event.round)
+                putInt("tool_calls", event.toolCalls)
+                putLong("duration_ms", event.durationMs)
+                putInt("tokens", event.tokens)
+                putString("dimension", event.dimension)
+                putFloat("ratio", event.ratio)
+            }
+
+            is AgentEvent.BudgetExhausted -> {
+                putString(KEY_TYPE, "budget_exhausted")
+                putInt("round", event.round)
+                putInt("tool_calls", event.toolCalls)
+                putLong("duration_ms", event.durationMs)
+                putInt("tokens", event.tokens)
+                putString("dimension", event.dimension)
+            }
         }
     }
 
@@ -1077,6 +1096,23 @@ internal object AgentRuntimeWire {
 
         "run_failed" -> AgentEvent.RunFailed(
             reason = bundle.getString("reason").orEmpty(),
+        )
+
+        "budget_approaching" -> AgentEvent.BudgetApproaching(
+            round = bundle.getInt("round"),
+            toolCalls = bundle.getInt("tool_calls"),
+            durationMs = (bundle.get("duration_ms") as? Number)?.toLong() ?: 0L,
+            tokens = bundle.getInt("tokens"),
+            dimension = bundle.getString("dimension").orEmpty(),
+            ratio = bundle.getFloat("ratio"),
+        )
+
+        "budget_exhausted" -> AgentEvent.BudgetExhausted(
+            round = bundle.getInt("round"),
+            toolCalls = bundle.getInt("tool_calls"),
+            durationMs = (bundle.get("duration_ms") as? Number)?.toLong() ?: 0L,
+            tokens = bundle.getInt("tokens"),
+            dimension = bundle.getString("dimension").orEmpty(),
         )
 
         else -> null

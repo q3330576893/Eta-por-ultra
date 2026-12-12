@@ -15,8 +15,11 @@ import kotlinx.coroutines.supervisorScope
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** 主循环的兜底轮次上限：正常任务远达不到，只用于拦住模型反复调用工具的死循环。 */
-private const val MAX_ROUNDS = 400
+/**
+ * 整次运行的绝对轮次保险（跨段累计）：取单段软预算上限（400）的 3 倍，只兜住用户反复继续仍停不下来的
+ * 死循环。单段 400 轮由软预算暂停 + 继续/停止处理，这里不与单段上限同值，不会把“继续”后的下一段直接打死。
+ */
+private const val MAX_TOTAL_ROUNDS = 1_200
 
 /** 一次工具观察允许携带的图片总字节的默认上限，超出部分丢弃最早的图，避免请求被模型侧 413 拒掉。 */
 private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFAULT_BYTES
@@ -26,7 +29,7 @@ private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFA
  *
  * 一次 assistant 响应及其完整工具批次构成一个 turn；
  * steering 只在 turn 结束后注入，不能用取消网络或关闭工具资源来模拟。循环不限制模型思考的轮数，
- * 由模型自然结束、取消或错误终止；仅在超过 [MAX_ROUNDS] 时兜底停止。
+ * 由模型自然结束、取消或错误终止；单段轮次由软预算暂停并可继续，仅整次运行超过 [MAX_TOTAL_ROUNDS] 时兜底停止。
  */
 internal class AgentLoop(
     private val config: AgentModelClient.ModelConfig,
@@ -51,6 +54,9 @@ internal class AgentLoop(
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
     private val visionRouter: AgentVisionRouter = AgentVisionRouter(operationId, config),
+    private val budget: AgentRunBudget = AgentRunBudget(),
+    /** 本轮运行内已通过 tool_search 解锁的延迟工具；跨轮保持，运行结束清空。 */
+    private val unlockState: AgentToolUnlockState = AgentToolUnlockState(),
 ) {
     data class Result(
         val content: String,
@@ -131,10 +137,10 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
-            // 主循环兜底：模型可能一直重复调用同一个工具，之前这里没有任何轮次上限，
-            // 只能靠用户手动停止。400 轮远高于正常任务，只用于兜住死循环。
-            if (round > MAX_ROUNDS) {
-                error("工具调用已达到轮次上限（$MAX_ROUNDS 轮），本次运行自动停止；任务可能陷入了循环")
+            checkBudget(round)
+            // 整次运行的绝对保险：跨段累计超过 1200 轮才停止，远高于单段软预算；单段超限走软预算暂停 + 继续。
+            if (round > MAX_TOTAL_ROUNDS) {
+                error("工具调用已达到整次运行轮次上限（$MAX_TOTAL_ROUNDS 轮），本次运行自动停止；任务可能陷入了循环")
             }
             if (purpose.allowsTools) appendPendingSteeringMessage()
             // Project before compaction and the parent provider: no image is sent to the primary route.
@@ -181,6 +187,7 @@ internal class AgentLoop(
                         }
                         if (forwarded is AgentEvent.UsageReceived) {
                             synchronized(usageByRound) { usageByRound[forwarded.round] = forwarded.usage }
+                            budget.setTokens((forwarded.usage.inputTokens ?: 0) + (forwarded.usage.outputTokens ?: 0))
                         }
                         onEvent(forwarded)
                     },
@@ -250,6 +257,7 @@ internal class AgentLoop(
             if (toolCalls.isNotEmpty()) {
                 val batchStartedAt = SystemClock.elapsedRealtime()
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
+                budget.recordToolCalls(toolCalls.size)
                 publishToolDuration(round, (SystemClock.elapsedRealtime() - batchStartedAt).coerceAtLeast(0))
                 outcomes.forEach { outcome ->
                     appendMessage(AgentConversationCodec.toolResultMessage(outcome.call, outcome.result))
@@ -278,11 +286,51 @@ internal class AgentLoop(
             publishTranscript()
             if (purpose.allowsTools) context.compact(final = true)
             onEvent(AgentEvent.RunFinished(round = round, contentChars = content.length))
+            unlockState.clear()
             return Result(
                 content = content,
                 reasoningContent = reasoningSnapshot(),
                 sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
             )
+        }
+    }
+
+    /**
+     * 预算检查：超限不直接杀掉，发事件并暂停，等用户选「继续 / 停止」；
+     * 点继续后清零计数、复位提醒，进入下一段预算，可多次继续。
+     */
+    private fun checkBudget(round: Int) {
+        budget.recordRound()
+        budget.tickDuration()
+        when (val evaluation = budget.evaluate()) {
+            is BudgetEvaluation.Exhausted -> {
+                onEvent(
+                    AgentEvent.BudgetExhausted(
+                        round = round,
+                        toolCalls = budget.toolCalls,
+                        durationMs = budget.durationMs,
+                        tokens = budget.tokens,
+                        dimension = evaluation.dimension.name,
+                    ),
+                )
+                runController.pause()
+                runController.throwIfCancelled()
+                // 用户选继续：重新计数后接着跑，预算内部会清掉本段起点重新计时。
+                budget.reset()
+            }
+
+            is BudgetEvaluation.Approaching -> onEvent(
+                AgentEvent.BudgetApproaching(
+                    round = round,
+                    toolCalls = budget.toolCalls,
+                    durationMs = budget.durationMs,
+                    tokens = budget.tokens,
+                    dimension = evaluation.dimension.name,
+                    ratio = evaluation.ratio,
+                ),
+            )
+
+            is BudgetEvaluation.Within -> Unit
         }
     }
 
@@ -467,18 +515,36 @@ internal class AgentLoop(
         toolCall: AgentModelClient.ToolCall,
     ): ToolOutcome {
         runController.throwIfCancelled()
-        if (toolCall.name !in availableToolNames) {
+        val unlocked = unlockState.isUnlocked(toolCall.name)
+        // 常驻目录里的工具、调用方显式附带的远端（MCP）工具、本轮已解锁的延迟工具放行；
+        // 既不在本轮下发 schema 里、也没被 tool_search 解锁的调用才拦截。
+        if (toolCall.name !in availableToolNames && toolCall.name !in remoteToolNames && !unlocked) {
             return rejectedToolOutcome(
                 round = round,
                 toolCall = toolCall,
                 code = "TOOL_NOT_AVAILABLE",
-                message = "工具未在本轮能力目录中提供，请使用当前可用工具",
+                message = "工具未常驻下发；请先用 tool_search 检索该能力，再按返回的参数文档调用",
             )
         }
         val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
-        // 远端（MCP）工具的参数 schema 属于第三方服务器：这里只转发，不拿本地副本做预检。
-        if (toolCall.name !in remoteToolNames) {
-            toolCallValidator.validate(roundCall)?.let { validationError ->
+        // 远端（MCP）工具：参数 schema 属第三方服务器，循环只转发不预检。
+        // 已解锁的本地延迟工具：延迟索引里能查到参数定义时仍做预检（必填项/类型/取值范围）；
+        // 查不到定义的才放行交给执行侧处理。
+        val deferredLocal = AgentToolDeferredIndex.lookup(toolCall.name, operationId)
+        val needsPreflight = when {
+            toolCall.name in remoteToolNames -> false
+            unlocked -> deferredLocal != null
+            else -> true
+        }
+        if (needsPreflight) {
+            val validator = if (unlocked) {
+                AgentToolCallValidator(
+                    JSONArray().put(JSONObject().put("function", deferredLocal!!.schema)),
+                )
+            } else {
+                toolCallValidator
+            }
+            validator.validate(roundCall)?.let { validationError ->
                 return rejectedToolOutcome(
                     round = round,
                     toolCall = roundCall,
@@ -516,8 +582,23 @@ internal class AgentLoop(
             sensitiveToolCallIds += roundCall.id
         }
 
+        // tool_search 回执里出现过的工具，在本次运行后续轮次保持可调用。
+        if (roundCall.name == AgentToolSearch.TOOL_NAME) {
+            recordUnlockedFromSearch(result.content)
+        }
+
         emitToolFinished(round, roundCall, result)
         return ToolOutcome(roundCall, result)
+    }
+
+    /** 解析 tool_search 回执，把命中工具名登记进本轮解锁集合；回执格式异常时静默忽略。 */
+    private fun recordUnlockedFromSearch(content: String) {
+        val receipt = runCatching { JSONObject(content) }.getOrNull() ?: return
+        val matches = receipt.optJSONArray("matches") ?: return
+        val names = (0 until matches.length()).mapNotNull { index ->
+            matches.optJSONObject(index)?.optString("tool").takeUnless { it.isNullOrBlank() }
+        }
+        unlockState.unlockAll(names)
     }
 
     private fun rejectedToolOutcome(

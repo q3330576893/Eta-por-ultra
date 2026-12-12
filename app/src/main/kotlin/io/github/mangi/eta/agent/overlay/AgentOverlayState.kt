@@ -103,7 +103,11 @@ private fun AgentOverlayState.projectEvent(event: AgentEvent): AgentOverlayState
     is AgentEvent.UsageReceived,
     is AgentEvent.ToolImagesAttached,
     is AgentEvent.SubagentProgress,
+    is AgentEvent.BudgetApproaching,
     -> this
+
+    // 预算用尽时运行时会自行暂停，等待用户在主界面选择继续或停止。
+    is AgentEvent.BudgetExhausted -> copy(phase = AgentOverlayPhase.PAUSED, round = event.round)
 }
 
 private fun AgentOverlayState.running(status: AgentOverlayStatus, round: Int) =

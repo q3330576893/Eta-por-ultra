@@ -24,6 +24,7 @@ internal object AgentEventJsonCodec {
                     is Boolean -> json.put(key, value)
                     is Int -> json.put(key, value)
                     is Long -> json.put(key, value)
+                    is Float -> json.put(key, value.toDouble())
                     is ArrayList<*> -> json.put(key, JSONArray(value))
                     null -> json.put(key, JSONObject.NULL)
                 }
@@ -38,6 +39,7 @@ internal object AgentEventJsonCodec {
                     is Boolean -> bundle.putBoolean(key, value)
                     is Int -> bundle.putInt(key, value)
                     is Long -> bundle.putLong(key, value)
+                    is Double -> bundle.putFloat(key, value.toFloat())
                     is JSONArray -> bundle.putStringArrayList(
                         key,
                         ArrayList((0 until value.length()).map { index -> value.optString(index) }),

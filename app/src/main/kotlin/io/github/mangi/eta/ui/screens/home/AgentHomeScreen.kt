@@ -6,6 +6,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
@@ -14,6 +15,7 @@ import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.app.AgentCommands
 import io.github.mangi.eta.ui.components.AgentChatBody
+import io.github.mangi.eta.ui.components.BudgetGuardPanel
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.chatConversationCompositionKey
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
@@ -41,6 +43,7 @@ internal fun AgentHomeScreen(
     state: AgentChatHomeUiState,
     modelPickerState: AgentModelPickerUiState,
     conversationKey: String?,
+    modifier: Modifier = Modifier,
     /** 斜杠命令表：内置命令 + 已启用技能，由上层注入。 */
     commands: List<AgentCommand> = AgentCommands.builtIns,
     /** 命令结果卡与主动展开的命令面板。 */
@@ -59,7 +62,6 @@ internal fun AgentHomeScreen(
     /** 未接入模型时，空状态卡与提示条上的「去接入」。 */
     onOpenModelProviders: () -> Unit = {},
     isDrawerOpen: Boolean = false,
-    modifier: Modifier = Modifier,
     taskPlanSnapshot: TaskPlanSnapshot? = null,
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
@@ -126,6 +128,12 @@ internal fun AgentHomeScreen(
     val onOpenConversation = remember(onAction) { { key: String -> onAction(AgentHomeAction.OpenConversation(key)) } }
     key(chatConversationCompositionKey(conversationKey)) {
         CompositionLocalProvider(LocalRoleplayChat provides state.roleplayChatUi()) {
+        Column(modifier = modifier) {
+        BudgetGuardPanel(
+            state = state.budgetGuard,
+            onContinue = onResume,
+            onStop = onStop,
+        )
         AgentChatBody(
             messages = state.messages,
             showReasoning = showReasoning,
@@ -212,8 +220,9 @@ internal fun AgentHomeScreen(
             taskPlanRunId = taskPlanRunId,
             canLoadEarlierMessages = canLoadEarlierMessages,
             onLoadEarlierMessages = onLoadEarlierMessages,
-            modifier = modifier,
+            modifier = Modifier.weight(1f),
         )
+        }
         }
     }
 }
