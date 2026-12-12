@@ -6,9 +6,18 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
+import io.github.mangi.eta.core.EtaTrace
+import java.io.File
 
 /** 结构版本的唯一来源：@Database 与自检页共用，文案里不再写字面量。 */
 internal const val ETA_DB_SCHEMA_VERSION = 39
+
+/** 库版本不兼容时的保留记录：旧库没有被删除，只是改名留在原目录。 */
+internal data class DbRecovery(
+    val recoveredAt: Long,
+    val preservedFiles: List<String>,
+    val reason: String,
+)
 
 @Database(
     entities = [
@@ -35,7 +44,8 @@ internal const val ETA_DB_SCHEMA_VERSION = 39
         TokenUsageRecordEntity::class,
     ],
     version = ETA_DB_SCHEMA_VERSION,
-    exportSchema = false,
+    // schema JSON 进仓库：CI 与人工都能看到每次结构变更，迁移漏注册在 review 阶段就暴露。
+    exportSchema = true,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun conversationDao(): ConversationDao
@@ -51,13 +61,47 @@ internal abstract class EtaDatabase : RoomDatabase() {
         @Volatile
         private var instance: EtaDatabase? = null
 
+        /** 最近一次“版本不兼容 → 保留旧库并重建”的记录，供自检页与诊断包读取。 */
+        @Volatile
+        internal var lastRecovery: DbRecovery? = null
+            private set
+
         fun get(context: Context): EtaDatabase =
             instance ?: synchronized(this) {
-                instance ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    EtaDatabase::class.java,
-                    "eta.db",
+                instance ?: open(context.applicationContext).also { instance = it }
+            }
+
+        private fun open(context: Context): EtaDatabase {
+            val database = build(context)
+            return try {
+                // Room 的迁移/降级检查发生在首次真正打开时；这里主动触发，
+                // 版本不兼容才能在这一层被接住，而不是等某个 DAO 查询时随机炸。
+                database.openHelper.writableDatabase
+                database
+            } catch (error: IllegalStateException) {
+                // 绝不删库：缺迁移、降级安装、恢复了更高版本的备份，都只把原库改名保留。
+                val preserved = runCatching { quarantineDatabaseFiles(context, "eta.db") }
+                    .getOrElse { emptyList() }
+                lastRecovery = DbRecovery(
+                    recoveredAt = System.currentTimeMillis(),
+                    preservedFiles = preserved.map(File::getName),
+                    reason = error.message.orEmpty().take(200),
                 )
+                EtaTrace.log(
+                    "db.incompatible-quarantined",
+                    "数据库版本不兼容，已保留原库并重建（${preserved.size} 个文件）：" +
+                        error.message.orEmpty().take(120),
+                )
+                build(context).also { it.openHelper.writableDatabase }
+            }
+        }
+
+        private fun build(context: Context): EtaDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                EtaDatabase::class.java,
+                "eta.db",
+            )
                     .addMigrations(
                         MIGRATION_6_7,
                         MIGRATION_7_8,
@@ -97,10 +141,33 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
                         override fun onOpen(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
                     })
-                    .fallbackToDestructiveMigration(dropAllTables = true)
+                    // 不设 fallbackToDestructiveMigration：缺迁移/降级/高版本库一律交给 open() 保留旧库后重建，
+                    // 绝不静默 DROP 用户数据。
                     .build()
-                    .also { instance = it }
-            }
+
+        /**
+         * 把不兼容的数据库整体改名保留（含 -wal/-shm/-journal），绝不删除。
+         * 返回真正保留下来的文件；改名失败时退化为“复制后删除原文件”，仍不丢数据。
+         */
+        internal fun quarantineDatabaseFiles(context: Context, baseName: String): List<File> {
+            val directory = context.getDatabasePath(baseName).parentFile ?: return emptyList()
+            val stamp = java.text.SimpleDateFormat("yyyyMMdd-HHmmss-SSS", java.util.Locale.US)
+                .format(java.util.Date())
+            return listOf(baseName, "$baseName-wal", "$baseName-shm", "$baseName-journal")
+                .map { name -> File(directory, name) }
+                .filter(File::exists)
+                .mapNotNull { source ->
+                    val target = File(directory, "${source.name}.broken-$stamp")
+                    val renamed = runCatching { source.renameTo(target) && !source.exists() }.getOrDefault(false)
+                    if (renamed) return@mapNotNull target
+                    val copied = runCatching {
+                        source.copyTo(target, overwrite = true)
+                        source.delete()
+                        target
+                    }.getOrNull()
+                    copied
+                }
+        }
 
         @VisibleForTesting
         internal fun closeForTests() {

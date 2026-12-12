@@ -198,6 +198,11 @@ androidComponents {
     }
 }
 
+ksp {
+    // Room schema 落盘：迁移漏注册、结构变更都能在 diff 与 review 里看到。
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
     // 侧载安装也要让 ART 消费随包的 baseline profile：Play 之外的渠道没有云端 profile，
