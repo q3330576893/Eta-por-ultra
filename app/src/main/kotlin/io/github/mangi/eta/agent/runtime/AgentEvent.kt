@@ -288,6 +288,33 @@ internal sealed interface AgentEvent {
                 "images=$imageCount, image_bytes=$imageBytes"
     }
 
+    /** 预算临近提醒：用到 80% 左右发一次，同一段预算内只发一次。 */
+    data class BudgetApproaching(
+        val round: Int,
+        val toolCalls: Int,
+        val durationMs: Long,
+        val tokens: Int,
+        val dimension: String,
+        val ratio: Float,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "budget_approaching round=$round, tools=$toolCalls, duration_ms=$durationMs, " +
+                "tokens=$tokens, dimension=$dimension, ratio=${"%.2f".format(ratio)}"
+    }
+
+    /** 预算已达上限：主循环据此暂停，等用户选继续 / 停止，不直接杀掉运行。 */
+    data class BudgetExhausted(
+        val round: Int,
+        val toolCalls: Int,
+        val durationMs: Long,
+        val tokens: Int,
+        val dimension: String,
+    ) : AgentEvent {
+        override fun toLogLine(): String =
+            "budget_exhausted round=$round, tools=$toolCalls, duration_ms=$durationMs, " +
+                "tokens=$tokens, dimension=$dimension"
+    }
+
     data class RunFinished(
         val round: Int,
         val contentChars: Int

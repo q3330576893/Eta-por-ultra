@@ -89,12 +89,12 @@ internal fun CharacterAvatar(
     avatarPath: String?,
     size: Dp,
     shape: Shape,
-    modifier: Modifier = Modifier.size(size),
+    modifier: Modifier = Modifier,
     image: ImageBitmap? = rememberCharacterImage(avatarPath, size),
 ) {
     // size 决定解码分辨率；布局尺寸由 modifier 决定，默认即正方形 size，调用方可改为竖版或铺满。
     Box(
-        modifier = modifier.clip(shape),
+        modifier = modifier.size(size).clip(shape),
         contentAlignment = Alignment.Center,
     ) {
         if (image != null) {
@@ -112,10 +112,10 @@ internal fun CharacterAvatar(
 }
 
 @Composable
-internal fun CharacterMonogram(name: String, size: Dp, modifier: Modifier = Modifier.size(size)) {
+internal fun CharacterMonogram(name: String, size: Dp, modifier: Modifier = Modifier) {
     val gradient = monogramGradient(name)
     Box(
-        modifier = modifier.background(Brush.linearGradient(gradient)),
+        modifier = modifier.size(size).background(Brush.linearGradient(gradient)),
         contentAlignment = Alignment.Center,
     ) {
         Text(

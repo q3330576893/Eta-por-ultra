@@ -68,7 +68,10 @@ internal object RootDisplayCommandMain {
      * 退化成普通 binder 调用——只是不再吃缓存，能力是全的。初始化失败不阻断建屏。
      */
     private fun initApplicationSharedMemory() {
+        // 理由：Android 17 起 IWindowManager 缓存依赖 ApplicationSharedMemory 的 nonce；裸
+        // app_process 没走过 bindApplication，只能反射该隐藏类自建共享内存兜底，失败不阻断建屏。
         val cls = runCatching {
+            @SuppressLint("PrivateApi")
             Class.forName("com.android.internal.os.ApplicationSharedMemory")
         }.getOrNull()
         if (cls == null) {
@@ -114,6 +117,9 @@ internal object RootDisplayCommandMain {
     }.getOrNull()
 
     private fun callProvider(method: String, extras: android.os.Bundle): android.os.Bundle? {
+        // 理由：helper 是裸 app_process，取宿主 Surface provider 必须反射 ActivityManager.getService
+        // 与 getContentProviderExternal，属于隐藏系统接口。
+        @SuppressLint("DiscouragedPrivateApi")
         val am = ActivityManager::class.java.getDeclaredMethod("getService").invoke(null)
         val provider = extProvider ?: run {
             val holder = am.javaClass.getMethod(
@@ -186,8 +192,12 @@ internal object RootDisplayCommandMain {
             if (Looper.myLooper() == null) Looper.prepareMainLooper()
             // Android 17：先把进程级共享内存装上，否则第一次碰 IWindowManager 就抛异常。
             initApplicationSharedMemory()
+            // 理由：root helper 是裸 app_process，没有 Application 上下文，反射 ActivityThread 取 systemContext。
+            @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
             val activityThread = Class.forName("android.app.ActivityThread")
+            @SuppressLint("DiscouragedPrivateApi")
             val thread = activityThread.getDeclaredMethod("systemMain").invoke(null)
+            @SuppressLint("DiscouragedPrivateApi")
             val context =
                 activityThread.getDeclaredMethod("getSystemContext").invoke(thread) as Context
             val input = System.`in`.bufferedReader()
@@ -660,10 +670,13 @@ internal object RootDisplayCommandMain {
                             }.getOrNull()
                             val resizable = resizeMode?.let { mode ->
                                 runCatching {
-                                    ActivityInfo::class.java.getDeclaredMethod(
+                                    // 理由：ActivityInfo.isResizeableMode 是隐藏静态方法，用于判定窗口可缩放。
+                                    @SuppressLint("DiscouragedPrivateApi")
+                                    val resizeableMethod = ActivityInfo::class.java.getDeclaredMethod(
                                         "isResizeableMode",
                                         Int::class.javaPrimitiveType
-                                    ).invoke(null, mode) as Boolean
+                                    )
+                                    resizeableMethod.invoke(null, mode) as Boolean
                                 }.getOrNull()
                             } ?: true
                             // 这四项原先被一条 require 捆在一起，任一不满足就报「该应用不支持灵屏」。
@@ -966,9 +979,10 @@ internal object RootDisplayCommandMain {
 
     private fun flag(name: String) = DisplayManager::class.java.getField(name).getInt(null)
 
-    @SuppressLint("BlockedPrivateApi")
     private fun configureLocalIme(displayId: Int): Boolean = runCatching {
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val service = Class.forName("android.view.WindowManagerGlobal").getMethod("getWindowManagerService").invoke(null)
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val type = Class.forName("android.view.IWindowManager")
         // IWindowManager 的取值：LOCAL=0，FALLBACK_DEFAULT_DISPLAY=1，HIDE=2。
         // 要“灵屏里点输入框、真机屏幕弹键盘”，只能用 1（IME 交给默认屏显示）；
@@ -989,10 +1003,11 @@ internal object RootDisplayCommandMain {
         android.app.TaskInfo::class.java.getField("displayId").getInt(task)
 
     // This runs only in the UID 0 helper; application-process hidden API limits do not apply.
-    @SuppressLint("BlockedPrivateApi")
     private fun switchTask(displayId: Int, taskId: Int) {
         require(runningTasks().any { it.taskId == taskId && taskDisplayId(it) == displayId }) { "VIRTUAL_TASK_UNAVAILABLE" }
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val service = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val method = Class.forName("android.app.IActivityTaskManager").getMethod(
             "startActivityFromRecents", Int::class.javaPrimitiveType, android.os.Bundle::class.java,
         )
@@ -1002,13 +1017,17 @@ internal object RootDisplayCommandMain {
 
     // Called only by the UID 0 app_process helper, never in Eta's application process.
     // An unavailable task API aborts launch before any activity or input is sent.
-    @SuppressLint("BlockedPrivateApi")
     @Suppress("UNCHECKED_CAST")
     private fun runningTasks(): List<ActivityManager.RunningTaskInfo> {
+        // 理由：仅由 UID 0 的 helper 进程调用，反射 ActivityTaskManager 属隐藏系统接口。
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val type = Class.forName("android.app.ActivityTaskManager")
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         val manager = type.getDeclaredMethod("getInstance").invoke(null)
-        return type.getDeclaredMethod("getTasks", Int::class.javaPrimitiveType)
-            .invoke(manager, 1000) as List<ActivityManager.RunningTaskInfo>
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
+        val tasks = type.getDeclaredMethod("getTasks", Int::class.javaPrimitiveType)
+            .invoke(manager, 1000)
+        return tasks as List<ActivityManager.RunningTaskInfo>
     }
 
     /**
@@ -1016,14 +1035,15 @@ internal object RootDisplayCommandMain {
      * 先 removeTask（等于从最近任务划掉，销毁 Activity、停掉播放），
      * 仍残留的包再退回 force-stop；Eta 自己的任务永远不动。
      */
-    @SuppressLint("BlockedPrivateApi")
     private fun finishTasksOnDisplay(displayId: Int, selfPackage: String) {
         val taskIds = runCatching {
             runningTasks().filter { taskDisplayId(it) == displayId }.map { it.taskId }
         }.getOrDefault(emptyList())
         if (taskIds.isEmpty()) return
         runCatching {
+            @SuppressLint("BlockedPrivateApi", "PrivateApi")
             val service = Class.forName("android.app.ActivityTaskManager").getDeclaredMethod("getService").invoke(null)
+            @SuppressLint("BlockedPrivateApi", "PrivateApi")
             val remove = Class.forName("android.app.IActivityTaskManager")
                 .getMethod("removeTask", Int::class.javaPrimitiveType)
             taskIds.forEach { taskId -> runCatching { remove.invoke(service, taskId) } }

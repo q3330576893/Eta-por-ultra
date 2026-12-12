@@ -62,6 +62,24 @@ class FileToolDispatcherTest {
         assertEquals("", file.readText())
     }
 
+    @Test
+    fun protectedRootsAreRejectedForReadAndWrite() {
+        val secret = temporary.newFolder("shared_prefs").resolve("eta.xml").apply { writeText("api-key") }
+        val backend = LocalFileToolBackend(temporary.root, protectedRoots = listOf(secret.parentFile))
+        listOf("read_file", "stat_file", "write_file").forEach { tool ->
+            val args = JSONObject().put("path", secret.path).put("content", "changed")
+            val outcome = runCatching { FileToolDispatcher.execute(backend, tool, args) }
+            val code = (outcome.exceptionOrNull() as? FileToolException)?.code
+                ?: outcome.getOrNull()?.let { JSONObject(it).optString("code") }
+            assertTrue("$tool 应被拒绝，实际=$outcome", code == "PROTECTED_PATH")
+        }
+        assertEquals("api-key", secret.readText())
+        // 不在保护目录内的文件仍然可用。
+        val normal = temporary.newFile("memo.txt").apply { writeText("ok") }
+        assertTrue(JSONObject(FileToolDispatcher.execute(backend, "read_file", JSONObject().put("path", normal.path)))
+            .getBoolean("ok"))
+    }
+
     private fun rejectsText(key: String, operation: () -> Unit) {
         try {
             operation()

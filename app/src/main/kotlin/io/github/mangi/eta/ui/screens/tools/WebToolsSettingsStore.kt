@@ -126,7 +126,9 @@ internal fun validateWebToolsSettings(
             .replace("{{query}}", "eta")
             .replace("{{raw_query}}", "eta")
             .replace("{{count}}", "5")
-        runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
+        // 这里校验的是用户自己填的接口地址，可能是自建在内网的，按“已授权”处理；
+        // 真正发起请求时仍会按当时的本地网络权限再拦一次。
+        runCatching { WebHttpTransport.validateUrl(probeUrl, allowPrivateNetwork = true) }.getOrElse {
             throw WebToolsValidationFailure("自定义搜索接口须为合法的 HTTP(S) 地址")
         }
         runCatching {
@@ -146,7 +148,7 @@ internal fun validateWebToolsSettings(
         val probeUrl = rawUrl
             .replace("{{url}}", "https%3A%2F%2Fexample.com")
             .replace("{{raw_url}}", "https://example.com")
-        runCatching { WebHttpTransport.validateUrl(probeUrl) }.getOrElse {
+        runCatching { WebHttpTransport.validateUrl(probeUrl, allowPrivateNetwork = true) }.getOrElse {
             throw WebToolsValidationFailure("自定义读取接口须为合法的 HTTP(S) 地址")
         }
         runCatching {

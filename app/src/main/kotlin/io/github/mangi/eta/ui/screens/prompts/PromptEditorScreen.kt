@@ -13,6 +13,7 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -105,7 +106,7 @@ internal fun PromptEditorScreen(
     )
     val draftPolicy = AgentToolPolicy(mode = toolMode, allowedTools = allowed)
     // 大段文本每次重组都跑一次正则分词会明显卡；改成停止输入 400ms 后再算。
-    var settled by remember { mutableStateOf(0) }
+    var settled by remember { mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(draft, draftPolicy) {
         kotlinx.coroutines.delay(400)
         settled++
@@ -124,7 +125,7 @@ internal fun PromptEditorScreen(
     var showEditDiff by remember { mutableStateOf(false) }
     var beforePreview by remember { mutableStateOf<EffectivePreview?>(null) }
     var afterPreview by remember { mutableStateOf<EffectivePreview?>(null) }
-    var diffTick by remember { mutableStateOf(0) }
+    var diffTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(draft, toolMode, allowed, showEditDiff) {
         if (!showEditDiff) return@LaunchedEffect
         kotlinx.coroutines.delay(500)

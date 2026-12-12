@@ -39,6 +39,7 @@ class SkillInstallModelToolGateTest {
                 error("不应执行工具")
             },
             provider = provider,
+            localProfileOverride = LocalToolProfile.FULL,
         )
     }
 

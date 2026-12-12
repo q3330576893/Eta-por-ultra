@@ -9,7 +9,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Looper
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.toolDisplayNameResource
@@ -171,7 +171,7 @@ internal object MainScreenFallbackApproval {
         PendingIntent.getBroadcast(
             context, 0,
             Intent(context, MainScreenFallbackReceiver::class.java).setAction(action)
-                .setData(Uri.parse("eta-ui-fallback://request/$token/$action"))
+                .setData("eta-ui-fallback://request/$token/$action".toUri())
                 .putExtra(TOKEN, token),
             PendingIntent.FLAG_IMMUTABLE,
         )

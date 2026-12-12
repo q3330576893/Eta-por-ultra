@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.phone
 
+import android.annotation.SuppressLint
 import android.content.AttributionSource
 import android.content.ContentProviderOperation
 import android.content.ContentProviderResult
@@ -64,13 +65,18 @@ internal class AppPhoneProviderAccess(
 }
 
 /** app_process 不注册 App 的 ApplicationThread，必须持有显式的外部 Provider 引用。 */
+// 理由：app_process 里没有 App 注册的 Provider 通道，只能反射 ActivityManager.getService
+// 与 IContentProvider/AIDL 桩外部取回 Provider；公开 API 没有对应入口。
 internal class RootPhoneProviderAccess(private val userId: Int) : PhoneProviderAccess {
     override val callerPackage = "root"
     private val attribution =
         AttributionSource.Builder(Process.myUid()).setPackageName(callerPackage).build()
+    @SuppressLint("PrivateApi")
     private val manager =
         Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null)
+    @SuppressLint("PrivateApi")
     private val managerType = Class.forName("android.app.IActivityManager")
+    @SuppressLint("PrivateApi")
     private val providerType = Class.forName("android.content.IContentProvider")
 
     private inner class Lease(val authority: String) : AutoCloseable {

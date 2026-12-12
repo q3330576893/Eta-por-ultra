@@ -125,7 +125,8 @@ class GeminiRuntimeIntegrationTest {
                         assertTrue("browser_use" in names)
                         assertEquals(expected, request.messages.toString().contains("托管的 google_search"))
                         JSONObject().put("content", "完成").put("finish_reason", "stop")
-                    })
+                    },
+                    localProfileOverride = LocalToolProfile.FULL)
             }
         }
     }

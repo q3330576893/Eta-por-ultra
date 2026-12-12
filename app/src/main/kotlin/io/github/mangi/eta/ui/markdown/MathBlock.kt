@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,7 +26,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun MathBlockView(tex: String, modifier: Modifier = Modifier) {
     val textColor = "#%06X".format(MiuixTheme.colorScheme.onSurface.toArgb() and 0xFFFFFF)
     val html = remember(tex, textColor) { katexHtml(tex, textColor) }
-    var height by remember(tex) { mutableStateOf(132) }
+    var height by remember(tex) { mutableIntStateOf(132) }
     AndroidView(
         modifier = modifier
             .fillMaxWidth()

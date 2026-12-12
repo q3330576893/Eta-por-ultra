@@ -38,10 +38,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.data.repository.AppearanceSettingsRepository
+import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.components.EtaTextButton
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -61,11 +63,24 @@ internal class SupplementActivity : ComponentActivity() {
         val conversationId = intent?.getStringExtra(AgentRuntimeService.EXTRA_SUPPLEMENT_CONVERSATION_ID)
             .orEmpty()
         val title = intent?.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "当前运行" }
-        val appearance = runBlocking { AppearanceSettingsRepository.settings() }
+        // ETA2-007：以前这里 runBlocking 读外观设置，弹层每次打开都要在主线程等一次 DataStore。
+        // 现在只拿进程里已经预热好的内存快照；真实值在下面的 LaunchedEffect 里异步读取并校正。
+        val cachedAppearance = io.github.mangi.eta.data.datastore.SettingsDataStore.cachedSettings()?.appearance
 
         setContent {
+            // 快照还没有（极冷启动）时先不画，避免先用默认主题闪一下再换成用户的深色主题。
+            // 本 Activity 背景透明，这一两帧里屏幕上什么都不会出现。
+            var appearance by remember { mutableStateOf(cachedAppearance) }
+            LaunchedEffect(Unit) {
+                val loaded = runCatching {
+                    withContext(Dispatchers.IO) { AppearanceSettingsRepository.settings() }
+                }.getOrNull()
+                // 读取失败时才回落到默认外观，保证弹层一定能画出来。
+                appearance = loaded ?: cachedAppearance ?: AppearanceSettings()
+            }
+            val currentAppearance = appearance ?: return@setContent
             AgentAppTheme(
-                appearance = appearance,
+                appearance = currentAppearance,
                 applyInterfaceScale = false,
             ) {
                 var text by remember { mutableStateOf("") }
@@ -156,8 +171,10 @@ internal class SupplementActivity : ComponentActivity() {
                                     val payload = text.trim()
                                     if (payload.isEmpty()) return@EtaTextButton
                                     startService(
-                                        Intent(this@SupplementActivity, AgentRuntimeService::class.java)
-                                            .setAction(AgentRuntimeService.ACTION_SUPPLEMENT_RUN)
+                                        AgentRuntimeService.startIntent(
+                                            this@SupplementActivity,
+                                            AgentRuntimeService.ACTION_SUPPLEMENT_RUN,
+                                        )
                                             .putExtra(AgentRuntimeService.EXTRA_SUPPLEMENT_TEXT, payload)
                                             .putExtra(
                                                 AgentRuntimeService.EXTRA_SUPPLEMENT_CONVERSATION_ID,

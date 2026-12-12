@@ -7,7 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
@@ -17,7 +17,7 @@ internal object VirtualScreenNotification {
     private const val ID = 1110
 
     fun show(context: Context, sessionId: String) {
-        if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED) return
         runCatching {
             val manager = context.getSystemService(NotificationManager::class.java)
@@ -26,7 +26,7 @@ internal object VirtualScreenNotification {
             ))
             val open = PendingIntent.getActivity(context, 0,
                 android.content.Intent(context, io.github.mangi.eta.ui.MainActivity::class.java)
-                    .setData(Uri.parse("eta-virtual-screen://view/$sessionId"))
+                    .setData("eta-virtual-screen://view/$sessionId".toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -60,7 +60,7 @@ internal object VirtualScreenNotification {
      * 用独立 ID，不和任务完成通知抢位置。
      */
     fun showReturnToLingscreen(context: Context, pkg: String) {
-        if (android.os.Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
         ) {
             return

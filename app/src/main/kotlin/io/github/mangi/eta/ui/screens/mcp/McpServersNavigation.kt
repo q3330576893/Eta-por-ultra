@@ -61,6 +61,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.ConnectorCatalog
 import io.github.mangi.eta.data.model.McpServerSetting
+import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceDefaults
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
 import io.github.mangi.eta.ui.components.EtaTextButton
@@ -82,6 +83,7 @@ internal fun McpServersContent(
     enabled: Boolean,
     onBack: () -> Unit,
     onCustom: () -> Unit,
+    onOpenHost: () -> Unit,
     onServer: (McpServerSetting) -> Unit,
     onConfigure: (ConnectorCatalog.Template) -> Unit,
     onGuide: (ConnectorCatalog.Template) -> Unit,
@@ -215,6 +217,13 @@ internal fun McpServersContent(
                     modifier = listModifier.testTag("mcp-server-list"),
                     contentPadding = PaddingValues(horizontal = sidePadding),
                 ) {
+                    item(key = "mcp_host_entry") {
+                        EtaArrowPreference(
+                            title = stringResource(R.string.mcp_host_title),
+                            summary = stringResource(R.string.mcp_host_entry_summary),
+                            onClick = onOpenHost,
+                        )
+                    }
                     if (servers.isNotEmpty() && visibleServers.isEmpty()) {
                         item(key = "servers-search-empty") {
                             EtaPreferenceGroup {

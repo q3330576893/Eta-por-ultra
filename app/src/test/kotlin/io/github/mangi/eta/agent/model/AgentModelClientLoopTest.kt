@@ -68,8 +68,9 @@ class AgentModelClientLoopTest {
             },
             { _, _ -> assistant(content = "已验证 Root", finishReason = "stop") },
         ))
+        val config = modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true)
         AgentModelClient.complete(
-            modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true), "检查 Root",
+            config, "检查 Root",
             AgentModelClient.ToolExecutor { call ->
                 calls += call.id
                 root = if (call.id == "context") RootAccessState(RootAccessStatus.TIMED_OUT, suPresent = true)
@@ -78,6 +79,7 @@ class AgentModelClientLoopTest {
             },
             provider = provider,
             capabilitiesProvider = { AgentToolCapabilities(rootAvailable = root.isGranted, rootState = root) },
+            localProfileOverride = LocalToolProfile.FULL,
         )
         assertEquals(listOf("context", "probe", "root-command"), calls)
         // 检测中 → 超时都未授权：系统提示与工具目录逐字节不变；授权确认后才整体更新。
@@ -198,7 +200,8 @@ class AgentModelClientLoopTest {
                         }
                         assistant(content = "完成", finishReason = "stop")
                     }))
-                    AgentModelClient.complete(config, "查询公开信息", AgentModelClient.ToolExecutor { error("不应执行本地请求") }, provider = provider)
+                    AgentModelClient.complete(config, "查询公开信息", AgentModelClient.ToolExecutor { error("不应执行本地请求") }, provider = provider,
+                        localProfileOverride = LocalToolProfile.FULL)
                 }
             }
         }
@@ -244,8 +247,9 @@ class AgentModelClientLoopTest {
                 assistant(content = "完成", finishReason = "stop")
             },
         ))
+        val config = modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true)
         AgentModelClient.complete(
-            config = modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true),
+            config = config,
             prompt = "开始",
             provider = provider,
             capabilitiesProvider = {
@@ -257,6 +261,7 @@ class AgentModelClientLoopTest {
                 root = false
                 AgentModelClient.ToolResult("{\"ok\":true}")
             },
+            localProfileOverride = LocalToolProfile.FULL,
         )
         assertEquals(listOf("first"), executed)
         // 每轮一次目录快照，外加每个实际执行的目录工具一次执行前复核。
@@ -290,8 +295,9 @@ class AgentModelClientLoopTest {
             },
         ))
 
+        val config = modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true)
         AgentModelClient.complete(
-            config = modelConfig().copy(terminalTools = true, deviceSensitiveActionTools = true),
+            config = config,
             prompt = "开始",
             provider = provider,
             capabilitiesProvider = {
@@ -302,6 +308,7 @@ class AgentModelClientLoopTest {
                 root = false
                 AgentModelClient.ToolResult("工具结果")
             },
+            localProfileOverride = LocalToolProfile.FULL,
         )
 
         // 签名回合沿用上一轮的目录不再取快照；另一次来自工具执行前的可用性复核。
@@ -674,8 +681,9 @@ class AgentModelClientLoopTest {
             assistant(content = "完成", finishReason = "stop"),
         )
         val executed = mutableListOf<AgentModelClient.ToolCall>()
+        val config = modelConfig().copy(terminalTools = true)
         AgentModelClient.complete(
-            config = modelConfig().copy(terminalTools = true),
+            config = config,
             prompt = "执行工具",
             toolExecutor = AgentModelClient.ToolExecutor {
                 executed += it
@@ -685,6 +693,7 @@ class AgentModelClientLoopTest {
                 )
             },
             provider = provider,
+            localProfileOverride = LocalToolProfile.FULL,
         )
         // 参数合法的两条原样到达执行器；缺必填参数的 tap 在预检阶段被拦下，不会执行。
         assertEquals(calls.take(2).map { call ->
@@ -1012,6 +1021,59 @@ class AgentModelClientLoopTest {
         assertEquals("完成", result.content)
         assertEquals(2, calls)
         assertEquals(0, writes)
+    }
+
+    @Test
+    fun unlockedLocalToolMissingRequiredArgIsRejectedByPreflightWhileRemoteMcpPasses() {
+        val runKey = "preflight-run"
+        val catalog = AgentToolCatalog.build(terminalTools = true, browserTools = false, memoryWritable = true)
+        AgentToolDeferredIndex.clear()
+        AgentToolDeferredIndex.refresh(
+            key = runKey,
+            localTools = catalog,
+            keptNames = AgentToolCatalogIndex.coreNames,
+            additionalTools = JSONArray(),
+        )
+
+        val executed = mutableListOf<String>()
+        val provider = ScriptedProvider(listOf(
+            { _, _ -> assistant(finishReason = "tool_calls", toolCalls = listOf(
+                toolCall("search-1", AgentToolSearch.TOOL_NAME, """{"query":"写文件"}"""),
+            )) },
+            { _, _ -> assistant(finishReason = "tool_calls", toolCalls = listOf(
+                toolCall("write-1", "write_file", "{}"),
+            )) },
+            { _, _ -> assistant(finishReason = "tool_calls", toolCalls = listOf(
+                toolCall("mcp-1", "mcp_weather", "{}"),
+            )) },
+            { _, _ -> assistant(content = "完成", finishReason = "stop") },
+        ))
+        val loop = AgentLoop(
+            config = modelConfig().copy(terminalTools = true),
+            messages = JSONArray().put(AgentConversationCodec.userTextMessage("写入文件")),
+            tools = catalog,
+            provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { call ->
+                if (call.name == AgentToolSearch.TOOL_NAME) {
+                    val receipt = JSONObject()
+                        .put("ok", true)
+                        .put("matches", JSONArray().put(JSONObject().put("tool", "write_file")))
+                    AgentModelClient.ToolResult(receipt.toString())
+                } else {
+                    executed += call.name
+                    AgentModelClient.ToolResult("""{"ok":true}""")
+                }
+            },
+            runController = AgentRunController(),
+            traceFormatter = AgentTraceFormatter(),
+            onEvent = {},
+            remoteToolNames = setOf("mcp_weather"),
+            operationId = runKey,
+        )
+        val result = loop.run()
+        assertEquals("完成", result.content)
+        // 解锁的本地 write_file 缺必填参数被预检拦下，执行侧未被调用；远端 MCP 不预检，照常执行。
+        assertEquals(listOf("mcp_weather"), executed)
     }
 
     private class ScriptedProvider(

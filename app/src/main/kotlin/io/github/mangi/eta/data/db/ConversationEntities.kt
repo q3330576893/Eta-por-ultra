@@ -75,6 +75,20 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "has_roleplay") val hasRoleplay: Boolean,
 )
 
+/**
+ * 保存对账用的轻量行（ETA2-009）：对应 [ConversationEntity] 里保存时需要沿用的定长列，
+ * 不带 roleplay / revisions / 运行记录等正文，列表与保存路径都不必为它们整列读大字段。
+ */
+internal data class ConversationPersistenceRow(
+    val id: String,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    val pinned: Boolean,
+    @ColumnInfo(name = "category_id") val categoryId: String?,
+    @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String?,
+    @ColumnInfo(name = "parent_message_id") val parentMessageId: String?,
+    @ColumnInfo(name = "branch_root_id") val branchRootId: String?,
+)
+
 internal data class ConversationIdentity(
     val id: String,
     val title: String,

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Handler
 import io.github.mangi.eta.core.HookInstallation
@@ -114,16 +115,20 @@ internal object SystemServerContextResolver {
     fun resolve(owner: Any?): Context? {
         contextFromOwner(owner)?.let { return it }
         return runCatching {
+            // 理由：system_server 进程内取 Context 只能反射 ActivityThread 的隐藏方法。
+            @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
             val activityThreadClass = Class.forName("android.app.ActivityThread")
+            @SuppressLint("DiscouragedPrivateApi")
             val currentThread = activityThreadClass
                 .getDeclaredMethod("currentActivityThread")
                 .apply { isAccessible = true }
                 .invoke(null)
                 ?: return@runCatching null
-            activityThreadClass
+            @SuppressLint("DiscouragedPrivateApi")
+            val systemContextMethod = activityThreadClass
                 .getDeclaredMethod("getSystemContext")
                 .apply { isAccessible = true }
-                .invoke(currentThread) as? Context
+            systemContextMethod.invoke(currentThread) as? Context
         }.getOrNull()
     }
 

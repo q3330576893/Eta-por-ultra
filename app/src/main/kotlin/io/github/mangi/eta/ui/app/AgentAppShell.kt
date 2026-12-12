@@ -113,6 +113,7 @@ internal fun AgentAppShell(
     onDismissConversationPane: () -> Unit,
     onSearchConversations: (String) -> Unit,
     onNewConversation: () -> Unit,
+    modifier: Modifier = Modifier,
     onNewConversationInCategory: (String?) -> Unit = { _ -> onNewConversation() },
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
@@ -149,7 +150,6 @@ internal fun AgentAppShell(
     workspaceContent: (@Composable () -> Unit)? = null,
     /** 顶栏放不下的低频状态提示，改在 ⋯ 菜单里以文字列出。 */
     conversationTrimmed: Pair<Int, Int>? = null,
-    modifier: Modifier = Modifier,
     /**
      * 顶栏角色身份。用 lambda 而不是直接传值：调用方（应用根节点）就不必为了这个
      * 顶栏装饰去读 homeState，流式回答期间每秒数十次的状态更新也就传不到根节点。
@@ -633,6 +633,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.McpServers -> stringResource(R.string.route_mcp_servers)
     is AppRoute.GitHubAccount -> "GitHub 账号"
     is AppRoute.McpServerDetail -> stringResource(R.string.route_mcp_server_detail)
+    is AppRoute.McpServerHost -> stringResource(R.string.mcp_host_title)
+    is AppRoute.McpServerCalls -> stringResource(R.string.mcp_host_calls)
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
     null -> stringResource(R.string.app_name)

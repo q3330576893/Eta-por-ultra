@@ -62,12 +62,19 @@ internal fun EtaPreferenceTheme(content: @Composable () -> Unit) {
 
 @Composable
 internal fun EtaPreferenceGroup(
-    modifier: Modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding).padding(bottom = EtaPreferenceDefaults.GroupSpacing),
+    modifier: Modifier = Modifier,
     insideMargin: PaddingValues = PaddingValues(0.dp),
     colors: CardColors = CardDefaults.defaultColors(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    EtaCard(modifier = modifier, insideMargin = insideMargin, colors = colors, content = content)
+    EtaCard(
+        modifier = modifier
+            .padding(horizontal = EtaPreferenceDefaults.SidePadding)
+            .padding(bottom = EtaPreferenceDefaults.GroupSpacing),
+        insideMargin = insideMargin,
+        colors = colors,
+        content = content,
+    )
 }
 
 @Composable

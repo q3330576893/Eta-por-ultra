@@ -66,6 +66,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -202,7 +203,7 @@ internal fun MarkdownFileDialog(
     var text by remember(path) { mutableStateOf(original) }
     var menuOpen by remember(path) { mutableStateOf(false) }
     var refreshOnResume by remember(path) { mutableStateOf(false) }
-    var reloadTick by remember(path) { mutableStateOf(0) }
+    var reloadTick by remember(path) { mutableIntStateOf(0) }
     var dirty by remember(path) { mutableStateOf(false) }
     val name = path.substringAfterLast('/').ifBlank { path }
     @Suppress("DEPRECATION")

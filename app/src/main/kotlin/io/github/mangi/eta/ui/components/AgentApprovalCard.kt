@@ -76,6 +76,7 @@ internal data class AgentApprovalUi(
 internal fun AgentApprovalCard(
     approval: AgentApprovalUi,
     onChoose: (String) -> Unit,
+    modifier: Modifier = Modifier,
     /** 多选提交：一次把勾中的几项一起送回。 */
     onChooseMany: (List<String>) -> Unit = { onChoose(it.firstOrNull().orEmpty()) },
     /** 自由输入：用户自己写答案；第二个参数是同时勾中的选项（补充而非覆盖）。 */
@@ -84,7 +85,6 @@ internal fun AgentApprovalCard(
     onEditingChanged: (Boolean) -> Unit = {},
     /** 跳过：不回答，让模型自己往下走。 */
     onSkip: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     // 换一张卡就重置勾选和输入，避免把上一题的答案带到下一题。
     var picked by remember(approval.token) { mutableStateOf(emptySet<String>()) }

@@ -40,8 +40,7 @@ internal object TaskCompletionNotifier {
         conversationTitle: String = "",
         runId: String = "",
     ) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
         ) {
             EtaTrace.log("completion.skip", "POST_NOTIFICATIONS 未授权")

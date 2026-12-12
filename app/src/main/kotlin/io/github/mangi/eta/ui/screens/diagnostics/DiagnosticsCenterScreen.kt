@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -48,14 +49,14 @@ internal fun DiagnosticsCenterScreen(onBack: () -> Unit) {
     val context = host.applicationContext
     val scope = rememberCoroutineScope()
     var crashes by remember { mutableStateOf<List<File>>(emptyList()) }
-    var bundleCount by remember { mutableStateOf(0) }
-    var autoCount by remember { mutableStateOf(0) }
+    var bundleCount by remember { mutableIntStateOf(0) }
+    var autoCount by remember { mutableIntStateOf(0) }
     var pending by remember { mutableStateOf(false) }
     var payload by remember { mutableStateOf<ByteArray?>(null) }
     var sharingName by remember { mutableStateOf<String?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var lastSaved by remember { mutableStateOf<String?>(null) }
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     // ETA11：本机安装包身份，只读 PackageInfo + base.apk 摘要；读不到时为 UNKNOWN，不阻塞页面其余部分。
     var localIdentity by remember { mutableStateOf(ReleaseIdentityProjection.UNKNOWN_IDENTITY) }
 

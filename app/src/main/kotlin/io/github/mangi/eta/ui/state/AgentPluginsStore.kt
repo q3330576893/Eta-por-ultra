@@ -1,7 +1,7 @@
 package io.github.mangi.eta.ui.state
 
 import android.content.Context
-import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -324,7 +324,7 @@ internal class AgentPluginsStore(
         scope.launch {
             val result = withContext(Dispatchers.IO) {
                 runCatching {
-                    val uri = Uri.parse(rawUri)
+                    val uri = rawUri.toUri()
                     val stream = appContext.contentResolver.openInputStream(uri)
                         ?: error("无法读取所选插件压缩包")
                     stream.use { manager.installFromZip(it, "本地导入") }

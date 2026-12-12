@@ -58,6 +58,7 @@ internal class VirtualScreenSurfaceView(context: Context) : FrameLayout(context)
 
             override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                 texture = null
+                releaseHostSurface()
                 return true
             }
 
@@ -258,7 +259,18 @@ internal class VirtualScreenSurfaceView(context: Context) : FrameLayout(context)
         image.setImageDrawable(null)
         bitmap?.recycle()
         bitmap = null
+        releaseHostSurface()
         cancelTouch()
+    }
+
+    /** 释放自己包出来的宿主 Surface，并把槽位一并撤掉；holder 持有的面不在这里动。 */
+    private fun releaseHostSurface() {
+        val surface = hostSurface
+        hostSurface = null
+        if (surface != null) {
+            runCatching { if (surface.isValid) surface.release() }
+            onHostSurface?.invoke(null)
+        }
     }
 
     fun showGesture(gesture: VirtualScreenGesture?) {

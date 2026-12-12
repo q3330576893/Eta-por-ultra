@@ -23,6 +23,8 @@ internal class RootShellTerminalController(
     },
     private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
     executionContext: TerminalExecutionContext? = null,
+    /** 文件工具不允许触达的目录，由上层按应用私有目录提供。 */
+    private val protectedFileRoots: () -> List<File> = { emptyList() },
 ) : AutoCloseable {
     private companion object {
         const val USER_STORAGE = "/storage/emulated/0"
@@ -610,6 +612,7 @@ internal class RootShellTerminalController(
                     workspace = File(cwd),
                     home = File(executionContext.userWorkspacePath),
                     isCancelled = { checkActive(); false },
+                    protectedRoots = protectedFileRoots(),
                 )
             } else {
                 val mounts = sharedMountsFor(environment)

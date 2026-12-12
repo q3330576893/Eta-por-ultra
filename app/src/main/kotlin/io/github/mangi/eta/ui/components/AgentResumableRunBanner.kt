@@ -25,8 +25,8 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun AgentResumableRunBanner(
     onResume: () -> Unit,
     onDismiss: () -> Unit,
-    summary: String? = null,
     modifier: Modifier = Modifier,
+    summary: String? = null,
 ) {
     Row(
         modifier = modifier

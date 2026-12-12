@@ -180,6 +180,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 @OptIn(ExperimentalLayoutApi::class)
 internal fun AgentChatBody(
     messages: List<AgentChatMessageUi>,
+    modifier: Modifier = Modifier,
     /** 关闭后隐藏思考过程（ThinkingMessageUi），只保留工具活动与最终回答。 */
     showReasoning: Boolean = true,
     modelPickerState: AgentModelPickerUiState,
@@ -270,7 +271,6 @@ internal fun AgentChatBody(
     onRemoveReference: (String) -> Unit,
     onRefreshToolAccess: () -> Unit,
     onToggleTool: (ToolToggleItem, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
     taskPlanSnapshot: TaskPlanSnapshot? = null,
     taskPlanRunId: String? = null,
     canLoadEarlierMessages: Boolean = false,
@@ -509,6 +509,7 @@ internal fun AgentChatBody(
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 private fun AgentChatScaffold(
+    modifier: Modifier = Modifier,
     draftKey: String? = null,
     visibleMessages: List<AgentChatMessageUi>,
     hasMessages: Boolean,
@@ -598,7 +599,6 @@ private fun AgentChatScaffold(
     onRemoveReference: (String) -> Unit,
     onRefreshToolAccess: () -> Unit,
     onToggleTool: (ToolToggleItem, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
     taskPlan: TaskPlanProjection.Model? = null,
     canLoadEarlierMessages: Boolean = false,
     onLoadEarlierMessages: () -> Unit = {},
@@ -902,6 +902,7 @@ internal fun AgentConversationMessages(
     scrollState: LazyListState,
     isStreaming: Boolean,
     bottomInset: Dp,
+    modifier: Modifier = Modifier,
     /** 当前会话 key：审批卡按它做归属过滤，新会话不吃上一会话的卡。 */
     conversationKey: String = "",
     canLoadEarlierMessages: Boolean = false,
@@ -932,7 +933,6 @@ internal fun AgentConversationMessages(
     currentBrowserMessageId: String? = null,
     searchJump: SearchJumpUiState? = null,
     onSearchJumpConsumed: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     // 上一版条目只作复用比对，不参与组合观察。
     // 省掉的开销：条目实例未变时 projectTimelineEntries 直接返回上一版列表同一引用，

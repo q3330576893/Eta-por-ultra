@@ -69,9 +69,9 @@ internal fun EtaTextButton(
 @Composable
 internal fun EtaWindowDialog(
     show: Boolean,
+    modifier: Modifier = Modifier,
     title: String? = null,
     summary: String? = null,
-    modifier: Modifier = Modifier,
     onDismissRequest: (() -> Unit)? = null,
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable () -> Unit,
@@ -94,9 +94,9 @@ internal fun EtaWindowDialog(
 @Composable
 internal fun EtaOverlayDialog(
     show: Boolean,
+    modifier: Modifier = Modifier,
     title: String? = null,
     summary: String? = null,
-    modifier: Modifier = Modifier,
     onDismissRequest: (() -> Unit)? = null,
     onDismissFinished: (() -> Unit)? = null,
     content: @Composable () -> Unit,

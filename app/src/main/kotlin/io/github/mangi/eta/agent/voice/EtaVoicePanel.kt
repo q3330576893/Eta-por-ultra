@@ -158,6 +158,7 @@ internal fun EtaVoicePanel(
     onSuggestionClick: (String) -> Unit,
     onSubmit: () -> Unit,
     onStop: () -> Unit,
+    modifier: Modifier = Modifier,
     /** ETA-05：标题栏「停止」= 结束 run 并收窗，与 [onStop]（仅停止生成）区分。 */
     onStopAndDismiss: () -> Unit = {},
     /** ETA-05：「隐藏」= 只收窗，run 继续在后台运行。 */
@@ -189,7 +190,6 @@ internal fun EtaVoicePanel(
     onQuickTextInput: (String) -> Unit = {},
     onQuickCitySelected: (WeatherCity) -> Unit = {},
     onContentBounds: (android.graphics.Rect) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val colors = rememberEtaVoicePanelColors()
     val keyboard = LocalSoftwareKeyboardController.current

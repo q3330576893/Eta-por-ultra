@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.EtaTrace
@@ -47,6 +46,11 @@ internal data class PendingApproval(
     val conversationKey: String = "",
     /** Exact originating run, retained even after RunControl removes its live mapping. */
     val runId: String? = null,
+    /**
+     * 外部 MCP 会话触发的审批：批准后不写全局宽限记录，也不享受既有宽限，
+     * 高危动作只走 MCP 自己的确认通知，避免被后续同类外部调用借用。
+     */
+    val externalSession: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
 ) {
     val isMemoryReview: Boolean get() = source == SOURCE_MEMORY_REVIEW ||
@@ -302,12 +306,14 @@ internal object AgentConfirmGuard {
         val subject = subjectOf(draft, target)
         // 归属优先取 run 自己的会话；查不到才退回 UI 当前会话（单会话场景下等价）。
         ensureInitialized(context)
+        // 外部会话的审批不走全局宽限：既不命中之前的批准，批准后也不写入。
+        val external = isExternalRun(runId)
         // A known run without a resolved conversation keeps an empty conversation key;
         // the runtime seam can still target the exact run, while UI routing never guesses an owner.
         val owner = if (runId.isBlank()) currentConversation else conversationOfRun(runId)
         val now = System.currentTimeMillis()
         // 刚批准过同一主体：宽限期内直接放行，模型可以继续，不再问第二遍。
-        val grantedUntil = grants[subject]
+        val grantedUntil = if (external) null else grants[subject]
         if (grantedUntil != null && grantedUntil > now) {
             EtaTrace.log("confirm.granted", "subject=$subject")
             return null
@@ -345,6 +351,7 @@ internal object AgentConfirmGuard {
                 options = options,
                 conversationKey = owner,
                 runId = runId.takeIf(String::isNotBlank),
+                externalSession = external,
             )
         }
         ledger.replaceForOwner(pending)
@@ -432,6 +439,10 @@ internal object AgentConfirmGuard {
     }
 
     fun approval(token: String): PendingApproval? = ledger.find(token)
+
+    /** 供测试/外部会话按 runId 取回仍在等待的审批卡。 */
+    internal fun pendingApprovalForRun(runId: String): PendingApproval? =
+        mutablePendings.value.firstOrNull { it.runId == runId }
 
     fun manualTakeover(token: String, conversationId: String = ""): PendingApproval? = ledger.manual(token, conversationId)
 
@@ -527,10 +538,16 @@ internal object AgentConfirmGuard {
     }
 
     private fun grantFor(current: PendingApproval, remember: Boolean) {
+        // 外部会话批准不写入全局宽限，后续同类外部调用仍需在 MCP 确认通知上逐次确认。
+        if (current.externalSession) return
         if (current.subject.isBlank() || current.risk == ConfirmRisk.MONEY) return
         val window = if (remember) GRANT_LONG_MS else GRANT_WINDOW_MS
         grants[current.subject] = System.currentTimeMillis() + window
     }
+
+    /** 外部 MCP 会话的 runId 固定前缀；与本地 run 区分开，避免审批卡借用本地宽限。 */
+    private fun isExternalRun(runId: String?): Boolean =
+        runId != null && runId.startsWith("mcp-external-")
 
     /** Only dismiss this token; unrelated runs and paused markers remain untouched. */
     fun dismiss(token: String) {
@@ -640,7 +657,7 @@ internal object AgentConfirmGuard {
             AndroidAgentLogger.info("Confirm notify budget exhausted risk=${pending.risk} title=${pending.title}")
             return
         }
-        if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+        if (context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
             AndroidAgentLogger.warn("Confirm notification skipped: POST_NOTIFICATIONS not granted")

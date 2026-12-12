@@ -3,6 +3,7 @@ package io.github.mangi.eta.data.repository
 import android.content.Context
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.data.db.EtaDatabase
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -44,6 +45,13 @@ internal object EtaFullBackupArchive {
     private const val JSON_ENTRY = "eta-backup.json"
     private const val MANIFEST_ENTRY = "manifest.json"
     private const val PRIVATE_DIR = "private"
+
+    // 备份包的输入上限：正常全量备份远达不到，用来挡住恶意或损坏的 zip 把缓存盘写满。
+    private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
+    private const val MAX_RESTORE_ENTRIES = 20_000
+    private const val MAX_ENTRY_BYTES = 256L * 1024 * 1024
+    private const val MAX_TOTAL_BYTES = 2L * 1024 * 1024 * 1024
+    private const val MAX_JSON_ENTRY_BYTES = 64L * 1024 * 1024
 
     /** 顶层只收这三类，其余（app_*、code_cache、cache 等）不进包。 */
     private val includeTop = listOf("databases", "shared_prefs", "files")
@@ -105,6 +113,11 @@ internal object EtaFullBackupArchive {
             zip.closeEntry()
 
             onPhase("full_private")
+            // 先把 WAL 落盘：否则包里的 eta.db 可能落后于 -wal，还原后像是“少了最后几条会话”。
+            runCatching {
+                EtaDatabase.get(appContext).openHelper.writableDatabase
+                    .query("PRAGMA wal_checkpoint(TRUNCATE)")?.use { it.moveToFirst() }
+            }
             includeTop.forEach { top ->
                 val root = File(dataDir, top)
                 if (!root.isDirectory) return@forEach
@@ -199,16 +212,20 @@ internal object EtaFullBackupArchive {
             archiveFile = sourceArchive
             sourceArchive.outputStream().buffered().use { output ->
                 input.buffered().use { source ->
+                    var copiedBytes = 0L
                     while (true) {
                         currentCoroutineContext().ensureActive()
                         val count = source.read(buffer)
                         if (count < 0) break
+                        copiedBytes += count
+                        check(copiedBytes <= MAX_ARCHIVE_BYTES) { "完整备份包超过大小上限" }
                         output.write(buffer, 0, count)
                     }
                 }
             }
             ZipFile(sourceArchive).use { zip ->
                 val entries = zip.entries()
+                var entryCount = 0
                 while (entries.hasMoreElements()) {
                     currentCoroutineContext().ensureActive()
                     val entry = entries.nextElement()
@@ -216,6 +233,8 @@ internal object EtaFullBackupArchive {
                     if (entry.isDirectory || !name.startsWith("$PRIVATE_DIR/")) continue
                     val relative = name.removePrefix("$PRIVATE_DIR/")
                     if (relative.isBlank() || relative.contains("..") || excluded(relative)) continue
+                    entryCount++
+                    check(entryCount <= MAX_RESTORE_ENTRIES) { "完整备份条目数量超过上限" }
                     onPhase("restore_" + relative.substringBefore('/'))
                     val target = File(privateRoot, relative)
                     target.parentFile?.mkdirs()
@@ -230,11 +249,13 @@ internal object EtaFullBackupArchive {
                                 output.write(buffer, 0, count)
                                 crc.update(buffer, 0, count)
                                 entryBytes += count
+                                check(entryBytes <= MAX_ENTRY_BYTES) { "完整备份单个文件超过大小上限" }
                             }
                         }
                     }
                     check(entryBytes == entry.size && crc.value == entry.crc) { "完整备份条目校验失败" }
                     byteCount += entryBytes
+                    check(byteCount <= MAX_TOTAL_BYTES) { "完整备份解压后超过大小上限" }
                     fileCount++
                 }
             }
@@ -309,7 +330,17 @@ internal object EtaFullBackupArchive {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 if (!entry.isDirectory && entry.name.substringAfterLast('/') == JSON_ENTRY) {
-                    target.outputStream().use { out -> zip.copyTo(out) }
+                    target.outputStream().use { out ->
+                        var copied = 0L
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = zip.read(buffer)
+                            if (count < 0) break
+                            copied += count
+                            check(copied <= MAX_JSON_ENTRY_BYTES) { "备份描述文件超过大小上限" }
+                            out.write(buffer, 0, count)
+                        }
+                    }
                     found = true
                     zip.closeEntry()
                     break

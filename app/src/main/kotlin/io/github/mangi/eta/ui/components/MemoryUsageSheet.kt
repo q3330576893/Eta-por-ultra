@@ -23,6 +23,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,7 +82,7 @@ private fun MemorySheetCard(onDismiss: () -> Unit) {
     var loaded by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var cleaning by remember { mutableStateOf(false) }
-    var usageTick by remember { mutableStateOf(0) }
+    var usageTick by remember { mutableIntStateOf(0) }
     var armedPackage by remember { mutableStateOf<String?>(null) }
     // 2.4 召回自检入口：本地展开、本地展示，不联网不外发。
     var showRecall by remember { mutableStateOf(false) }

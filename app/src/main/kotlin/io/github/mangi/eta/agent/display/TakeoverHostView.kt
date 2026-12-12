@@ -56,6 +56,7 @@ internal class TakeoverHostView(context: Context) : FrameLayout(context) {
 
             override fun surfaceDestroyed(h: SurfaceHolder) {
                 VscrDiag.line("直通 接管宿主 destroyed")
+                hostSurface = null
                 onHostSurface?.invoke(null)
             }
         })
@@ -249,6 +250,7 @@ internal class TakeoverHostView(context: Context) : FrameLayout(context) {
         image.setImageDrawable(null)
         bitmap?.recycle()
         bitmap = null
+        hostSurface = null
         cancelTouch()
     }
 

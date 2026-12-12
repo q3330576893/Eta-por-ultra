@@ -18,6 +18,8 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -64,8 +66,8 @@ internal fun PromptSnapshotsScreen(
     var confirmClear by remember { mutableStateOf(false) }
     var showBasePicker by remember { mutableStateOf(false) }
     var showCleanup by remember { mutableStateOf(false) }
-    var retain by remember { mutableStateOf(AgentRequestSnapshot.retainLimit()) }
-    var sliderDraft by remember { mutableStateOf(retain.toFloat()) }
+    var retain by remember { mutableIntStateOf(AgentRequestSnapshot.retainLimit()) }
+    var sliderDraft by remember { mutableFloatStateOf(retain.toFloat()) }
     var manualInput by remember { mutableStateOf(retain.toString()) }
     // 从详情页"设为基准"返回时，本页可能没被重建，remember 里的旧值会让标题仍显示未选择。
     LaunchedEffect(Unit) {

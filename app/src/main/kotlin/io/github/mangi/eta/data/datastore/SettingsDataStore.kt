@@ -27,6 +27,7 @@ import io.github.mangi.eta.data.model.WebToolsSettings
 import kotlinx.serialization.json.Json
 import io.github.mangi.eta.data.model.Settings
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -51,7 +52,7 @@ internal object SettingsDataStore {
 
     suspend fun setSpeechSettings(settings: SpeechSettings) {
         ensureInitialized()
-        dataStore.edit { it[SPEECH_SETTINGS] = speechJson.encodeToString(settings) }
+        writePreferences { it[SPEECH_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
     fun webToolsSettingsFlow(): Flow<WebToolsSettings> {
@@ -71,7 +72,7 @@ internal object SettingsDataStore {
 
     suspend fun setWebToolsSettings(settings: WebToolsSettings) {
         ensureInitialized()
-        dataStore.edit { it[WEB_TOOLS_SETTINGS] = speechJson.encodeToString(settings) }
+        writePreferences { it[WEB_TOOLS_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
     fun subagentSettingsFlow(): Flow<SubagentSettings> {
@@ -91,7 +92,7 @@ internal object SettingsDataStore {
 
     suspend fun setSubagentSettings(settings: SubagentSettings) {
         ensureInitialized()
-        dataStore.edit { it[SUBAGENT_SETTINGS] = speechJson.encodeToString(settings) }
+        writePreferences { it[SUBAGENT_SETTINGS] = speechJson.encodeToString(settings) }
     }
 
     private val EXTERNAL_APP_LINK_MEMORY = stringPreferencesKey("external_app_link_memory_v1")
@@ -104,7 +105,7 @@ internal object SettingsDataStore {
 
     suspend fun updateExternalAppLinkMemory(transform: (String?) -> String?) {
         ensureInitialized()
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             val previous = prefs[EXTERNAL_APP_LINK_MEMORY]
             val next = transform(previous)
             if (next == null) prefs.remove(EXTERNAL_APP_LINK_MEMORY)
@@ -209,6 +210,22 @@ internal object SettingsDataStore {
 
     fun cachedAutoBackupDirectory(): String = autoBackupDirectoryCache
 
+    /**
+     * 设置快照（ETA2-008）：同一次运行里反复读设置时，不再每次把 ~70 个键重新映射成 [Settings]。
+     * [settings] 第一次读完整份 Preferences 后把结果放在这里，之后的读取直接拿这份快照。
+     *
+     * 所有写入都走 [writePreferences]，写完（成功、失败或被取消）都会作废快照，
+     * 所以「改设置 → 下一次读取」拿到的立刻是新值，不会读到内存里的旧设置。
+     * 快照绑定创建它的那个 DataStore 实例：换了底层 DataStore（测试、还原）时旧快照不会被误用。
+     */
+    @Volatile
+    private var settingsSnapshot: SettingsSnapshot? = null
+
+    /** 写入序号：读取过程中如果发生过写入，这次读到的值不允许进缓存，避免把旧值钉在内存里。 */
+    private val writeVersion = AtomicLong()
+
+    private class SettingsSnapshot(val owner: DataStore<Preferences>, val value: Settings)
+
     fun init(context: Context) {
         if (!::dataStore.isInitialized) {
             appContext = context.applicationContext
@@ -231,7 +248,53 @@ internal object SettingsDataStore {
             }
     }
 
-    suspend fun settings(): Settings = settingsFlow().first()
+    suspend fun settings(): Settings {
+        ensureInitialized()
+        cachedSettings()?.let { return it }
+        val versionBeforeRead = writeVersion.get()
+        var readFailed = false
+        val loaded = dataStore.data
+            .catch { cause ->
+                if (cause is IOException) {
+                    // 读盘失败时给出的只是默认值，不代表用户的真实设置，这种结果不能缓存。
+                    readFailed = true
+                    emit(emptyPreferences())
+                } else {
+                    throw cause
+                }
+            }
+            .map { preferences ->
+                preferences.toSettings().also { autoBackupDirectoryCache = it.autoBackupDirectory }
+            }
+            .first()
+        // 读取期间没有发生写入才缓存；否则可能把写入前的旧值留在内存里。
+        if (!readFailed && writeVersion.get() == versionBeforeRead) {
+            settingsSnapshot = SettingsSnapshot(dataStore, loaded)
+        }
+        return loaded
+    }
+
+    /**
+     * 已经预热好的设置快照；还没读过就返回 null，绝不读盘（ETA2-007）。
+     *
+     * 给主线程上的同步调用点用：拿不到快照时调用方应回落到安全默认值，
+     * 或者切到协程里调 [settings]，不要为了等这次读取去阻塞主线程。
+     */
+    fun cachedSettings(): Settings? {
+        if (!::dataStore.isInitialized) return null
+        return settingsSnapshot?.takeIf { it.owner === dataStore }?.value
+    }
+
+    /** 所有写入的唯一出口：无论写入成功、失败还是被取消，都作废设置快照。 */
+    private suspend fun writePreferences(transform: (MutablePreferences) -> Unit) {
+        ensureInitialized()
+        try {
+            dataStore.edit(transform)
+        } finally {
+            writeVersion.incrementAndGet()
+            settingsSnapshot = null
+        }
+    }
 
     /** 只读 RECENT_OPENED_IDS 单个键，避免启动时解码全部 ~70 个 Settings 键。 */
     suspend fun recentOpenedConversationIds(): List<String> {
@@ -255,7 +318,7 @@ internal object SettingsDataStore {
 
     suspend fun setFavoriteApps(packages: Set<String>) {
         ensureInitialized()
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             if (packages.isEmpty()) prefs.remove(VIRTUAL_SCREEN_FAVORITE_APPS)
             else prefs[VIRTUAL_SCREEN_FAVORITE_APPS] = packages
         }
@@ -268,7 +331,7 @@ internal object SettingsDataStore {
 
     suspend fun setOfficialModelCatalogRevision(revision: Int) {
         ensureInitialized()
-        dataStore.edit { preferences ->
+        writePreferences { preferences ->
             preferences[OFFICIAL_MODEL_CATALOG_REVISION] = revision
         }
     }
@@ -278,7 +341,7 @@ internal object SettingsDataStore {
         // 只关心「不息屏」这一项的翻转：关掉时当前会话必须立刻放锁，打开时立刻补锁，
         // 否则用户改了开关却要等下一次开屏才生效（ETA-04）。
         var keepScreenOnAfter: Boolean? = null
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             val current = prefs.toSettings()
             val updated = transform(current)
             if (current.virtualScreenKeepScreenOn != updated.virtualScreenKeepScreenOn) {
@@ -352,7 +415,7 @@ internal object SettingsDataStore {
         errorAt: Long = 0L,
     ) {
         ensureInitialized()
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             prefs[AUTO_BACKUP_LAST_AT] = lastAt
             if (fingerprint.isBlank()) prefs.remove(AUTO_BACKUP_FINGERPRINT)
             else prefs[AUTO_BACKUP_FINGERPRINT] = fingerprint
@@ -438,7 +501,7 @@ internal object SettingsDataStore {
 
     suspend fun setLinuxBackend(distribution: String, backend: String?) {
         ensureInitialized()
-        dataStore.edit { preferences ->
+        writePreferences { preferences ->
             val key = stringPreferencesKey("linux_backend.$distribution")
             if (backend == null) preferences.remove(key) else preferences[key] = backend
         }
@@ -457,7 +520,7 @@ internal object SettingsDataStore {
 
     suspend fun setSelection(providerId: String?, modelId: String?) {
         ensureInitialized()
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             val previousProviderId = prefs[SELECTED_PROVIDER_ID]
             val previousModelId = prefs[SELECTED_MODEL_ID]
             if (previousProviderId != null && previousModelId != null) {
@@ -474,7 +537,7 @@ internal object SettingsDataStore {
 
     suspend fun clearSelectedModelIdForProvider(providerId: String) {
         ensureInitialized()
-        dataStore.edit { prefs ->
+        writePreferences { prefs ->
             prefs.remove(selectedModelByProviderKey(providerId))
         }
     }
@@ -494,7 +557,7 @@ internal object SettingsDataStore {
     /** 已归档会话 id 全量写回；归档是独立开关，不改动 Settings 其他字段。 */
     suspend fun setArchivedConversationIds(ids: List<String>) {
         ensureInitialized()
-        dataStore.edit { prefs -> prefs.putOrRemove(ARCHIVED_CONVERSATIONS, stringListJson(ids)) }
+        writePreferences { prefs -> prefs.putOrRemove(ARCHIVED_CONVERSATIONS, stringListJson(ids)) }
     }
 
     suspend fun setUsageBudget(enabled: Boolean, dailyTokens: Int) {
@@ -522,7 +585,7 @@ internal object SettingsDataStore {
 
     suspend fun setMessageRatings(ratings: Map<String, Boolean>) {
         ensureInitialized()
-        dataStore.edit { prefs -> prefs.putOrRemove(MESSAGE_RATINGS, stringMapJson(ratings)) }
+        writePreferences { prefs -> prefs.putOrRemove(MESSAGE_RATINGS, stringMapJson(ratings)) }
     }
 
     /** 通用键值映射序列化（消息点赞集合）。 */
@@ -557,7 +620,7 @@ internal object SettingsDataStore {
 
     suspend fun setLinuxDistribution(value: String?) {
         ensureInitialized()
-        dataStore.edit { preferences -> preferences.putOrRemove(LINUX_DISTRIBUTION, value) }
+        writePreferences { preferences -> preferences.putOrRemove(LINUX_DISTRIBUTION, value) }
     }
 
     suspend fun setAppearanceSettings(settings: AppearanceSettings) {

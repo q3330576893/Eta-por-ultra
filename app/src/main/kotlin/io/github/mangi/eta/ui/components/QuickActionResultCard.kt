@@ -3,7 +3,7 @@ package io.github.mangi.eta.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.AlarmClock
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -160,7 +160,7 @@ internal fun QuickActionResultCard(
                 open(Intent(if (result is DailyCommandResult.TimerHandoff) AlarmClock.ACTION_SHOW_TIMERS else AlarmClock.ACTION_SHOW_ALARMS))
             })
             result.sourceUrl?.let { url -> EtaTextButton(stringResource(R.string.daily_commands_source), onClick = {
-                open(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                open(Intent(Intent.ACTION_VIEW, url.toUri()))
             }) }
         }
     }

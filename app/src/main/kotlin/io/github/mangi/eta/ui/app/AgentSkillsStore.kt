@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.app
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import androidx.core.net.toUri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -783,7 +784,7 @@ internal class AgentSkillsStore(
 
     fun importSkillZip(uriValue: String) {
         if (skillsState.isImporting || skillsState.busySkillId != null) return
-        val uri = runCatching { Uri.parse(uriValue) }.getOrNull()
+        val uri = runCatching { uriValue.toUri() }.getOrNull()
             ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
         if (uri == null) {
             skillsState = skillsState.copy(

@@ -103,9 +103,12 @@ internal class VirtualScreenRootTextInput(private val displayId: Int) {
     private class TextInputFailure(val stage: String, cause: Exception) : Exception(cause)
     private class ClipboardMethodUnavailable(val signature: String) : Exception()
 
-    @SuppressLint("BlockedPrivateApi")
+    // 理由：shell(uid 2000) helper 里读/写剪贴板拿不到公开 ClipboardManager，
+    // 只能反射 IClipboard AIDL 桩调用；参数签名按各 ROM 兼容匹配。
     private class ShellClipboard {
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         private val type = Class.forName("android.content.IClipboard")
+        @SuppressLint("BlockedPrivateApi", "PrivateApi")
         private val service = Class.forName("android.content.IClipboard\$Stub")
             .getMethod("asInterface", IBinder::class.java).invoke(null,
                 Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "clipboard"))

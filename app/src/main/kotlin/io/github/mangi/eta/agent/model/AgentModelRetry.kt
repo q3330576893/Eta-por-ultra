@@ -21,7 +21,12 @@ internal class AgentModelRetry(
      */
     val policySnapshot: ModelRetryPolicy = policy.normalized()
 
-    data class Result(val round: Int, val response: ProviderResponse)
+    data class Result(
+        val round: Int,
+        val response: ProviderResponse,
+        /** 本次请求因 HTTP 413 丢过图片：调用方据此收紧后续的图片预算。 */
+        val imagesStrippedForSize: Boolean = false,
+    )
 
     fun complete(
         initialRound: Int,
@@ -84,9 +89,11 @@ internal class AgentModelRetry(
             }
             if (deadline.isExpired || remainingNanos() <= 0L) throw budgetFailure(lastFailure)
         }
+        var imagesStrippedForSize = false
         try {
             var round = initialRound
-            val request = initialRequest
+            // 丢图降级时会被替换成「不含图片」的副本；会话历史里的原消息不动。
+            var request = initialRequest
             // 一次 complete 只抓一份快照：重试复用同一次调用的进程内证据。
             var snapshotTaken = false
             while (true) {
@@ -137,12 +144,40 @@ internal class AgentModelRetry(
                             throw failure
                         }
                     }
-                    return Result(round, response)
+                    return Result(round, response, imagesStrippedForSize)
                 } catch (failure: Exception) {
                     checkpoint()
                     if (callbackFailed || Thread.currentThread().isInterrupted) throw failure
                     val classified = AgentModelFailure.transport(failure) ?: throw failure
                     lastFailure = classified
+                    // 请求体超限且请求里带图：丢掉图片立刻重发一次（不等待）。
+                    // 超限基本都是图片撑的，原样重试多少次结果都一样，也不该占用退避预算。
+                    // 例外：用户关了自动重试（每次 run 只请求 1 次），或托管工具已开始执行（重放有副作用）。
+                    val strippedImages = if (
+                        classified.isPayloadTooLarge && !imagesStrippedForSize &&
+                        !hostedToolStarted && frozenPolicy.retriesEnabled
+                    ) {
+                        AgentImagePayloadStripper.imageCount(request.messages)
+                    } else {
+                        0
+                    }
+                    if (strippedImages > 0) {
+                        imagesStrippedForSize = true
+                        request = request.copy(messages = AgentImagePayloadStripper.withoutImages(request.messages))
+                        onEvent(
+                            AgentEvent.ModelRetryScheduled(
+                                round = round,
+                                attempt = attempts,
+                                maxAttempts = frozenPolicy.maxRetries,
+                                delayMs = 0,
+                                reasonCode = classified.code,
+                                reasonText = "请求体超过模型接口上限（HTTP 413），已去掉 $strippedImages 张图片后重试。",
+                            ),
+                        )
+                        discardAttemptReasoning()
+                        round += 1
+                        continue
+                    }
                     // 次数 / 预算 / 开关 / 不可重试 / 副作用已提交，全部由策略快照给出判定。
                     when (
                         val outcome = frozenPolicy.decide(

@@ -13,7 +13,7 @@ import io.github.mangi.eta.data.model.Settings
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.SystemClock
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
@@ -71,6 +71,7 @@ import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.AgentMemoryWriteResult
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.WebToolsSettingsRepository
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -165,7 +166,11 @@ internal class AgentLocalTools(
     )
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable)
     private val webTools = AgentWebTools(
-        transport = WebHttpTransport(AgentHttpClient.client),
+        transport = WebHttpTransport(
+            AgentHttpClient.client,
+            // 只有用户授予了“本地网络”权限，才允许 fetch_url 触达 127.0.0.1 / 192.168.x.x。
+            privateNetworkAllowed = { LocalNetworkPermission.accessState(context) == LocalNetworkPermission.AccessState.GRANTED },
+        ),
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
@@ -188,6 +193,10 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+        // 应用自己的配置与数据库里有 API Key 和全部会话数据，文件工具不得直接读写。
+        protectedFileRoots = {
+            listOf(File(context.dataDir, "shared_prefs"), File(context.dataDir, "databases"))
+        },
     )
 
     private val publishedObservation = AtomicReference(PublishedObservation())
@@ -391,6 +400,7 @@ internal class AgentLocalTools(
                     }
                 in AgentTaskTools.names -> AgentModelClient.ToolResult(AgentTaskTools(context).execute(toolCall.name, args), sensitive = true)
                 "ask_user" -> textResult(askUser(args))
+                "tool_search" -> AgentToolSearchExecutor.execute(args)
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> textResult(launchApp(args))
@@ -1078,7 +1088,7 @@ internal class AgentLocalTools(
         if (uriText.isBlank()) {
             return errorResult("INVALID_ARGUMENT", "uri 不能为空")
         }
-        val uri = Uri.parse(uriText)
+        val uri = uriText.toUri()
         if (uri.scheme.isNullOrBlank()) {
             return errorResult("INVALID_ARGUMENT", "uri 缺少 scheme")
         }

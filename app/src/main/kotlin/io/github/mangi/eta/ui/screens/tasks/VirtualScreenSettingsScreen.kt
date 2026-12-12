@@ -1,7 +1,7 @@
 package io.github.mangi.eta.ui.screens.tasks
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings as AndroidSettings
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -107,7 +107,7 @@ internal fun VirtualScreenSettingsScreen(
                                 context.startActivity(
                                     Intent(
                                         android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                        Uri.parse("package:" + context.packageName),
+                                        ("package:" + context.packageName).toUri(),
                                     ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                 )
                             }

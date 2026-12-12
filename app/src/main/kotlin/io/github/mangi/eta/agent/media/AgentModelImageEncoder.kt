@@ -7,7 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Rect
-import android.net.Uri
+import androidx.core.net.toUri
 import android.util.Base64
 import io.github.mangi.eta.agent.model.AgentModelClient
 import java.io.ByteArrayInputStream
@@ -292,7 +292,7 @@ internal object AgentModelImageEncoder {
             if (decoded.isEmpty() || decoded.size > MAX_AGENT_IMAGE_BYTES) return null
             return { ByteArrayInputStream(decoded) }
         }
-        val uri = Uri.parse(trimmed)
+        val uri = trimmed.toUri()
         if (uri.scheme == "content") {
             return {
                 context.contentResolver.openInputStream(uri)

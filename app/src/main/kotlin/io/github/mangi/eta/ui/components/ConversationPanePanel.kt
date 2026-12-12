@@ -155,6 +155,7 @@ internal fun ConversationPanePanel(
     listState: androidx.compose.foundation.lazy.LazyListState,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
+    modifier: Modifier = Modifier,
     /** 在指定分类下新建会话（null 表示未分类）。 */
     onNewConversationInCategory: (String?) -> Unit = { _ -> onNewConversation() },
     onConversationSelected: (String) -> Unit,
@@ -180,7 +181,6 @@ internal fun ConversationPanePanel(
     onRenameCategory: (String, String) -> Unit,
     onMoveCategory: (String, Int) -> Unit,
     onDeleteCategoryConfirmed: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()

@@ -6,7 +6,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Environment
 import android.os.StatFs
 import io.github.mangi.eta.data.datastore.SettingsDataStore
@@ -607,13 +606,11 @@ internal object DiagnosticsPatrol {
     private fun notify(context: Context, report: Report) {
         runCatching {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                manager.createNotificationChannel(
-                    NotificationChannel(CHANNEL_ID, "极致自动排查", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                        description = "巡检发现异常时的提醒"
-                    },
-                )
-            }
+            manager.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, "极致自动排查", NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    description = "巡检发现异常时的提醒"
+                },
+            )
             val intent = Intent(context, io.github.mangi.eta.ui.MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             }

@@ -2,7 +2,7 @@ package io.github.mangi.eta.ui.screens.weather
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -163,7 +163,7 @@ internal fun WeatherSettingsScreen(onBack: () -> Unit) = EtaSettingsTheme {
                         if (access == DeviceLocationProvider.AccessState.DENIED) "permission_required" else "location_disabled"))
                     EtaTextButton("打开系统设置", onClick = {
                         val intent = if (access == DeviceLocationProvider.AccessState.DISABLED) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
-                        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                        else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri())
                         runCatching { context.startActivity(intent) }
                     })
                 }

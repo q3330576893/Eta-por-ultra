@@ -391,8 +391,7 @@ internal object RunProgressNotifier {
         runId: String,
         cardId: Int,
     ): Notification.Action {
-        val intent = Intent(app, AgentRuntimeService::class.java)
-            .setAction(serviceAction)
+        val intent = AgentRuntimeService.startIntent(app, serviceAction)
             .putExtra(AgentRuntimeService.EXTRA_RUN_ID, runId)
         val pending = PendingIntent.getService(
             app,
@@ -431,8 +430,7 @@ internal object RunProgressNotifier {
         runId: String,
         cardId: Int,
     ): Notification.Action {
-        val intent = Intent(app, AgentRuntimeService::class.java)
-            .setAction(serviceAction)
+        val intent = AgentRuntimeService.startIntent(app, serviceAction)
             .putExtra(AgentRuntimeService.EXTRA_RUN_ID, runId)
         val pending = PendingIntent.getService(
             app,

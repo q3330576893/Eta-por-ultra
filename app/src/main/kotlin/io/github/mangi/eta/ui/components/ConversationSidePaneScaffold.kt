@@ -81,6 +81,7 @@ fun ConversationSidePaneScaffold(
     onDismiss: () -> Unit,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
+    modifier: Modifier = Modifier,
     onNewConversationInCategory: (String?) -> Unit = { _ -> onNewConversation() },
     onConversationSelected: (String) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
@@ -105,7 +106,6 @@ fun ConversationSidePaneScaffold(
     onDeleteCategoryConfirmed: (String) -> Unit,
     /** 拖放落点：目标分组 id，null 表示移出分组。 */
     onDropConversationToCategory: ((ConversationSummaryUi, String?) -> Unit)? = null,
-    modifier: Modifier = Modifier,
     workspaceVisible: Boolean = false,
     onWorkspaceOpen: () -> Unit = {},
     onWorkspaceDismiss: () -> Unit = {},

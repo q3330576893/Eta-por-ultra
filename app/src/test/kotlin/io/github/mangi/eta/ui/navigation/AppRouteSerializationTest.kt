@@ -81,6 +81,8 @@ class AppRouteSerializationTest {
             is AppRoute.McpServers -> Unit
             is AppRoute.GitHubAccount -> Unit
             is AppRoute.McpServerDetail -> Unit
+            is AppRoute.McpServerHost -> Unit
+            is AppRoute.McpServerCalls -> Unit
             is AppRoute.ModelProviderDetail -> Unit
             is AppRoute.ModelProviderNew -> Unit
             is AppRoute.Plugins -> Unit
@@ -147,6 +149,8 @@ class AppRouteSerializationTest {
         AppRoute.McpServers,
         AppRoute.GitHubAccount,
         AppRoute.McpServerDetail("mcp-server"),
+        AppRoute.McpServerHost,
+        AppRoute.McpServerCalls,
         AppRoute.ModelProviderDetail("provider"),
         AppRoute.ModelProviderNew(NewProviderType.OpenAiCompatible),
         AppRoute.ModelProviderNew(NewProviderType.Anthropic),

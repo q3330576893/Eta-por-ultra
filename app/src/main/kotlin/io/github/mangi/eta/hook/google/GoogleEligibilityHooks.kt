@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.google
 
+import android.annotation.SuppressLint
 import io.github.mangi.eta.core.HookSupport
 import io.github.mangi.eta.core.HookInstallation
 import io.github.mangi.eta.core.HookRegistrar
@@ -30,6 +31,8 @@ internal object GoogleEligibilityHooks {
     }
 
     private fun hookSystemProperties(hooks: HookRegistrar) {
+        // 理由：Xposed 挂钩 SystemProperties 隐藏类做 Google 资格补齐，该类不在公开 SDK 内，无等价公开接口。
+        @SuppressLint("PrivateApi")
         val systemPropertiesClass = try {
             Class.forName("android.os.SystemProperties")
         } catch (_: ClassNotFoundException) {

@@ -11,6 +11,7 @@ import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.agent.prompt.SessionSamplingOverride
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.ui.components.BudgetGuardUiState
 import io.github.mangi.eta.ui.components.RoleplayChatUi
 
 /** 持久恢复记录的界面投影；显示与关闭横幅均保留恢复记录和原检查点。 */
@@ -137,6 +138,8 @@ internal data class AgentChatUiState(
     val isFanoutRunning: Boolean = false,
     /** 会话级采样参数 + Instruct 模板覆盖；null 表示跟随全局，不覆盖。 */
     val samplingOverride: SessionSamplingOverride? = null,
+    /** 预算护栏面板：触达上限暂停或临近提醒时由运行时事件投影；null 表示不显示。 */
+    val budgetGuard: BudgetGuardUiState? = null,
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

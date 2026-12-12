@@ -6,7 +6,7 @@ import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -407,6 +407,16 @@ internal object AgentBrowserSession {
     private fun navigate(args: JSONObject): BrowserToolResult {
         val rawUrl = args.optString("url").trim()
         if (rawUrl.isBlank()) throw BrowserFailure("INVALID_ARGUMENT", "navigate 缺少 url")
+        // 只放行 http/https：file:// 能读到本应用私有目录（含 API Key 的 prefs 与数据库），
+        // content:// / intent:// / javascript: 也不是给模型用的导航目标。拒绝时把 scheme 回给模型，
+        // 让它换成正常网址，而不是静默失败。
+        val scheme = rawUrl.substringBefore("://", "").lowercase(Locale.ROOT)
+        if (scheme != "http" && scheme != "https") {
+            throw BrowserFailure(
+                "UNSUPPORTED_SCHEME",
+                "browser_use 只允许 http/https 链接，已拒绝：${scheme.ifBlank { "缺少协议" }}",
+            )
+        }
         val view = ensureWebView()
         if (args.has("desktop_mode")) {
             val requestedDesktop = args.optBoolean("desktop_mode", false)
@@ -702,12 +712,14 @@ internal object AgentBrowserSession {
                     setBackgroundColor(Color.WHITE)
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
-                    settings.allowFileAccess = true
-                    settings.allowContentAccess = true
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-                    settings.safeBrowsingEnabled = false
+                    // 安全基线：不加载本地文件/内容提供器，不降级混合内容，不开第三方 Cookie，
+                    // 也不让页面脚本自动开新窗口。模型只需要读网页，不需要这些能力。
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.mediaPlaybackRequiresUserGesture = true
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    settings.safeBrowsingEnabled = true
                     settings.setSupportZoom(true)
                     settings.builtInZoomControls = true
                     settings.displayZoomControls = false
@@ -715,7 +727,8 @@ internal object AgentBrowserSession {
                     webChromeClient = BrowserChrome()
                 }
                 CookieManager.getInstance().setAcceptCookie(true)
-                CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+                // 第三方 Cookie 默认关闭：跨站跟踪与“换个会话仍带着登录态”都靠它。
+                CookieManager.getInstance().setAcceptThirdPartyCookies(view, false)
                 if (currentDesktopMode) {
                     applyDesktopModeOnMain(view, true)
                 }
@@ -994,7 +1007,7 @@ internal object AgentBrowserSession {
             .take(160)
 
     private fun hostOf(url: String): String =
-        runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+        runCatching { url.toUri().host.orEmpty() }.getOrDefault("")
 
     private fun setNavigationErrorOnMain(code: String, message: String) {
         navigationGeneration.incrementAndGet()

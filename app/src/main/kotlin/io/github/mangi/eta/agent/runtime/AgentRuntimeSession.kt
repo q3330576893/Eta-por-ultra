@@ -68,6 +68,11 @@ internal class AgentRuntimeSession(
             hasPending = supplements::hasPending,
             onCancel = { lock.withLock { closeSupplements("RUN_CANCELLED") } },
         )
+        // 暂停状态登记到 RunControl：预算暂停、手动暂停、恢复、取消都走这同一套，通知栏 / 胶囊 / 主界面一致。
+        // 登记只是状态展示的旁路，不能反过来影响运行本身：没有 Android 运行时（纯 JVM 单测）时静默跳过。
+        controller.onPauseChanged = { paused ->
+            runCatching { RunControl.setPaused(runId, paused, "controller.state") }
+        }
         if (eventSink != null || resultSink != null) {
             subscribers += Subscriber(
                 eventSink = eventSink ?: {},

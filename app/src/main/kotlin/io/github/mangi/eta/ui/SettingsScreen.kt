@@ -4,7 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.material.icons.Icons
@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -269,10 +270,10 @@ private fun SettingsPageContent(
 
     // 关于组：反馈与诊断。
     val openUrl: (String) -> Unit = { url ->
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
     }
     // 崩溃记录条数：只给关于页那行入口写摘要；明细都在「诊断与日志」里。
-    var crashCount by remember { mutableStateOf(0) }
+    var crashCount by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -749,7 +750,7 @@ private fun SettingsPageContent(
                                             context.startActivity(
                                                 android.content.Intent(
                                                     android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    android.net.Uri.parse("package:${context.packageName}"),
+                                                    "package:${context.packageName}".toUri(),
                                                 ),
                                             )
                                         }
@@ -1262,8 +1263,10 @@ private fun FluidPinnedPref() {
                 SettingsDataStore.updateSettings { it.copy(overlayFluidPinned = value) }
                 runCatching {
                     context.startService(
-                        Intent(context, io.github.mangi.eta.agent.runtime.AgentRuntimeService::class.java)
-                            .setAction(io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID)
+                        io.github.mangi.eta.agent.runtime.AgentRuntimeService.startIntent(
+                            context,
+                            io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID,
+                        )
                     )
                 }
             }
@@ -1296,8 +1299,10 @@ private fun FluidDowngradePref() {
                 SettingsDataStore.updateSettings { it.copy(overlayFluidDowngrade = value) }
                 runCatching {
                     context.startService(
-                        Intent(context, io.github.mangi.eta.agent.runtime.AgentRuntimeService::class.java)
-                            .setAction(io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID)
+                        io.github.mangi.eta.agent.runtime.AgentRuntimeService.startIntent(
+                            context,
+                            io.github.mangi.eta.agent.runtime.AgentRuntimeService.ACTION_REFRESH_FLUID,
+                        )
                     )
                 }
             }

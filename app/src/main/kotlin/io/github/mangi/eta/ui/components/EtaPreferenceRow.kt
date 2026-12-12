@@ -70,8 +70,8 @@ internal fun EtaArrowPreference(
 
 @Composable
 internal fun EtaPreference(
-    title: String? = null,
     modifier: Modifier = Modifier,
+    title: String? = null,
     summary: String? = null,
     startAction: (@Composable () -> Unit)? = null,
     endActions: (@Composable RowScope.() -> Unit)? = null,

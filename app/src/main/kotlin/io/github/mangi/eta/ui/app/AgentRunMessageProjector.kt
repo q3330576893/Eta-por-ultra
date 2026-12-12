@@ -74,6 +74,9 @@ internal class AgentRunMessageProjector(
         is AgentEvent.ProviderResponseStarted,
         is AgentEvent.ToolImagesAttached,
         is AgentEvent.RoundStarted,
+        // 预算提醒由会话状态层转成提示胶囊，预算用尽只挂暂停面板，都不在消息流里投影。
+        is AgentEvent.BudgetApproaching,
+        is AgentEvent.BudgetExhausted,
         -> messages
     }
 

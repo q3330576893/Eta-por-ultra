@@ -4,8 +4,6 @@
   <string name="memory_sheet_percent">%1$d%%</string>
   <string name="memory_sheet_quick_clean">立即清理</string>
   <string name="memory_sheet_quick_cleaning">清理中…</string>
-  <string name="memory_sheet_quick_clean_done">已回收 %1$s，结束 %2$d 个编译守护</string>
-  <string name="memory_sheet_quick_clean_failed">清理失败：需要 Root 授权</string>
   <string name="memory_sheet_pressure_high">内存偏紧</string>
   <string name="memory_sheet_pressure_note">清理只结束编译守护并回收页缓存，不动前台应用</string>
   <string name="memory_sheet_build_title">构建与编译进程</string>
@@ -19,5 +17,4 @@
   <string name="memory_sheet_clean_ok">已结束 %1$d 个编译守护，丢弃页缓存 %2$d MB</string>
   <string name="memory_sheet_clean_none">没找到可结束的编译守护（当前没有 Gradle / Kotlin 守护在跑）</string>
   <string name="memory_sheet_clean_partial">已结束 %1$d 个，另有 %2$d 个杀不掉（权限或 SELinux 限制）</string>
-  <string name="memory_sheet_clean_metric_hint">「已用」按可回收内存算，丢弃页缓存不会让它变小；要降请用行内「释放」结束具体应用</string>
 </resources>

@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import android.content.Context
 import android.content.Intent
 import android.os.Environment
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.MediaStore
 import android.util.Base64
 import androidx.compose.foundation.Image
@@ -33,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -72,7 +73,7 @@ internal fun ImagePreviewOverlay(
     if (images.isEmpty()) return
     val context = LocalContext.current
     val pagerState = rememberPagerState(initialPage = initialIndex.coerceIn(0, images.lastIndex)) { images.size }
-    var scale by remember { mutableStateOf(1f) }
+    var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
     var menuVisible by remember { mutableStateOf(false) }
     var hint by remember { mutableStateOf<String?>(null) }
@@ -305,12 +306,12 @@ private fun decodeMediaBitmap(
     when {
         source.startsWith("data:image") -> decodeDataUrlBitmap(source)
         source.startsWith("content://") ->
-            context.contentResolver.openInputStream(Uri.parse(source))?.use { input ->
+            context.contentResolver.openInputStream(source.toUri())?.use { input ->
                 val bytes = input.readBytes()
                 decodeByteArraySampled(bytes, maxPx)
             }
         else -> {
-            val path = if (source.startsWith("file://")) Uri.parse(source).path else source
+            val path = if (source.startsWith("file://")) source.toUri().path else source
             if (path.isNullOrBlank()) null else decodeFileSampled(path, maxPx)
         }
     }

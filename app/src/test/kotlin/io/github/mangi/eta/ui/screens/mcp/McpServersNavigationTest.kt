@@ -239,7 +239,7 @@ class McpServersNavigationTest {
                 servers = servers, enabled = enabled.value, onBack = {},
                 onCustom = { callbacks.customClicks++ }, onServer = { callbacks.serverIds += it.id },
                 onConfigure = { callbacks.configuredIds += it.id }, onGuide = { callbacks.guideIds += it.id },
-                overseasListState = overseas, interceptBack = false,
+                overseasListState = overseas, interceptBack = false, onOpenHost = { callbacks.hostOpens++ },
             )
         }).use { host ->
             val custom = host.customAction()
@@ -525,6 +525,7 @@ class McpServersNavigationTest {
             onServer = { callbacks.serverIds += it.id }, onConfigure = { callbacks.configuredIds += it.id },
             onGuide = { callbacks.guideIds += it.id }, configuredListState = saved,
             domesticListState = domestic, overseasListState = overseas, interceptBack = false,
+            onOpenHost = { callbacks.hostOpens++ },
         )
     })
 
@@ -537,6 +538,7 @@ class McpServersNavigationTest {
 
     private class Callbacks {
         var customClicks = 0
+        var hostOpens = 0
         val serverIds = mutableListOf<String>()
         val configuredIds = mutableListOf<String>()
         val guideIds = mutableListOf<String>()

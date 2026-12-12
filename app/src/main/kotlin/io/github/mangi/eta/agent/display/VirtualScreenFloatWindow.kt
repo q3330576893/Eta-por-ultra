@@ -16,8 +16,7 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.graphics.drawable.InsetDrawable
-import android.net.Uri
-import android.os.Build
+import androidx.core.net.toUri
 import android.os.SystemClock
 import android.util.Base64
 import android.text.InputType
@@ -493,23 +492,20 @@ internal object VirtualScreenFloatWindow {
         runCatching { attachDashboard(root, next) }
             .onFailure { VscrDiag.line("仪表盘挂载失败 " + it) }
         // 只认系统 inset：IME 真的在屏上才算“键盘出来了”。
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            root.setOnApplyWindowInsetsListener { _, insets ->
-                val v = insets.isVisible(WindowInsets.Type.ime())
-                if (v != imeVisible) {
-                    imeVisible = v
-                    VscrDiag.line("键盘桥 可见=" + v)
-                }
-                // eta14：键盘升降改变可见区，锚点重投影；insets 原样返回不拦截。
-                root.post { if (rootView === root) repositionToAnchor("ime") }
-                insets
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val v = insets.isVisible(WindowInsets.Type.ime())
+            if (v != imeVisible) {
+                imeVisible = v
+                VscrDiag.line("键盘桥 可见=" + v)
             }
+            // eta14：键盘升降改变可见区，锚点重投影；insets 原样返回不拦截。
+            root.post { if (rootView === root) repositionToAnchor("ime") }
+            insets
         }
 
         val p = WindowManager.LayoutParams(
             dp(curWidthDp.toFloat()), dp(curHeightDp.toFloat()),
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            else WindowManager.LayoutParams.TYPE_PHONE,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             // FLAG_HARDWARE_ACCELERATED 是 TextureView 能拿到 SurfaceTexture 的前提：
             // overlay 窗口默认走软件渲染，实测 isAvailable 恒为 false、onSurfaceTextureAvailable
             // 一次都不回调，直通因此永远建立不起来。
@@ -1384,7 +1380,7 @@ internal object VirtualScreenFloatWindow {
         val ctx = context ?: return
         scope.launch {
             runCatching {
-                val intent = Intent(ctx, AgentRuntimeService::class.java).setAction(action)
+                val intent = AgentRuntimeService.startIntent(ctx, action)
                 if (runId.isNotBlank()) {
                     intent.putExtra(AgentRuntimeService.EXTRA_RUN_ID, runId)
                 }
@@ -1568,19 +1564,21 @@ internal object VirtualScreenFloatWindow {
         return runCatching {
             val size = 48
             val bmp = android.graphics.Bitmap.createBitmap(size, size, android.graphics.Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(bmp)
-            icon.setBounds(0, 0, size, size)
-            icon.draw(canvas)
-            val points = arrayOf(12 to 12, 36 to 12, 12 to 36, 36 to 36)
-            val colors = IntArray(4) { index ->
-                val (x, y) = points[index]
-                val c = bmp.getPixel(x, y)
-                // 保留 RGB，统一 50% 透明；全透明像素说明那角没内容，退回兜底色。
-                if (android.graphics.Color.alpha(c) < 8) fallback[index]
-                else (c and 0x00FFFFFF) or 0x80000000.toInt()
+            try {
+                val canvas = android.graphics.Canvas(bmp)
+                icon.setBounds(0, 0, size, size)
+                icon.draw(canvas)
+                val points = arrayOf(12 to 12, 36 to 12, 12 to 36, 36 to 36)
+                IntArray(4) { index ->
+                    val (x, y) = points[index]
+                    val c = bmp.getPixel(x, y)
+                    // 保留 RGB，统一 50% 透明；全透明像素说明那角没内容，退回兜底色。
+                    if (android.graphics.Color.alpha(c) < 8) fallback[index]
+                    else (c and 0x00FFFFFF) or 0x80000000.toInt()
+                }
+            } finally {
+                bmp.recycle()
             }
-            bmp.recycle()
-            colors
         }.getOrDefault(fallback)
     }
 
@@ -1747,7 +1745,7 @@ internal object VirtualScreenFloatWindow {
         val ctx = context ?: return
         runCatching {
             ctx.startActivity(
-                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
+                Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${ctx.packageName}".toUri())
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }

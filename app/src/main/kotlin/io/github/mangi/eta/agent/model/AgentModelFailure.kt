@@ -38,7 +38,18 @@ internal class AgentModelFailure(
     val userMessage: String
         get() = message?.takeIf { it.isNotBlank() } ?: defaultModelFailureMessage(code)
 
+    /** 请求体超过模型接口上限（HTTP 413）：循环会丢掉图片再发一次。 */
+    val isPayloadTooLarge: Boolean get() = code == PAYLOAD_TOO_LARGE
+
     companion object {
+        /** 请求体超限的错误码；`http(413, …)` 固定产出这个值。 */
+        const val PAYLOAD_TOO_LARGE = "HTTP_413"
+
+        /** 请求体超限的说明：原样重试不会好，要么少发图，要么换上限更高的接口。 */
+        private const val PAYLOAD_TOO_LARGE_MESSAGE =
+            "模型接口拒绝了这次请求：请求体过大（HTTP 413）。" +
+                "请减少一次发送的截图/图片数量，或换用请求体上限更高的模型接口。"
+
         private val transientStatus = setOf(408, 429, 500, 502, 503, 504, 524, 529)
         private val permanentCodes = setOf(
             "insufficient_quota", "quota_exceeded", "billing_error", "usage_limit_reached",
@@ -133,6 +144,8 @@ internal class AgentModelFailure(
                     return AgentModelFailure("HTTP_400", false, "模型请求参数无效（HTTP 400；$details），请检查模型配置。")
                 }
             }
+            // 请求体超限：不是「接口地址或账户」的问题，按通用 4xx 文案提示会把人带偏。
+            if (status == 413) return AgentModelFailure(PAYLOAD_TOO_LARGE, false, PAYLOAD_TOO_LARGE_MESSAGE)
             return AgentModelFailure(
                 code = "HTTP_$status",
                 retryable = status in transientStatus && !permanent,

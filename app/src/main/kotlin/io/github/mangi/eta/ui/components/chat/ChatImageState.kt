@@ -6,6 +6,7 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.MediaStore
 import android.util.Base64
 import android.util.LruCache
@@ -258,7 +259,7 @@ private fun decodeLocalFileBitmap(
     if (trimmed.isEmpty()) return null
     val limit = maxDimensionPx.coerceAtLeast(256)
     if (trimmed.startsWith("content://", ignoreCase = true)) {
-        return decodeContentUriBitmap(context, Uri.parse(trimmed), limit)
+        return decodeContentUriBitmap(context, trimmed.toUri(), limit)
     }
     val cleanPath = trimmed.removePrefix("file://").trim()
     val file = File(cleanPath)

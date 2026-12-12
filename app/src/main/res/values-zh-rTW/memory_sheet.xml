@@ -4,8 +4,6 @@
   <string name="memory_sheet_percent">%1$d%%</string>
   <string name="memory_sheet_quick_clean">立即清理</string>
   <string name="memory_sheet_quick_cleaning">清理中…</string>
-  <string name="memory_sheet_quick_clean_done">已回收 %1$s，結束 %2$d 個編譯常駐行程</string>
-  <string name="memory_sheet_quick_clean_failed">清理失敗：需要 Root 授權</string>
   <string name="memory_sheet_pressure_high">記憶體不足</string>
   <string name="memory_sheet_pressure_note">清理只會結束編譯常駐行程並回收頁面快取，不影響前景應用程式</string>
   <string name="memory_sheet_build_title">建置與編譯行程</string>
@@ -19,5 +17,4 @@
   <string name="memory_sheet_clean_ok">已結束 %1$d 個編譯常駐行程，清除 %2$d MB 的頁面快取</string>
   <string name="memory_sheet_clean_none">找不到可結束的編譯常駐行程（目前沒有 Gradle / Kotlin 常駐行程執行中）</string>
   <string name="memory_sheet_clean_partial">已結束 %1$d 個行程，另有 %2$d 個因權限或 SELinux 限制而未能結束</string>
-  <string name="memory_sheet_clean_metric_hint">「已用」數值的計算已考慮可回收記憶體，清除頁面快取不會降低數值；若要降低，請使用各應用程式旁的「釋放」結束該程式</string>
 </resources>

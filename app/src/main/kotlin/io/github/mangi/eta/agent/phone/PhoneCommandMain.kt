@@ -1,5 +1,8 @@
 package io.github.mangi.eta.agent.phone
 
+import androidx.core.net.toUri
+
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Looper
 import android.os.Process
@@ -28,8 +31,12 @@ internal object PhoneCommandMain {
                     PhoneOperation.error("UNKNOWN_TOOL", "未知一方应用操作")
                 val userId = PhoneOperation.integer(request, "user_id", 0, 21474).toInt()
                 if (Looper.getMainLooper() == null) Looper.prepareMainLooper()
+                // 理由：裸 app_process helper 没有 Application 上下文，反射 ActivityThread 取 systemContext。
+                @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
                 val activityThread = Class.forName("android.app.ActivityThread")
+                @SuppressLint("DiscouragedPrivateApi")
                 val thread = activityThread.getMethod("systemMain").invoke(null)
+                @SuppressLint("DiscouragedPrivateApi")
                 val context = activityThread.getMethod("getSystemContext").invoke(thread) as Context
                 val access = RootPhoneProviderAccess(userId)
                 if (vivo) {
@@ -53,9 +60,7 @@ internal object PhoneCommandMain {
                         try {
                             access
                                 .query(
-                                    android.net.Uri.parse(
-                                        "content://$userId@com.android.calendar/events"
-                                    ),
+                                    "content://$userId@com.android.calendar/events".toUri(),
                                     arrayOf("_id"),
                                     "0",
                                     null,

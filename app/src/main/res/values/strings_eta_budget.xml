@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="budget_guard_title">本次运行达到预算上限</string>
+    <string name="budget_guard_round_tools">第 %1$d 轮 · 模型发起工具调用 %2$d 次</string>
+    <string name="budget_guard_exhausted_message">已暂停，可点继续接着跑，或停止结束本次任务。</string>
+    <string name="budget_guard_approaching_message">本次运行已用掉预算的 %1$d%%，注意别让任务一直转下去。</string>
+    <string name="budget_guard_stop">停止</string>
+    <string name="budget_dimension_rounds">轮次</string>
+    <string name="budget_dimension_tool_calls">工具调用</string>
+    <string name="budget_dimension_duration">时长</string>
+    <string name="budget_dimension_tokens">Token</string>
+</resources>

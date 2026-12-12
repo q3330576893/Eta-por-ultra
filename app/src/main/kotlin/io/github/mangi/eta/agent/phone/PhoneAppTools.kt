@@ -28,19 +28,20 @@ internal class PhoneAppTools(
                     )
         if (tool == "set_sound_mode" && !rootAvailable())
             return PhoneOperations.execute(context, tool, arguments)
-        if (!calendar && !system && !colorOs())
-            return if (tool in setOf("set_alarm", "list_alarms")) null
-            else PhoneOperation.failure("DEVICE_UNSUPPORTED", "当前设备没有兼容的一方应用接口")
-        // 闹钟优先走厂商直写接口：全程不发 Intent，不会拉起时钟界面。
-        // 有 Root 走 root 子进程；没有 Root 时也先让应用自身试一次，失败再回退标准 Intent。
-        if (tool == "set_alarm") {
-            if (rootAvailable()) return executeRoot(tool, arguments)
-            // 只要厂商接口给出了结果（含「已创建但未能回读确认」）就采信，避免回退 Intent 重复创建；
-            // 只有抛异常（接口不可用 / 被拒）才回退。
-            val viaProvider = runCatching { PhoneOperations.execute(context, tool, arguments) }.getOrNull()
-            if (viaProvider != null) return viaProvider
-            return null
+        // 闹钟不再按厂商白名单丢弃：无论是否 ColorOS，都先尝试厂商直写/直读通道，
+        // 有 Root 走 root 子进程，无 Root 走应用内 Provider。
+        if (tool in ALARM_TOOLS) {
+            val native =
+                if (rootAvailable()) executeRoot(tool, arguments)
+                else PhoneOperations.execute(context, tool, arguments)
+            // 接口明确不可用（不支持 / 无权限 / 通道没回话）时返回 null，让上层继续试后备的
+            // 本地时钟库读取；真正读到数据（哪怕空列表）或业务上被拒绝（找不到目标、参数错）
+            // 都直接返回，不再回退。
+            return if (!native.optBoolean("ok") && native.optString("code") in ALARM_UNAVAILABLE_CODES) null
+            else native
         }
+        if (!calendar && !system && !colorOs())
+            return PhoneOperation.failure("DEVICE_UNSUPPORTED", "当前设备没有兼容的一方应用接口")
         if (calendar && hasCalendarAccess(tool in PhoneOperation.writes))
             return PhoneOperations.execute(context, tool, arguments)
         if (!rootAvailable())
@@ -97,4 +98,32 @@ internal class PhoneAppTools(
 
     private fun hasCalendarAccess(write: Boolean) =
         io.github.mangi.eta.agent.device.CalendarPermissions.granted(context, write)
+
+    companion object {
+        /** 闹钟五个工具：不参与厂商白名单拦截。 */
+        internal val ALARM_TOOLS = setOf(
+            "list_alarms",
+            "set_alarm",
+            "update_alarm_time",
+            "set_alarm_enabled",
+            "delete_alarm",
+        )
+
+        /**
+         * 闹钟通道「接口不可用」的错误码：命中后返回 null，上层继续走后备的本地时钟库读取。
+         * 业务错误（ALARM_NOT_FOUND / INVALID_ARGUMENT / CLOCK_OPERATION_REJECTED 等）
+         * 不在此列，直接把结果回给模型。
+         */
+        internal val ALARM_UNAVAILABLE_CODES = setOf(
+            "DEVICE_UNSUPPORTED",
+            "CLOCK_UNAVAILABLE",
+            "CLOCK_RESULT_UNCONFIRMED",
+            "CLOCK_PROTOCOL_UNSUPPORTED",
+            "PHONE_ACCESS_DENIED",
+            "PHONE_OPERATION_FAILED",
+            "PHONE_OPERATION_UNCONFIRMED",
+            "PERSONAL_DATA_UNAVAILABLE",
+            "PHONE_PROVIDER_UNAVAILABLE",
+        )
+    }
 }

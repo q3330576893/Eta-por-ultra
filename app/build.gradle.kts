@@ -36,8 +36,8 @@ val buildMetadataSuffix = buildMetadata?.let { "+$it" }.orEmpty()
 // 版本号：测试线独立计号，今天首发 2026102501 / 3.4.0-beta.1。
 val isBetaBuild = providers.gradleProperty("eta.beta").orNull.toBoolean()
 val betaApplicationId = "io.github.mangi.eta.beta"
-val releaseBaseVersionCode = 2026122600
-val releaseBaseVersionName = "3.5.37"
+val releaseBaseVersionCode = 2026122700
+val releaseBaseVersionName = "3.6.0"
 val releaseRunNumber = providers.gradleProperty("eta.releaseRunNumber").orNull?.let { raw ->
     requireNotNull(raw.toIntOrNull()?.takeIf { it > 0 }) { "eta.releaseRunNumber 必须是正整数" }
 }
@@ -163,7 +163,8 @@ android {
 
     lint {
         abortOnError = true
-        checkReleaseBuilds = false
+        // release 与 debug 同口径跑 lint：有 error 即失败，不再跳过 release 构建检查。
+        checkReleaseBuilds = true
         baseline = file("lint-baseline.xml")
         // versionCode 采用日期编码，已发布值只能递增；上限 2100000000 足够覆盖到 2099 年。
         disable += "HighAppVersionCode"
@@ -196,6 +197,11 @@ androidComponents {
             output.outputFileName.set(output.versionName.map { "Eta-v$it.apk" })
         }
     }
+}
+
+ksp {
+    // Room schema 落盘：迁移漏注册、结构变更都能在 diff 与 review 里看到。
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

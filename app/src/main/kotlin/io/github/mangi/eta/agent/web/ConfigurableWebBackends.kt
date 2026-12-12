@@ -53,7 +53,7 @@ internal object ConfigurableWebBackends {
         if (key.isEmpty()) {
             throw WebSearchException("SEARCH_AUTH_REQUIRED", "DeepSeek 搜索未配置 API Key，请在网页搜索与读取设置或 DeepSeek 提供商中配置")
         }
-        val endpoint = deepSeekEndpoint(baseUrl, "search")
+        val endpoint = deepSeekEndpoint(baseUrl, "search", transport.isPrivateNetworkAllowed())
         val reasons = linkedSetOf<String>()
         val effectiveQuery = if (trimmedQuery.length > DEEPSEEK_MAX_QUERY_CHARS) {
             reasons += "query_truncated"
@@ -117,7 +117,13 @@ internal object ConfigurableWebBackends {
         if (rawUrlTemplate.isEmpty()) {
             throw WebSearchException("SEARCH_CONFIG_INCOMPLETE", "自定义搜索未配置接口地址")
         }
-        val targetUrl = buildCustomSearchUrl(rawUrlTemplate, config.method, trimmedQuery, maxResults)
+        val targetUrl = buildCustomSearchUrl(
+            rawUrlTemplate,
+            config.method,
+            trimmedQuery,
+            maxResults,
+            transport.isPrivateNetworkAllowed(),
+        )
         val headers = parseCustomHeaders(config.headersText, apiKey)
         val bodyBytes = if (config.method == WebHttpMethod.POST) {
             val template = config.bodyTemplate.trim().ifEmpty { CustomWebSearchConfig.DEFAULT_BODY_TEMPLATE }
@@ -166,12 +172,12 @@ internal object ConfigurableWebBackends {
         targetUrl: String,
         ensureActive: () -> Unit,
     ): RemoteFetchedDocument {
-        val validatedUrl = WebHttpTransport.validateUrl(targetUrl).toString()
+        val validatedUrl = WebHttpTransport.validateUrl(targetUrl, transport.isPrivateNetworkAllowed()).toString()
         val key = apiKey.trim()
         if (key.isEmpty()) {
             throw WebRequestException("WEB_AUTH_REQUIRED", "DeepSeek 网页读取未配置 API Key")
         }
-        val endpoint = deepSeekEndpoint(baseUrl, "fetch")
+        val endpoint = deepSeekEndpoint(baseUrl, "fetch", transport.isPrivateNetworkAllowed())
         val body = JSONObject().put("url", validatedUrl).toString().toByteArray(Charsets.UTF_8)
         val response = transport.request(
             rawUrl = endpoint,
@@ -218,12 +224,17 @@ internal object ConfigurableWebBackends {
         targetUrl: String,
         ensureActive: () -> Unit,
     ): RemoteFetchedDocument {
-        val validatedUrl = WebHttpTransport.validateUrl(targetUrl).toString()
+        val validatedUrl = WebHttpTransport.validateUrl(targetUrl, transport.isPrivateNetworkAllowed()).toString()
         val rawUrlTemplate = config.url.trim()
         if (rawUrlTemplate.isEmpty()) {
             throw WebRequestException("WEB_CONFIG_INCOMPLETE", "自定义网页读取未配置接口地址")
         }
-        val requestUrl = buildCustomFetchUrl(rawUrlTemplate, config.method, validatedUrl)
+        val requestUrl = buildCustomFetchUrl(
+            rawUrlTemplate,
+            config.method,
+            validatedUrl,
+            transport.isPrivateNetworkAllowed(),
+        )
         val headers = parseCustomHeaders(config.headersText, apiKey)
         val bodyBytes = if (config.method == WebHttpMethod.POST) {
             val template = config.bodyTemplate.trim().ifEmpty { CustomWebFetchConfig.DEFAULT_BODY_TEMPLATE }
@@ -296,9 +307,9 @@ internal object ConfigurableWebBackends {
         )
     }
 
-    internal fun deepSeekEndpoint(rawBaseUrl: String, tool: String): String {
+    internal fun deepSeekEndpoint(rawBaseUrl: String, tool: String, allowPrivateNetwork: Boolean = false): String {
         val candidate = rawBaseUrl.trim().ifEmpty { DeepSeekWebConfig.DEFAULT_BASE_URL }.trimEnd('/')
-        val validated = WebHttpTransport.validateUrl(candidate).toString().trimEnd('/')
+        val validated = WebHttpTransport.validateUrl(candidate, allowPrivateNetwork).toString().trimEnd('/')
         return when {
             validated.endsWith("/v1/tools/$tool") || validated.endsWith("/tools/$tool") -> validated
             validated.endsWith("/v1/tools") || validated.endsWith("/tools") -> "$validated/$tool"
@@ -481,6 +492,7 @@ internal object ConfigurableWebBackends {
         method: WebHttpMethod,
         query: String,
         maxResults: Int,
+        allowPrivateNetwork: Boolean = false,
     ): String {
         val encodedQuery = URLEncoder.encode(query, Charsets.UTF_8.name())
         val hasPlaceholder = "{{query}}" in template || "{{raw_query}}" in template || "{{count}}" in template
@@ -488,7 +500,7 @@ internal object ConfigurableWebBackends {
             .replace("{{query}}", encodedQuery)
             .replace("{{raw_query}}", query)
             .replace("{{count}}", maxResults.toString())
-        val base = WebHttpTransport.validateUrl(interpolated)
+        val base = WebHttpTransport.validateUrl(interpolated, allowPrivateNetwork)
         return if (method == WebHttpMethod.GET && !hasPlaceholder && base.queryParameter("q") == null) {
             base.newBuilder().addQueryParameter("q", query).build().toString()
         } else {
@@ -500,13 +512,14 @@ internal object ConfigurableWebBackends {
         template: String,
         method: WebHttpMethod,
         targetUrl: String,
+        allowPrivateNetwork: Boolean = false,
     ): String {
         val encodedUrl = URLEncoder.encode(targetUrl, Charsets.UTF_8.name())
         val hasPlaceholder = "{{url}}" in template || "{{raw_url}}" in template
         val interpolated = template
             .replace("{{url}}", encodedUrl)
             .replace("{{raw_url}}", targetUrl)
-        val base = WebHttpTransport.validateUrl(interpolated)
+        val base = WebHttpTransport.validateUrl(interpolated, allowPrivateNetwork)
         return if (method == WebHttpMethod.GET && !hasPlaceholder && base.queryParameter("url") == null) {
             base.newBuilder().addQueryParameter("url", targetUrl).build().toString()
         } else {

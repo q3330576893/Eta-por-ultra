@@ -127,8 +127,19 @@ internal data class AgentToolCapabilities(
 
         fun capture(context: Context): AgentToolCapabilities {
             val root = RootAccess.state.value
+            // ETA2-007：设置页、能力面板会在主线程（组合 / onResume）调用这里，以前每次都
+            // runBlocking 读 DataStore，等于主线程等磁盘。现在优先用进程内已预热的设置快照；
+            // 快照还没有时：主线程直接用默认设置（只影响这一次的工具目录展示，不做磁盘等待），
+            // 后台线程（运行中的工具调用）才允许同步读一次，保证灵屏开关的真实值不被默认值掩盖。
             val settings =
-                kotlinx.coroutines.runBlocking { io.github.mangi.eta.data.datastore.SettingsDataStore.settings() }
+                io.github.mangi.eta.data.datastore.SettingsDataStore.cachedSettings()
+                    ?: if (android.os.Looper.getMainLooper().isCurrentThread) {
+                        io.github.mangi.eta.data.model.Settings()
+                    } else {
+                        kotlinx.coroutines.runBlocking {
+                            io.github.mangi.eta.data.datastore.SettingsDataStore.settings()
+                        }
+                    }
             return AgentToolCapabilities(
                 rootAvailable = root.isGranted,
                 rootState = root,
