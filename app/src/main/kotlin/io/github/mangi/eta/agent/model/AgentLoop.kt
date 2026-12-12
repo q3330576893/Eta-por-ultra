@@ -15,12 +15,15 @@ import kotlinx.coroutines.supervisorScope
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** 主循环的兜底轮次上限：正常任务远达不到，只用于拦住模型反复调用工具的死循环。 */
+private const val MAX_ROUNDS = 400
+
 /**
  * 单次 Agent run 的纯编排循环。
  *
  * 一次 assistant 响应及其完整工具批次构成一个 turn；
- * steering 只在 turn 结束后注入，不能用取消网络或关闭工具资源来模拟。循环不设置本地轮次上限，
- * 由模型自然结束、取消或错误终止。
+ * steering 只在 turn 结束后注入，不能用取消网络或关闭工具资源来模拟。循环不限制模型思考的轮数，
+ * 由模型自然结束、取消或错误终止；仅在超过 [MAX_ROUNDS] 时兜底停止。
  */
 internal class AgentLoop(
     private val config: AgentModelClient.ModelConfig,
@@ -123,6 +126,11 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
+            // 主循环兜底：模型可能一直重复调用同一个工具，之前这里没有任何轮次上限，
+            // 只能靠用户手动停止。400 轮远高于正常任务，只用于兜住死循环。
+            if (round > MAX_ROUNDS) {
+                error("工具调用已达到轮次上限（$MAX_ROUNDS 轮），本次运行自动停止；任务可能陷入了循环")
+            }
             if (purpose.allowsTools) appendPendingSteeringMessage()
             // Project before compaction and the parent provider: no image is sent to the primary route.
             visionRouter.projectImagesInPlace(messages, operationId, runController) { identity ->
