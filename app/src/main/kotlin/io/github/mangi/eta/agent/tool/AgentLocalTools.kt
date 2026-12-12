@@ -71,6 +71,7 @@ import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.AgentMemoryWriteResult
 import io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
 import io.github.mangi.eta.data.repository.WebToolsSettingsRepository
+import java.io.File
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -192,6 +193,10 @@ internal class AgentLocalTools(
             rootAvailable = rootAvailable,
         ),
         linuxSharedMountsProvider = { SharedFolderMounts.current() },
+        // 应用自己的配置与数据库里有 API Key 和全部会话数据，文件工具不得直接读写。
+        protectedFileRoots = {
+            listOf(File(context.dataDir, "shared_prefs"), File(context.dataDir, "databases"))
+        },
     )
 
     private val publishedObservation = AtomicReference(PublishedObservation())

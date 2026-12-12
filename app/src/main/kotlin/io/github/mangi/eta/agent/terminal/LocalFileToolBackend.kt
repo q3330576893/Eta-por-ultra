@@ -19,9 +19,16 @@ internal class LocalFileToolBackend(
     override val environment: String = "android",
     override val identity: String = "user",
     private val isCancelled: () -> Boolean = { false },
+    /**
+     * 明确禁止文件工具触达的目录（ canonical path 及其子目录都算）。
+     * 默认为空，保持旧行为；生产环境会传入应用自己的 shared_prefs 与 databases，
+     * 那里有 API Key 和全部会话数据，模型应该走脱敏后的专用工具而不是直接读文件。
+     */
+    protectedRoots: List<File> = emptyList(),
 ) : FileToolBackend {
     private val workspace = workspace.canonicalFile
     private val home = home.canonicalFile
+    private val protectedRoots = protectedRoots.mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
 
     override fun resolve(path: String): String {
         checkActive()
@@ -33,6 +40,15 @@ internal class LocalFileToolBackend(
             File(path).isAbsolute -> File(path)
             else -> File(workspace, path)
         }.canonicalFile
+        val forbidden = protectedRoots.any { root ->
+            candidate.path == root.path || candidate.path.startsWith(root.path + File.separator)
+        }
+        if (forbidden) {
+            throw FileToolException(
+                "PROTECTED_PATH",
+                "该路径属于应用自身的配置或数据库，不能用文件工具直接读写",
+            )
+        }
         return candidate.path
     }
 

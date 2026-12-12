@@ -18,6 +18,9 @@ import org.json.JSONObject
 /** 主循环的兜底轮次上限：正常任务远达不到，只用于拦住模型反复调用工具的死循环。 */
 private const val MAX_ROUNDS = 400
 
+/** 一次工具观察允许携带的图片总字节上限，超出部分丢弃最早的图，避免请求被模型侧 413 拒掉。 */
+private const val MAX_OBSERVATION_IMAGE_BYTES = 10 * 1024 * 1024
+
 /**
  * 单次 Agent run 的纯编排循环。
  *
@@ -573,13 +576,18 @@ internal class AgentLoop(
         // 工具截图是瞬时观察，不是会话资产。下一次思考消费后立即删除。
         discardPendingToolImageMessage()
         val images = imageOutcomes.flatMap { outcome -> outcome.result.images }
+        // 一次观察的图片总字节有上限：模型侧 413 基本都是图片太多/太大，
+        // 与其整轮失败，不如在这里先裁到预算内（保留最新的几张）。
+        val budgetedImages = images.fitImageBudget(MAX_OBSERVATION_IMAGE_BYTES)
+        val droppedImages = images.size - budgetedImages.size
         val toolNames = imageOutcomes
             .map { outcome -> outcome.call.name }
             .distinct()
             .joinToString(", ")
         pendingToolImageMessage = AgentConversationCodec.userMessage(
-            text = "Latest observation image(s) returned by tool(s): $toolNames.",
-            images = images,
+            text = "Latest observation image(s) returned by tool(s): $toolNames." +
+                if (droppedImages > 0) " ($droppedImages image(s) dropped to fit the request size budget)" else "",
+            images = budgetedImages,
         ).put("_eta_observation", true).also(messages::put)
 
         imageOutcomes.forEach { outcome ->
@@ -594,8 +602,25 @@ internal class AgentLoop(
         }
     }
 
-    private fun discardPendingToolImageMessage() {
-        val pending = pendingToolImageMessage ?: return
+    /**
+     * 按总字节裁剪观察图片，保留靠后的（最新）几张；至少留一张，
+     * 避免把“看屏幕”这个能力整个裁没。
+     */
+    private fun List<AgentModelClient.ModelImage>.fitImageBudget(maxBytes: Int): List<AgentModelClient.ModelImage> {
+        if (sumOf { it.bytes } <= maxBytes) return this
+        val kept = ArrayList<AgentModelClient.ModelImage>()
+        var used = 0
+        for (image in asReversed()) {
+            if (kept.isNotEmpty() && used + image.bytes > maxBytes) break
+            kept += image
+            used += image.bytes
+            if (used >= maxBytes) break
+        }
+        kept.reverse()
+        return kept
+    }
+
+    private fun discardPendingToolImageMessage() {        val pending = pendingToolImageMessage ?: return
         pendingToolImageMessage = null
         for (index in messages.length() - 1 downTo 0) {
             if (messages.optJSONObject(index) === pending) {
