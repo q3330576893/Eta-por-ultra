@@ -5,7 +5,7 @@ import io.github.mangi.eta.agent.model.AgentContextSnapshot
 import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.text.format.DateFormat
 import android.widget.Toast
 import androidx.compose.runtime.getValue
@@ -32,6 +32,7 @@ import io.github.mangi.eta.agent.model.MAX_TRANSLATION_CHARS
 import io.github.mangi.eta.agent.model.translationSystemPrompt
 import io.github.mangi.eta.agent.tool.AgentVisionPreflight
 import io.github.mangi.eta.ui.components.AgentInputDrafts
+import io.github.mangi.eta.ui.components.BudgetGuardUiState
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
 import io.github.mangi.eta.agent.quickactions.DailyIntent
 import io.github.mangi.eta.ui.model.localDailyIntent
@@ -1624,35 +1625,6 @@ internal class AgentAppState(
         )
     }
 
-    private fun buildMessageReferenceBlock(
-        references: List<MessageReferenceUi>,
-        messages: List<AgentChatMessageUi>,
-    ): String {
-        if (references.isEmpty()) return ""
-        val builder = StringBuilder()
-        references.forEach { reference ->
-            val text = messages.firstOrNull { it.id == reference.messageId }?.let { message ->
-                when (message) {
-                    is UserMessageUi -> message.content
-                    is AgentMessageUi -> message.content
-                    else -> null
-                }
-            }?.trim().orEmpty()
-            if (text.isEmpty()) return@forEach
-            val clipped = if (text.length <= MessageReferenceInlineLimit) {
-                text
-            } else {
-                text.take(MessageReferenceInlineLimit).trimEnd() + "…"
-            }
-            builder.append("[引用 #").append(reference.sequence)
-                .append(if (reference.fromUser) " · 我" else " · Eta")
-                .append("]「").append(clipped).append("」\n")
-        }
-        if (builder.isEmpty()) return ""
-        // 被引用内容可能已经被上下文压缩摘掉了，给模型一条回到原文的路。
-        builder.append("（引用的原文可能已被摘要，需要更多上下文时可用 conversation_history 按关键词检索）\n")
-        return builder.toString()
-    }
 
     private fun resolveModelCommand(args: String) {
         val query = args.trim()
@@ -2192,6 +2164,7 @@ internal class AgentAppState(
             isStreaming = false,
             searchJump = null,
             resumableRun = null,
+            budgetGuard = null,
             commandConfirm = null,
             commandResult = null,
             // 角色卡的修订链按消息 id 记录；分支重写了 id，一律不带过去（角色设定本身保留）。
@@ -3531,37 +3504,6 @@ internal class AgentAppState(
         preparationJob.start()
     }
 
-    private fun List<PendingImageUi>.toHistoryImages(): List<AgentModelClient.ModelImage> =
-        map { image ->
-            AgentModelClient.ModelImage(
-                reference = image.dataUrl,
-                mimeType = image.mimeType,
-                bytes = image.dataUrl.length,
-                source = image.uri,
-            )
-        }
-
-    private fun String.imageMimeType(): String =
-        takeIf { startsWith("data:") }
-            ?.substringAfter("data:")
-            ?.substringBefore(';')
-            ?.takeIf { it.startsWith("image/") }
-            ?: "image/jpeg"
-
-    private fun String.defaultConversationTitle(): String =
-        lineSequence().firstOrNull().orEmpty().trim().take(MAX_TITLE_CHARS)
-
-    private fun defaultConversationTitle(
-        request: String,
-        references: List<AgentFileReference>,
-    ): String = AgentFileReferencePolicy
-        .titleSource(request, references)
-        .defaultConversationTitle()
-
-    private fun String.defaultConversationTitleFromMessage(): String {
-        val parsed = AgentFileReferencePromptCodec.parse(this)
-        return defaultConversationTitle(parsed.request, parsed.references)
-    }
 
     private fun showCompactedRevisionNotice() {
         Toast.makeText(
@@ -3624,7 +3566,7 @@ internal class AgentAppState(
                     updateCurrentConversation(homeState.copy(pendingImages = homeState.pendingImages + pending))
                 }
             } finally {
-                val selectedUri = Uri.parse(uri)
+                val selectedUri = uri.toUri()
                 if (selectedUri.scheme == ContentResolver.SCHEME_CONTENT) {
                     runCatching {
                         appContext.contentResolver.releasePersistableUriPermission(
@@ -3647,7 +3589,7 @@ internal class AgentAppState(
             val gateway = AgentFileReferenceGateway(appContext, AndroidAgentLogger)
             uris.map { uri ->
                 gateway.resolveDocumentUri(
-                    uri = Uri.parse(uri),
+                    uri = uri.toUri(),
                     expectedKind = AgentFileReferenceKind.File,
                 )
             }
@@ -3659,7 +3601,7 @@ internal class AgentAppState(
             val gateway = AgentFileReferenceGateway(appContext, AndroidAgentLogger)
             listOf(
                 gateway.resolveDocumentUri(
-                    uri = Uri.parse(uri),
+                    uri = uri.toUri(),
                     expectedKind = AgentFileReferenceKind.Directory,
                 )
             )
@@ -3769,6 +3711,8 @@ internal class AgentAppState(
     /** 停止指定 run；非当前会话的 run 也能停。 */
     private fun stopRun(runId: String) {
         if (!stopRequestedRunIds.add(runId)) return
+        // 用户在护栏面板上点停止：先把面板清掉，取消结果回来后不会再挂回。
+        setBudgetGuard(conversationIdForRun(runId), null)
         scope.launch(Dispatchers.IO) {
             AgentRuntimeClient(appContext, AndroidAgentLogger).cancelRun(runId)
         }
@@ -3796,6 +3740,8 @@ internal class AgentAppState(
             // 服务端可能已经没有这个 run，本地标记照样要清。
             io.github.mangi.eta.agent.runtime.RunControl.setPaused(runId, false, "ui.resume")
         }
+        // 点继续后运行时已重新计数，护栏面板收回。
+        setBudgetGuard(selectedConversationId, null)
     }
 
     private fun isReplyRewrite(runId: String): Boolean =
@@ -3885,6 +3831,8 @@ internal class AgentAppState(
         when (event) {
             is AgentEvent.RunStarted -> {
                 historyTrimNotice = null
+                // 新一轮开始：上一段预算残留的护栏面板清掉。
+                setBudgetGuard(conversationIdForRun(runId), null)
             }
             is AgentEvent.HistoryTrimmed -> historyTrimNotice = event.omittedUserRounds to event.omittedMessages
             else -> Unit
@@ -3934,6 +3882,31 @@ internal class AgentAppState(
                     )) }
                 }
                 updateRunTrace(runId) { messages -> runMessageProjector.applyEvent(runId, event, messages) }
+            }
+            is AgentEvent.BudgetExhausted -> {
+                // 触顶暂停：挂护栏面板，等用户选继续 / 停止。轮次、工具次数来自运行时真实计数。
+                setBudgetGuard(
+                    conversationIdForRun(runId),
+                    BudgetGuardUiState(
+                        round = event.round,
+                        toolCalls = event.toolCalls,
+                        dimension = event.dimension,
+                        exhausted = true,
+                        ratio = 0f,
+                    ),
+                )
+            }
+            is AgentEvent.BudgetApproaching -> {
+                // 临近提醒：只在消息流里留一条居中提示，同一段预算内运行时只发一次，不打断运行。
+                val notice = SystemNoticeMessageUi(
+                    id = "budget-approach-" + UUID.randomUUID(),
+                    code = SystemNoticeCode.CommandNote,
+                    detail = appContext.getString(
+                        R.string.budget_guard_approaching_message,
+                        (event.ratio * 100).toInt(),
+                    ),
+                )
+                updateMessages(runId, updateTimestamp = false) { messages -> messages + notice }
             }
             else -> updateRunTrace(runId) { messages -> runMessageProjector.applyEvent(runId, event, messages) }
         }
@@ -4006,6 +3979,8 @@ internal class AgentAppState(
             }
         }
         setConversationStreaming(runId, false)
+        // 运行结束（完成 / 取消 / 出错）：清掉遗留的预算护栏面板，不残留旧提示。
+        setBudgetGuard(conversationIdForRun(runId), null)
         conversationIdForRun(runId)?.let { id -> conversationsById[id]?.let {
             updateConversation(id, RoleplayConversationReducer.linkRun(it, runId))
         } }
@@ -4178,6 +4153,13 @@ internal class AgentAppState(
         val conversationId = conversationIdForRun(runId) ?: return
         val state = conversationsById[conversationId] ?: return
         updateConversation(conversationId, state.copy(isStreaming = isStreaming, isCompacting = state.isCompacting && isStreaming))
+    }
+
+    /** 挂起 / 清除某会话的预算护栏面板；null 表示不显示。纯运行期状态，不落盘。 */
+    private fun setBudgetGuard(conversationId: String?, guard: BudgetGuardUiState?) {
+        val id = conversationId ?: return
+        val state = conversationsById[id] ?: return
+        updateConversation(id, state.copy(budgetGuard = guard), updateTimestamp = false)
     }
 
     private fun conversationIdForRun(runId: String): String? = runConversationIds[runId]
@@ -4457,7 +4439,6 @@ internal class AgentAppState(
 
     private companion object {
         const val MAX_PINNED_CONVERSATIONS = 3
-        const val MAX_TITLE_CHARS = 24
         const val MAX_PREVIEW_CHARS = 48
         const val LEGACY_STOPPED_ERROR = "已停止"
         const val SYNTHETIC_STATUS_STOPPED = "eta_status:stopped"
@@ -4477,68 +4458,3 @@ internal class AgentAppState(
         fun newConversationId(): String = "conv-${UUID.randomUUID()}"
     }
 }
-
-/** IO-only continuation transaction shared by dispatch and its RunStarted acknowledgement. */
-internal class AgentChatContinuationStart(
-    private val context: Context,
-    private val conversationKey: String,
-    private val newRunId: String,
-    private val removeCheckpoint: (Context, String) -> Unit = AgentRunCheckpointStore::remove,
-) {
-    fun prepare(request: AgentRuntimeWire.RunRequest): AgentRuntimeWire.RunRequest? {
-        require(request.runId == newRunId)
-        return TaskContinuationRuntime.prepareRequest(context, conversationKey, request)
-    }
-
-    fun acknowledgeStarted(): Boolean {
-        val acknowledged = TaskContinuationRuntime.acknowledgeAfterStart(context, conversationKey, newRunId)
-            ?: return false
-        // ACK is durable before the original checkpoint is removed; repeat calls finish cleanup safely.
-        removeCheckpoint(context, acknowledged.originalRunId)
-        return true
-    }
-
-    fun releaseStartFailure() {
-        TaskContinuationRuntime.releaseAfterStartFailure(context, conversationKey, newRunId)
-    }
-}
-
-internal data class MessageRevisionImpact(
-    val laterTurnCount: Int,
-)
-
-private data class ContentMatchCacheEntry(
-    val query: String,
-    val state: AgentChatHomeUiState,
-    val matches: Boolean,
-)
-
-private fun archiveConversationId(source: String, conversationKey: String): String =
-    AgentExternalArchivePayload.conversationId(source, conversationKey)
-
-/** 小布（Breeno）交付来源标识，与 hook 侧的 handoff.source 保持一致。 */
-private const val BREENO_HANDOFF_SOURCE = "breeno"
-
-/** 外部入口来源 → 自动归属的会话分类名；不在此表里的来源保持未分类。 */
-private val externalSourceCategoryNames: Map<String, String> = mapOf(
-    BREENO_HANDOFF_SOURCE to "小布",
-)
-
-/** 存档中的小布会话标题形态（BreenoHooks.archiveTitle 生成），仅用于给升级前的存量会话补归属。 */
-private fun String.isLegacyBreenoTitle(): Boolean {
-    val trimmed = trim()
-    return trimmed.startsWith("小布：") || trimmed == "小布对话"
-}
-
-private const val CATEGORY_BACKFILL_PREFS = "eta_conversation_category_backfill"
-private const val CATEGORY_BACKFILL_KEY = "external_source_categories_backfilled_v1"
-
-private fun agentBooleanForUi(key: String): Boolean {
-    return Prefs.isEnabled(key)
-}
-
-/** 单条引用最多内联的字数；超出的部分让模型用 conversation_history 去取。 */
-private const val MessageReferenceInlineLimit = 800
-
-/** 一次最多引用几条，避免把上下文塞满。 */
-private const val MessageReferenceLimit = 3
