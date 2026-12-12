@@ -199,7 +199,8 @@ internal object AgentConversationStore {
                     val database = EtaDatabase.get(appContext)
                     val dao = database.conversationDao()
                     database.withTransaction {
-                        val stored = dao.conversationMetadataRows().associateBy { it.id }
+                        // ETA2-009：对账只需要沿用创建时间、置顶、分类与分叉归属，不读各会话的 JSON 正文。
+                    val stored = dao.conversationPersistenceRows().associateBy { it.id }
                         phase = "delete_conversations"
                         // 未加载的会话靠占位状态留在 current 里；真正被删掉的才会从 current 消失。
                         (stored.keys - current.keys - partiallyLoadedConversationIds)

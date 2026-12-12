@@ -41,19 +41,31 @@ internal interface ConversationDao : ChunkedTextDao {
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, " +
             "(c.roleplay_json != '') AS has_roleplay, " +
             "m.id AS message_id, m.type AS message_type, m.tool_name, " +
-            "COALESCE(chunk.preview, substr(m.content, 1, 256)) AS message_preview " +
+            "COALESCE(substr(chunk.content, 1, 256), substr(m.content, 1, 256)) AS message_preview " +
             "FROM conversations c " +
             "LEFT JOIN (SELECT conversation_id, MAX(sort_index) AS max_sort_index " +
             "FROM conversation_messages GROUP BY conversation_id) latest " +
             "ON latest.conversation_id = c.id " +
             "LEFT JOIN conversation_messages m ON m.conversation_id = latest.conversation_id " +
             "AND m.sort_index = latest.max_sort_index " +
-            "LEFT JOIN (SELECT owner_id, substr(content, 1, 256) AS preview FROM agent_text_chunks " +
-            "WHERE owner_table = 'conversation_messages' AND field = 'content' AND chunk_index = 0) chunk " +
-            "ON chunk.owner_id = m.id " +
+            // ETA2-009：预览只需要「每个会话最新一条消息」的首块。以前先对全库所有消息的首块
+            // 各截一次 256 字符再整体关联，消息越多白读的越多；现在直接按最新消息 id 关联那一行。
+            "LEFT JOIN agent_text_chunks chunk ON chunk.owner_id = m.id " +
+            "AND chunk.owner_table = 'conversation_messages' AND chunk.field = 'content' " +
+            "AND chunk.chunk_index = 0 " +
             "ORDER BY c.updated_at DESC, c.id ASC"
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
+
+    /**
+     * 保存对账用的轻量行（ETA2-009）：只取 [ConversationEntity] 里保存路径真正会沿用的几个定长列。
+     * 保存很频繁，以前每次都把全部会话的 roleplay / revisions 等 JSON 正文整列读出来却用不到。
+     */
+    @Query(
+        "SELECT id, created_at, pinned, category_id, parent_conversation_id, parent_message_id, branch_root_id " +
+            "FROM conversations"
+    )
+    suspend fun conversationPersistenceRows(): List<ConversationPersistenceRow>
 
     /** 会话表内容指纹（行数 + 全部元数据列拼接，不含体积较大的 history_json——任何写入
      * 路径都会同时刷新 updated_at，指纹随之变化），用于启动快照缓存的命中校验，避免读到

@@ -16,6 +16,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.ReasoningEffort
+import io.github.mangi.eta.data.model.Settings
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -59,6 +60,22 @@ internal object AgentExperienceReview {
         previous?.cancel()
     }
 
+    private fun memoryEnabled(settings: Settings?): Boolean =
+        settings != null && settings.memoryEnabled && settings.autoMemoryEnabled
+
+    /**
+     * ETA2-007：复盘里的设置读取统一走进程内设置快照，不再每处都 runBlocking 读 DataStore。
+     * 快照没预热时，主线程直接返回 null（调用方回落到「两项都关」的安全默认值），
+     * 只有在后台线程才允许同步读一次把快照补上。
+     */
+    private fun currentSettings(): Settings? =
+        SettingsDataStore.cachedSettings()
+            ?: if (android.os.Looper.getMainLooper().isCurrentThread) {
+                null
+            } else {
+                runCatching { runBlocking { SettingsDataStore.settings() } }.getOrNull()
+            }
+
     /** 复盘有独立输出和工具契约，不继承普通聊天的请求侧补充指令。 */
     internal fun configForReview(config: AgentModelClient.ModelConfig): AgentModelClient.ModelConfig = config.copy(
         systemPrompt = REVIEW_INSTRUCTION,
@@ -78,7 +95,8 @@ internal object AgentExperienceReview {
         events: List<AgentEvent>,
     ) {
         if (epoch != generation.get() || request.operation != AgentRuntimeWire.OP_CHAT) return
-        val settings = runBlocking { SettingsDataStore.settings() }
+        // 快照没预热且在主线程时直接放弃本次复盘：复盘只是附加动作，不值得让主线程等磁盘。
+        val settings = currentSettings() ?: return
         val memory = settings.memoryEnabled && settings.autoMemoryEnabled
         // 2.3 蒸馏是一次额外的本地模型调用：内存闸门进入排队及更紧的档位时整段跳过，
         // 不给已经紧张的内存再压一层（技能复盘不依赖额外模型调用，不受此约束）。
@@ -159,12 +177,7 @@ internal object AgentExperienceReview {
                 AgentLocalTools(
                     context = appContext, logger = AndroidAgentLogger,
                     modelConfig = config,
-                    memoryToolsEnabled = {
-                        runBlocking {
-                            val s =
-                                SettingsDataStore.settings(); s.memoryEnabled && s.autoMemoryEnabled
-                        }
-                    },
+                    memoryToolsEnabled = { memoryEnabled(currentSettings()) },
                     skillIndexService = index, skillLoader = SkillRuntime.createLoader(appContext),
                     skillResourceReader = SkillRuntime.createResourceReader(appContext),
                     skillAuthoringService = SkillAuthoringService(
@@ -195,7 +208,8 @@ internal object AgentExperienceReview {
                                 if (++calls > 12) {
                                     controller.cancel(); controller.throwIfCancelled()
                                 }
-                                val s = runBlocking { SettingsDataStore.settings() }
+                                // 取不到设置快照时按「两项都关」处理，权限判定自然拒绝，不会越权写入。
+                                val s = currentSettings() ?: Settings()
                                 val args =
                                     runCatching { JSONObject(call.argumentsJson) }.getOrNull()
 
