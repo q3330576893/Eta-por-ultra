@@ -24,6 +24,15 @@ internal object AgentRequestSnapshot {
     private const val KEY_RETAIN = "agent_snapshot_retain"
     private const val MAX_BYTES = 8L * 1024 * 1024
 
+    /**
+     * 大块正文（system 全文 + 全部工具描述，约 200KB）的共用文件前缀。
+     *
+     * 同一套配置下每次请求的这部分几乎逐字相同，以前每份快照都整份复制一遍，
+     * 20 份就是 4MB 起步。现在按配置指纹只存一份，快照本身只留指纹、计数和各条消息的长度。
+     */
+    private const val BUNDLE_PREFIX = "bundle-"
+    private val BUNDLE_NAME = Regex("^$BUNDLE_PREFIX[0-9a-f]{1,32}\\.json$")
+
     @Volatile
     private var appContext: Context? = null
 
@@ -47,7 +56,7 @@ internal object AgentRequestSnapshot {
         // 保留 0 份 = 不记录：直接不写盘，也不再清理（此时目录应当是空的/由 prune 清空）。
         if (retainLimit() == 0) return
         // 调用线程只做「读请求」这一步：summarize 产出的树里全是不可变值（字符串、数字、新建容器），
-        // 已经和请求脱钩，所以把它序列化成 200KB 左右文本的开销可以留给写盘线程。
+        // 已经和请求脱钩，所以把它序列化成文本的开销可以留给写盘线程。
         val summary = runCatching { summarize(request, now) }.getOrNull() ?: return
         executor.execute { runCatching { write(context, summary, now) } }
     }
@@ -55,15 +64,26 @@ internal object AgentRequestSnapshot {
     /** 最新在前。 */
     fun list(): List<File> {
         val dir = directory() ?: return emptyList()
-        return dir.listFiles { file -> file.isFile && file.name.startsWith("snapshot-") }
-            ?.sortedByDescending { it.name }
-            .orEmpty()
+        return snapshotsIn(dir)
     }
 
-    fun read(file: File): JSONObject? =
-        runCatching { JSONObject(file.readText()) }.getOrNull()
+    /**
+     * 读一份快照，并把共用的大块正文合并回去。
+     *
+     * 调用方拿到的形状和以前完全一样（`system` / `tools` 都在），所以详情页、对比页和
+     * [io.github.mangi.eta.agent.security.PromptIntegrityGuard] 都不用关心正文存在哪里。
+     * 共用文件缺失或损坏时退回「只有计数」的快照，不影响列表展示。
+     */
+    fun read(file: File): JSONObject? {
+        val snapshot = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return null
+        val bundleName = snapshot.optString(BUNDLE_KEY)
+        if (bundleName.isBlank()) return snapshot
+        if (!BUNDLE_NAME.matches(bundleName)) return snapshot
+        val bundle = runCatching { JSONObject(File(file.parentFile, bundleName).readText()) }.getOrNull()
+        return attachPayload(snapshot, bundle)
+    }
 
-    /** 保留份数：界面上可选 10/20/50，取不到就用默认 20。 */
+    /** 保留份数：界面上可选 0~30，取不到就用默认 20。 */
     fun retainLimit(): Int {
         val raw = runCatching {
             io.github.mangi.eta.config.Prefs.localAgentPreferences()?.getString(KEY_RETAIN, null)
@@ -93,11 +113,21 @@ internal object AgentRequestSnapshot {
         }
     }
 
-    fun delete(file: File): Boolean = runCatching { file.delete() }.getOrDefault(false)
+    /** 删掉一份快照；没有快照再引用的共用正文会一起清掉。 */
+    fun delete(file: File): Boolean {
+        val deleted = runCatching { file.delete() }.getOrDefault(false)
+        if (deleted) file.parentFile?.let(::pruneOrphanBundles)
+        return deleted
+    }
 
     fun clearAll(): Int {
+        val dir = directory()
         val files = list()
         files.forEach { runCatching { it.delete() } }
+        if (dir != null) {
+            // 快照全删了，共用正文也不再有人引用。
+            bundlesIn(dir).forEach { runCatching { it.delete() } }
+        }
         return files.size
     }
 
@@ -114,12 +144,12 @@ internal object AgentRequestSnapshot {
         for (index in 0 until effectiveMessages.length()) {
             val message = effectiveMessages.optJSONObject(index) ?: continue
             val role = message.optString("role")
-            val content = message.optString("content")
+            val chars = contentChars(message)
             if (role == "system") {
-                system.put(JSONObject().put("i", index).put("chars", content.length).put("text", content))
-                systemChars += content.length
+                system.put(JSONObject().put("i", index).put("chars", chars).put("text", message.optString("content")))
+                systemChars += chars
             } else {
-                messages.put(JSONObject().put("role", role).put("chars", content.length))
+                messages.put(JSONObject().put("role", role).put("chars", chars))
             }
         }
 
@@ -171,22 +201,104 @@ internal object AgentRequestSnapshot {
             )
     }
 
+    /**
+     * 统计一条消息的文字长度。
+     *
+     * 不能直接 `optString("content")`：content 是数组时（带截图的工具结果、用户发的图），
+     * 它会把整段 base64 图片先拼成一个几 MB 的字符串，只为取一个长度。
+     * 这里只累加各段 `text`，图片段不计。
+     */
+    private fun contentChars(message: JSONObject): Int = when (val content = message.opt("content")) {
+        is String -> content.length
+        is JSONArray -> {
+            var chars = 0
+            for (index in 0 until content.length()) {
+                when (val part = content.opt(index)) {
+                    is String -> chars += part.length
+                    is JSONObject -> chars += part.optString("text").length
+                }
+            }
+            chars
+        }
+        else -> 0
+    }
+
     private fun write(context: Context, summary: JSONObject, now: Long) {
         val dir = File(context.filesDir, DIR).apply { mkdirs() }
+        val payload = detachPayload(summary)
+        val bundleName = summary.optString(BUNDLE_KEY)
+        // 先写快照再写共用正文：清理与写盘分别在不同线程，即使清理恰好插在中间，
+        // 也只会多留一份没人引用的正文（下次清理掉），不会出现「快照在、正文没了」。
         File(dir, "snapshot-$now.json").writeText(summary.toString())
+        if (payload != null && bundleName.isNotBlank()) {
+            // 同一配置只写一次；先写临时文件再改名，避免读到写了一半的正文。
+            val bundleFile = File(dir, bundleName)
+            if (!bundleFile.isFile || bundleFile.length() == 0L) {
+                val pending = File(dir, "$bundleName.tmp")
+                pending.writeText(payload.toString())
+                if (!pending.renameTo(bundleFile)) {
+                    bundleFile.delete()
+                    if (!pending.renameTo(bundleFile)) pending.delete()
+                }
+            }
+        }
         prune(dir)
     }
 
-    private fun prune(target: File? = directory()) {
-        val dir = target ?: return
-        val files = dir.listFiles { file -> file.isFile && file.name.startsWith("snapshot-") }
+    private fun snapshotsIn(dir: File): List<File> =
+        dir.listFiles { file -> file.isFile && file.name.startsWith("snapshot-") }
             ?.sortedByDescending { it.name }
             .orEmpty()
+
+    private fun bundlesIn(dir: File): List<File> =
+        dir.listFiles { file -> file.isFile && file.name.startsWith(BUNDLE_PREFIX) }?.toList().orEmpty()
+
+    private fun prune(target: File? = directory()) {
+        val dir = target ?: return
+        val files = snapshotsIn(dir)
         var total = 0L
         val limit = retainLimit()
         files.forEachIndexed { index, file ->
             total += file.length()
             if (index >= limit || total > MAX_BYTES) runCatching { file.delete() }
         }
+        pruneOrphanBundles(dir)
+    }
+
+    /** 没有任何快照再引用的共用正文直接删掉，不让旧配置的提示词一直占着盘。 */
+    private fun pruneOrphanBundles(dir: File) {
+        val referenced = snapshotsIn(dir).mapNotNullTo(HashSet()) { file ->
+            runCatching { JSONObject(file.readText()).optString(BUNDLE_KEY) }.getOrNull()
+        }
+        bundlesIn(dir).forEach { bundle ->
+            if (bundle.name !in referenced) runCatching { bundle.delete() }
+        }
+    }
+
+    private const val BUNDLE_KEY = "bundle"
+
+    /**
+     * 把大块正文从快照里拆出去：快照里只留共用文件名。
+     *
+     * @return 需要单独落盘的正文；没有可拆的内容时返回 null（快照保持原样）。
+     */
+    internal fun detachPayload(summary: JSONObject): JSONObject? {
+        val system = summary.optJSONArray("system")
+        val tools = summary.optJSONArray("tools")
+        val signature = summary.optString("signature")
+        if (signature.isBlank() || system == null || tools == null) return null
+        if (system.length() == 0 && tools.length() == 0) return null
+        summary.put(BUNDLE_KEY, "$BUNDLE_PREFIX$signature.json")
+        summary.remove("system")
+        summary.remove("tools")
+        return JSONObject().put("system", system).put("tools", tools)
+    }
+
+    /** 把共用正文合并回快照；正文缺失时原样返回，调用方至少还能看到计数。 */
+    internal fun attachPayload(snapshot: JSONObject, bundle: JSONObject?): JSONObject {
+        if (bundle == null) return snapshot
+        val system = bundle.optJSONArray("system") ?: return snapshot
+        val tools = bundle.optJSONArray("tools") ?: JSONArray()
+        return snapshot.put("system", system).put("tools", tools)
     }
 }
