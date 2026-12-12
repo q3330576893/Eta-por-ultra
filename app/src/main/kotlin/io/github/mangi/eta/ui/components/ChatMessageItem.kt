@@ -102,6 +102,8 @@ import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentSkillCommandPromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
+import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import io.github.mangi.eta.ui.markdown.MarkdownTone
 import io.github.mangi.eta.ui.voice.LocalSpeechPlaybackProgress
 import io.github.mangi.eta.ui.markdown.StaticMarkdown
@@ -416,6 +418,10 @@ private fun UserMessageBubble(
     } else {
         Color(0xFFE5E7EA)
     }
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val chatBg = LocalAppearanceSettings.current.chatBackground
+    val cardSurface = resolveChatMessageCardSurface(chatBg, isDark)
+    val cardBorder = resolveChatMessageCardBorder(chatBg, isDark)
 
     Column(
         modifier = modifier
@@ -471,10 +477,19 @@ private fun UserMessageBubble(
                 modifier = Modifier
                     .widthIn(max = 320.dp)
                     .then(
-                        if (assistantOverlay) {
-                            Modifier.background(overlayBubbleColor, RoundedCornerShape(10.dp))
-                        } else {
-                            Modifier.squircleSurface(
+                        when {
+                            assistantOverlay -> Modifier.background(
+                                overlayBubbleColor,
+                                RoundedCornerShape(10.dp),
+                            )
+                            cardSurface != null -> Modifier.squircleSurface(
+                                color = cardSurface,
+                                topStart = 20.dp,
+                                topEnd = 20.dp,
+                                bottomEnd = if (isEditing) 20.dp else 6.dp,
+                                bottomStart = 20.dp,
+                            )
+                            else -> Modifier.squircleSurface(
                                 color = MiuixTheme.colorScheme.surfaceContainerHigh,
                                 topStart = 20.dp,
                                 topEnd = 20.dp,
@@ -487,17 +502,22 @@ private fun UserMessageBubble(
                     .then(
                         // 3.5.2：非 assistantOverlay 的用户气泡叠一层极淡品牌色渐变水洗，
                         // 替代原来的纯灰底；overlay 场景保持原样避免破坏悬浮层观感。
-                        if (!assistantOverlay) Modifier.userBubbleTint() else Modifier,
+                        // 卡片材质生效时底板本身就是主体，不再叠品牌水洗。
+                        if (!assistantOverlay && cardSurface == null) Modifier.userBubbleTint() else Modifier,
                     )
                     .then(
-                        if (isEditing) {
-                            Modifier.squircleBorder(
+                        when {
+                            isEditing -> Modifier.squircleBorder(
                                 width = 1.dp,
                                 color = EtaDesign.Brand.Indigo,
                                 cornerRadius = 20.dp,
                             )
-                        } else {
-                            Modifier
+                            cardSurface != null -> Modifier.squircleBorder(
+                                width = 0.5.dp,
+                                color = cardBorder,
+                                cornerRadius = 20.dp,
+                            )
+                            else -> Modifier
                         }
                     )
                     .padding(
@@ -840,6 +860,11 @@ private fun AgentMessageBlock(
 
     val character = LocalRoleplayChat.current.takeUnless { assistantOverlay }
     val isGreeting = character != null && message.id.startsWith(GreetingMessagePrefix)
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val chatBg = LocalAppearanceSettings.current.chatBackground
+    val cardSurface = resolveChatMessageCardSurface(chatBg, isDark)
+    val cardBorder = resolveChatMessageCardBorder(chatBg, isDark)
+    val cardShape = RoundedCornerShape(16.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -851,6 +876,17 @@ private fun AgentMessageBlock(
         if (character != null) {
             CharacterReplyHeader(character = character, isGreeting = isGreeting)
         }
+        Column(
+            modifier = if (cardSurface != null && !assistantOverlay) {
+                Modifier
+                    .clip(cardShape)
+                    .background(cardSurface)
+                    .border(0.5.dp, cardBorder, cardShape)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            } else {
+                Modifier
+            },
+        ) {
         when {
             message.content.isBlank() && message.isStreaming -> {
                 AITypingIndicator(
@@ -1096,6 +1132,7 @@ private fun AgentMessageBlock(
             usage = message.usage,
             visible = !message.isStreaming && message.content.isNotBlank(),
         )
+        }
     }
 }
 

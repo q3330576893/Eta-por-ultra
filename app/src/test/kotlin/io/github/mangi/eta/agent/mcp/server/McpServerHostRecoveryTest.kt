@@ -44,7 +44,10 @@ class McpServerHostRecoveryTest {
     fun savedEnabledConfigurationStartsServerOnRecovery() {
         McpServerHostSettingsRepository.update(context) { it.copy(enabled = true, lanEnabled = false) }
         EtaMcpServerHost.applySettings(context)
-        assertTrue("开关已打开时恢复应拉起服务", EtaMcpServerHost.status.value.running)
+        assertTrue(
+            "开关已打开时恢复应拉起服务：${EtaMcpServerHost.status.value}\n${EtaMcpServerHost.recentEvents().takeLast(12)}",
+            EtaMcpServerHost.status.value.running,
+        )
     }
 
     @Test

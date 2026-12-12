@@ -109,22 +109,39 @@ internal fun ChatBackgroundLayer(
 }
 
 /**
+ * 当前实际生效的消息材质。
+ *
+ * - 用户主动选过（[ChatBackgroundSettings.userPickedSurface] = true）：直接用所选材质；
+ * - 从没主动选过：按背景给合理默认——默认纯色 / 渐变预设沿用通透排版，自定义壁纸用轻透明底板。
+ *
+ * 老数据反序列化后 `userPickedSurface` 为 false，解析结果与改动前一致：默认纯色背景下不铺卡。
+ */
+internal fun effectiveChatMessageSurfaceStyle(
+    settings: ChatBackgroundSettings,
+): ChatMessageSurfaceStyle =
+    if (settings.userPickedSurface) {
+        settings.surfaceStyle
+    } else when (settings.type) {
+        ChatBackgroundType.NONE,
+        ChatBackgroundType.PRESET_GRADIENT -> ChatMessageSurfaceStyle.TRANSPARENT
+        ChatBackgroundType.CUSTOM_IMAGE -> ChatMessageSurfaceStyle.TRANSLUCENT_CARD
+    }
+
+/**
  * 消息卡片底板色。
  *
- * 返回 `null` 表示「不要底板」——即 [ChatBackgroundType.NONE] 或 [ChatMessageSurfaceStyle.TRANSPARENT] 时
- * 沿用聊天页通透排版（柔和渐变预设下直接铺在背景上，不强包白卡）。
+ * 返回 `null` 表示「不要底板」——沿用聊天页通透排版（默认纯色、渐变预设，或用户主动选了无底板时）。
+ * 纯扁平设计，不做任何 backdrop 实时采样；滚动时没有离屏重绘。
  */
 internal fun resolveChatMessageCardSurface(
     settings: ChatBackgroundSettings,
     isDark: Boolean,
 ): Color? {
-    if (settings.type == ChatBackgroundType.NONE || settings.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT) {
-        return null
-    }
-    return when (settings.surfaceStyle) {
+    return when (effectiveChatMessageSurfaceStyle(settings)) {
         ChatMessageSurfaceStyle.TRANSPARENT -> null
         ChatMessageSurfaceStyle.SOLID_CARD -> {
-            if (isDark) Color(0xFF1C1D21) else Color(0xFFFFFFFF)
+            // 浅色主题页面底色是纯白，卡片色压一档冷灰，避免白叠白看不出层次。
+            if (isDark) Color(0xFF1C1D21) else Color(0xFFF0F1F5)
         }
         ChatMessageSurfaceStyle.TRANSLUCENT_CARD -> {
             val alpha = settings.cardAlpha.coerceIn(0.55f, 0.96f)
@@ -138,16 +155,13 @@ internal fun resolveChatMessageCardSurface(
 }
 
 /**
- * 消息卡片描边色：与底板配套，无背景或无底板模式返回全透明（等价于不画描边）。
+ * 消息卡片描边色：与底板配套，无底板模式返回全透明（等价于不画描边）。
  */
 internal fun resolveChatMessageCardBorder(
     settings: ChatBackgroundSettings,
     isDark: Boolean,
 ): Color {
-    if (settings.type == ChatBackgroundType.NONE || settings.surfaceStyle == ChatMessageSurfaceStyle.TRANSPARENT) {
-        return Color.Transparent
-    }
-    return when (settings.surfaceStyle) {
+    return when (effectiveChatMessageSurfaceStyle(settings)) {
         ChatMessageSurfaceStyle.TRANSPARENT -> Color.Transparent
         ChatMessageSurfaceStyle.SOLID_CARD -> {
             if (isDark) Color.White.copy(alpha = 0.07f) else Color.Black.copy(alpha = 0.055f)

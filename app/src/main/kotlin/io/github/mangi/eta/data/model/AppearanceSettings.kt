@@ -50,6 +50,11 @@ data class ChatBackgroundSettings(
     val surfaceStyle: ChatMessageSurfaceStyle = ChatMessageSurfaceStyle.SOLID_CARD,
     /** 半透明卡片的底板透明度，与 [surfaceStyle] 联动。 */
     val cardAlpha: Float = 0.92f,
+    /**
+     * 用户是否主动选过消息材质。老数据默认 false：升级后保持改动前的通透观感，
+     * 不会在默认纯色背景下突然全员铺卡；用户在设置里手动切换过材质之后才置 true。
+     */
+    val userPickedSurface: Boolean = false,
 )
 
 /** 聊天界面观感：扁平极简（默认）/ 主页液态玻璃。 */

@@ -55,8 +55,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 进程被回收后回到前台：按已保存配置恢复 MCP 服务（开关关闭时不拉；前台启动失败不崩溃、不循环重试）。
-        runCatching { EtaMcpServerHost.applySettings(applicationContext) }
+        // 进程被回收后回到前台：按已保存配置恢复 MCP 服务（开关关闭时不拉；前台启动失败不循环重试）。
+        // 这里在主线程：恢复放到应用级后台协程里做，启动结果与失败原因进入服务状态，由设置页展示。
+        EtaMcpServerHost.restore(applicationContext)
         var contentReady = false
         installStartupSplash { contentReady }
         enableEdgeToEdge()
@@ -141,8 +142,8 @@ class MainActivity : ComponentActivity() {
      */
     override fun onResume() {
         super.onResume()
-        // 冷启动之外的回前台路径也补一次恢复；applySettings 幂等，关闭态直接停止已运行的监听。
-        runCatching { EtaMcpServerHost.applySettings(applicationContext) }
+        // 冷启动之外的回前台路径也补一次恢复；restore 幂等，关闭态直接停止已运行的监听，同样不在主线程执行。
+        EtaMcpServerHost.restore(applicationContext)
         val now = System.currentTimeMillis()
         if (now - lastAutoBackupCheckAt < AUTO_BACKUP_CHECK_INTERVAL_MS) return
         lastAutoBackupCheckAt = now
