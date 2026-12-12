@@ -51,11 +51,60 @@ internal object AgentToolSchemaCompactor {
         }
     }
 
+    /**
+     * 自动档下压缩本地常驻工具：说明压成一行、函数说明 ≤ [LocalFunctionDescriptionLimit] 字、
+     * 单个参数说明 ≤ [LocalPropertyDescriptionLimit] 字。结构、enum、required 全部保留，
+     * 不影响参数校验与执行。
+     */
+    fun compactLocal(tools: JSONArray) {
+        for (index in 0 until tools.length()) {
+            val function = tools.optJSONObject(index)?.optJSONObject("function") ?: continue
+            oneLine(function, LocalFunctionDescriptionLimit)
+            compactLocalNode(function.optJSONObject("parameters"), LocalPropertyDescriptionLimit)
+        }
+    }
+
+    private fun compactLocalNode(node: JSONObject?, limit: Int) {
+        if (node == null) return
+        node.optJSONObject("properties")?.let { properties ->
+            val keys = properties.keys()
+            while (keys.hasNext()) {
+                val child = properties.optJSONObject(keys.next()) ?: continue
+                oneLine(child, limit)
+                compactLocalNode(child, limit)
+            }
+        }
+        node.optJSONObject("items")?.let { items ->
+            oneLine(items, limit)
+            compactLocalNode(items, limit)
+        }
+        for (key in COMBINATORS) {
+            val list = node.optJSONArray(key) ?: continue
+            for (index in 0 until list.length()) {
+                val child = list.optJSONObject(index) ?: continue
+                oneLine(child, limit)
+                compactLocalNode(child, limit)
+            }
+        }
+    }
+
+    private fun oneLine(node: JSONObject, limit: Int) {
+        if (!node.has("description")) return
+        val text = node.optString("description").replace(Regex("\\s+"), " ").trim()
+        node.put("description", if (text.length > limit) text.take(limit).trimEnd() + "…" else text)
+    }
+
     /** 工具整体说明压到 200 字：保留「这个工具干什么」，去掉厂商的长篇用法举例。 */
     private const val McpFunctionDescriptionLimit = 200
 
     /** 单个参数说明压到 90 字：参数名、类型、必填、enum 都还在。 */
     private const val McpPropertyDescriptionLimit = 90
+
+    /** 自动档本地常驻工具的函数说明上限（一行）。 */
+    private const val LocalFunctionDescriptionLimit = 120
+
+    /** 自动档本地常驻工具的单个参数说明上限（一行）。 */
+    private const val LocalPropertyDescriptionLimit = 48
 
     private val COMBINATORS = listOf("anyOf", "oneOf", "allOf")
 }

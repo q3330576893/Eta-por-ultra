@@ -136,12 +136,17 @@ internal object AgentModelClient {
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
         restrictedToolNames: Set<String>? = null,
+        /** 本次运行显式指定工具档位；null 时跟随 [LocalToolProfileStore] 的持久化档位。 */
+        localProfileOverride: LocalToolProfile? = null,
         onEvent: (AgentEvent) -> Unit = {}
     ): ModelResponse.Text {
         config.validate()
         // 自定义提示词与工具白名单是正式配置：每次 run 开始读一次，避免轮内改动让前缀反复失效。
         val customization = PromptCustomizationStore.load()
         val toolPolicy = AgentToolPolicyStore.load()
+        val runProfile = localProfileOverride ?: LocalToolProfileStore.current(config.providerId, config.model)
+        // 延迟目录快照按运行归属键分组：并行子代理 / 后台复盘与主运行并发时互不串台。
+        val runKey = operationId.ifBlank { sessionId }
         val initialCapabilities = capabilitiesProvider()
         val messages = AgentPromptBuilder.buildInitialMessages(
             config,
@@ -156,6 +161,7 @@ internal object AgentModelClient {
             virtualScreenEnabled = initialCapabilities.virtualScreenEnabled,
             virtualScreenFallbackEnabled = initialCapabilities.virtualScreenFallbackEnabled,
             customization = customization,
+            localProfile = runProfile,
         )
         // 会话级 Instruct 模板：作为一条额外 system 消息插在 system 区块末尾（history 之前）。
         // 不修改 AgentPromptBuilder；四个 provider 的 Request 构造都会收集 system 消息，因此自动生效。
@@ -188,6 +194,7 @@ internal object AgentModelClient {
         // 旧 history 中的无效消息可能在组装时被跳过，系统边界不能由 history 条数倒推。
         val systemCount = AgentPromptBuilder.buildSystemMessages(
             config, skillContext, memoryContext, initialCapabilities.rootAvailable, roleplayContext, executionContext, initialCapabilities.virtualScreenEnabled, initialCapabilities.virtualScreenFallbackEnabled, customization,
+            localProfile = runProfile,
         ).length() + (if (instruct.isNotEmpty()) 1 else 0)
         // MCP 工具只在 run 开始时压一次：每轮重复解析这 190KB JSON 纯属浪费。
         val remoteToolNames = (0 until additionalTools.length()).mapNotNull { index ->
@@ -213,11 +220,13 @@ internal object AgentModelClient {
                 memoryWritable = roleplayContext == null,
                 capabilities = capabilities,
                 localWebSearch = !config.usesHostedWebSearch,
-                localProfile = LocalToolProfileStore.current(config.providerId, config.model),
+                localProfile = runProfile,
                 policy = toolPolicy,
                 additionalTools = compactedAdditionalTools,
                 restrictedToolNames = restrictedToolNames,
                 rewriteReply = rewriteReply,
+                prompt = prompt,
+                runKey = runKey,
             )
             // 子代理用 toolFilter 在父工具目录上裁剪；主运行不传，走原样。
             return toolFilter?.invoke(built) ?: built
@@ -255,6 +264,7 @@ internal object AgentModelClient {
                 capabilities.virtualScreenFallbackEnabled != promptVirtualScreenFallbackEnabled) {
                 val systemMessages = AgentPromptBuilder.buildSystemMessages(
                     config, skillContext, memoryContext, capabilities.rootAvailable, roleplayContext, executionContext, capabilities.virtualScreenEnabled, capabilities.virtualScreenFallbackEnabled, customization,
+                    localProfile = runProfile,
                 )
                 for (index in 0 until systemMessages.length()) {
                     messages.put(index, systemMessages.getJSONObject(index))
@@ -286,6 +296,12 @@ internal object AgentModelClient {
             tools = tools,
             provider = provider,
             toolExecutor = ToolExecutor { call ->
+                // tool_search 按本次运行的归属键取延迟快照，避免并发运行串台；注入失败则原样下发。
+                val searchCall = if (call.name == AgentToolSearch.TOOL_NAME) {
+                    runCatching {
+                        JSONObject(call.argumentsJson).put(AgentToolDeferredIndex.RUN_KEY_ARG, runKey)
+                    }.getOrNull()?.let { call.copy(argumentsJson = it.toString()) } ?: call
+                } else call
                 if (!toolPolicy.allows(call.name)) {
                     ToolResult(JSONObject().put("ok", false).put("code", "TOOL_NOT_ALLOWED_BY_POLICY")
                         .put("message", "该工具不在本次工具白名单中，未执行").toString())
@@ -296,7 +312,7 @@ internal object AgentModelClient {
                     val unavailable = AgentToolRequirements.find(call.name)
                         ?.let { capabilitiesProvider().unavailableCode(call.name) }
                     if (unavailable == null) {
-                        toolExecutor.execute(call)
+                        toolExecutor.execute(searchCall)
                     } else {
                         ToolResult(
                             JSONObject().put("ok", false).put("code", unavailable)

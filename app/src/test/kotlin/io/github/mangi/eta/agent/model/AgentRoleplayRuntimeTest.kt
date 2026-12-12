@@ -54,6 +54,7 @@ class AgentRoleplayRuntimeTest {
             additionalTools = JSONArray().also(CharacterMemoryTools::appendSchemas),
             provider = provider, toolExecutor = { error("本次不应执行工具") },
             sessionId = "conversation", operationId = "run-one",
+            localProfileOverride = LocalToolProfile.FULL,
         )
         assertEquals("assistant-run-one-1", response.transcript.single().messageId)
     }

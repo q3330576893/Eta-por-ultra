@@ -13,7 +13,7 @@ import io.github.mangi.eta.data.model.Settings
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.SystemClock
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.device.DeviceControlUnavailableException
@@ -400,6 +400,7 @@ internal class AgentLocalTools(
                     }
                 in AgentTaskTools.names -> AgentModelClient.ToolResult(AgentTaskTools(context).execute(toolCall.name, args), sensitive = true)
                 "ask_user" -> textResult(askUser(args))
+                "tool_search" -> AgentToolSearchExecutor.execute(args)
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
                 "search_apps" -> textResult(searchApps(args))
                 "launch_app" -> textResult(launchApp(args))
@@ -1087,7 +1088,7 @@ internal class AgentLocalTools(
         if (uriText.isBlank()) {
             return errorResult("INVALID_ARGUMENT", "uri 不能为空")
         }
-        val uri = Uri.parse(uriText)
+        val uri = uriText.toUri()
         if (uri.scheme.isNullOrBlank()) {
             return errorResult("INVALID_ARGUMENT", "uri 缺少 scheme")
         }

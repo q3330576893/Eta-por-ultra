@@ -12,7 +12,7 @@ internal object LocalToolProfileStore {
     private const val KEY_PREFIX = "agent_local_tool_profile@"
 
     fun current(providerId: String? = null, modelId: String? = null): LocalToolProfile {
-        val prefs = runCatching { Prefs.localAgentPreferences() }.getOrNull() ?: return LocalToolProfile.FULL
+        val prefs = runCatching { Prefs.localAgentPreferences() }.getOrNull() ?: return LocalToolProfile.AUTO
         val scoped = scopedKey(providerId, modelId)?.let { prefs.getString(it, null) }
         return LocalToolProfile.fromId(scoped ?: prefs.getString(LEGACY_KEY, null))
     }

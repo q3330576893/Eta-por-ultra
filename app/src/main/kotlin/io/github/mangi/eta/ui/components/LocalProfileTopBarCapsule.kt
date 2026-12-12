@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.runtime.Composable
@@ -42,41 +43,45 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 顶栏的模式开关：只有「全部工具」和「纯聊天」两种，图标分段式，点一下就切。
+ * 顶栏的模式开关：「纯聊天 / 自动 / 全部工具」三档，图标分段式，点一下就切。
  *
  * 模式只决定发给模型的工具清单，不影响工具自身的执行能力。
  *
- * 工作区是这颗胶囊的第三段：点它进入文件面板，此时高亮滑到第三格；
- * 点回「全部工具」或「纯聊天」即退出面板。三者共用一个滑动指示器，观感是一颗东西。
+ * 工作区是这颗胶囊的第四段：点它进入文件面板，此时高亮滑到第四格；
+ * 点回工具档即退出面板。几档共用一个滑动指示器，观感是一颗东西。
  * 语音播报在最左边，不再和会话列表抢位置。
  */
 
 /**
- * 段顺序：纯聊天在左、全部工具居中、工作区在右。
+ * 段顺序：纯聊天在左、自动居中（默认）、全部工具靠右、工作区在最右。
  *
- * 纯聊天放最左是因为它是「收窄」的方向，往左让；全部工具是默认状态放中间最稳，
+ * 纯聊天放最左是因为它是「收窄」的方向，往左让；自动档是默认状态放中间最稳，
  * 手指落在中间也不容易误切；工作区是跳转入口，放最右与系统「更多」的位置一致。
  */
-private val profileOptions = listOf(LocalToolProfile.CHAT, LocalToolProfile.FULL)
+private val profileOptions = listOf(LocalToolProfile.CHAT, LocalToolProfile.AUTO, LocalToolProfile.FULL)
 
-/** 旧配置里的中间档一律归到「全部工具」：存储值不动，等用户主动切一次才被改写。 */
+/** 旧配置里读不到的档位一律归到「自动」：存储值不动，等用户主动切一次才被改写。 */
 internal fun profileOption(profile: LocalToolProfile): LocalToolProfile =
-    if (profile == LocalToolProfile.CHAT) LocalToolProfile.CHAT else LocalToolProfile.FULL
+    when (profile) {
+        LocalToolProfile.CHAT -> LocalToolProfile.CHAT
+        LocalToolProfile.FULL -> LocalToolProfile.FULL
+        LocalToolProfile.AUTO -> LocalToolProfile.AUTO
+    }
 
-/** 胶囊三段的统一高度：指示器和图标都按这个尺寸排。 */
+/** 胶囊四段的统一高度：指示器和图标都按这个尺寸排。 */
 private val CapsuleSegmentHeight = 27.dp
 
 /** 指示器滑动时长：与面板滑入同一条曲线，看起来是同一个动作带出的。 */
 private val CapsuleIndicatorMs = 280
 
 /**
- * 顶栏模式胶囊：三段合并成一颗长胶囊——纯聊天 / 全部工具 / 工作区。
+ * 顶栏模式胶囊：四段合并成一颗长胶囊——纯聊天 / 自动 / 全部工具 / 工作区。
  *
  * 选中态用一颗滑动指示器表达，而不是每段各自画背景：各自画背景时高亮会「瞬移」到
- * 新段上，滑动则让三段读起来是同一个控件的不同位置。
+ * 新段上，滑动则让各段读起来是同一个控件的不同位置。
  *
- * @param workspaceActive 工作区面板是否打开。打开时高亮停在第三格，
- *   点「全部工具」或「纯聊天」由调用方负责退出面板（本组件只负责把高亮滑回去）。
+ * @param workspaceActive 工作区面板是否打开。打开时高亮停在第四格，
+ *   点工具档由调用方负责退出面板（本组件只负责把高亮滑回去）。
  */
 @Composable
 internal fun LocalProfileTopBarCapsule(
@@ -94,14 +99,21 @@ internal fun LocalProfileTopBarCapsule(
     val haptic = LocalHapticFeedback.current
     val workspaceLabel = stringResource(R.string.workspace_browser_title)
 
-    // 三段等宽：选中索引 → 指示器位移。索引 0=纯聊天 1=全部工具 2=工作区。
+    // 四段等宽：选中索引 → 指示器位移。索引 0=纯聊天 1=自动 2=全部工具 3=工作区。
     val selectedIndex = when {
-        workspaceActive -> 2
+        workspaceActive -> 3
         current == LocalToolProfile.CHAT -> 0
-        else -> 1
+        current == LocalToolProfile.AUTO -> 1
+        else -> 2
     }
     // 记住上一段工作区状态：从工作区退出时高亮要滑回工具/聊天，而不是瞬移。
-    var lastIndex by remember { mutableIntStateOf(if (current == LocalToolProfile.CHAT) 0 else 1) }
+    var lastIndex by remember {
+        mutableIntStateOf(when (current) {
+            LocalToolProfile.CHAT -> 0
+            LocalToolProfile.AUTO -> 1
+            LocalToolProfile.FULL -> 2
+        })
+    }
     if (!workspaceActive) lastIndex = selectedIndex
 
     // 半透明高亮：alpha 压到 0.42 一档，能透出底下的 surfaceContainer，
@@ -155,11 +167,24 @@ internal fun LocalProfileTopBarCapsule(
                     LocalProfileSwitchNotice.publish(LocalToolProfileSwitch.Chat)
                 },
             )
-            // 第二段：全部工具（默认）
+            // 第二段：自动（默认）
+            CapsuleSegment(
+                icon = Icons.Rounded.AutoAwesome,
+                label = stringResource(R.string.local_profile_auto),
+                selected = selectedIndex == 1,
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    LocalToolProfileStore.save(LocalToolProfile.AUTO, profileKey?.first, profileKey?.second)
+                    profile = LocalToolProfile.AUTO
+                    if (workspaceActive) onCloseWorkspace()
+                    LocalProfileSwitchNotice.publish(LocalToolProfileSwitch.Tools)
+                },
+            )
+            // 第三段：全部工具
             CapsuleSegment(
                 icon = Icons.Rounded.Widgets,
                 label = stringResource(R.string.local_profile_full),
-                selected = selectedIndex == 1,
+                selected = selectedIndex == 2,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     LocalToolProfileStore.save(LocalToolProfile.FULL, profileKey?.first, profileKey?.second)
@@ -167,11 +192,11 @@ internal fun LocalProfileTopBarCapsule(
                     if (workspaceActive) onCloseWorkspace()
                 },
             )
-            // 第三段：工作区
+            // 第四段：工作区
             CapsuleSegment(
                 icon = Icons.Rounded.Folder,
                 label = workspaceLabel,
-                selected = selectedIndex == 2,
+                selected = selectedIndex == 3,
                 onClick = {
                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     if (workspaceActive) onCloseWorkspace() else onOpenWorkspace()
@@ -182,10 +207,8 @@ internal fun LocalProfileTopBarCapsule(
     }
 }
 
-/** 胶囊单段的宽度：三段必须等宽，否则指示器按 1/3 算出的位移会与图标错位。 */
+/** 胶囊单段的宽度：四段必须等宽，否则指示器按「段宽 × 索引」算出的位移会与图标错位。 */
 private val CapsuleSegmentWidth = 33.dp
-
-/** 胶囊单段的宽度：三段必须等宽，否则指示器按 1/3 算出的位移会与图标错位。 */
 
 /** 胶囊里的一段：图标 + 选中色。背景由滑动指示器画，这里只负责图标和点击。 */
 @Composable

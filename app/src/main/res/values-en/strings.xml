@@ -19,32 +19,20 @@
   <string name="action_close">Close</string>
   <string name="action_delete">Delete</string>
   <string name="action_save">Save</string>
-  <string name="action_retry">Retry</string>
   <string name="action_continue">Continue</string>
   <string name="action_stop">Stop</string>
-  <string name="action_edit">Edit</string>
   <string name="action_rename">Rename</string>
   <string name="action_export">Export</string>
   <string name="action_done">Done</string>
-  <string name="action_add">Add</string>
-  <string name="action_remove">Remove</string>
   <string name="action_open">Open</string>
-  <string name="action_install">Install</string>
   <string name="action_import">Import</string>
-  <string name="action_reinstall">Reinstall</string>
-  <string name="action_settings">Settings</string>
   <string name="action_new_conversation">New conversation</string>
   <string name="action_new_branch">New branch</string>
   <string name="action_branch_graph">Branch graph</string>
   <string name="branch_graph_title">Branch graph</string>
   <string name="branch_graph_hint">See where each branch starts and how conversations split. Tap a node to switch, pinch to zoom, or double-tap to return to the root.</string>
   <string name="branch_graph_empty">This conversation has no branches yet. Tap “New branch” at the end of a message to create one.</string>
-  <string name="branch_graph_root">Root conversation</string>
-  <string name="branch_created_toast">Created a new branch from this message</string>
-  <string name="branch_streaming_toast">A response is being generated. Wait for this turn to finish before branching.</string>
   <string name="branch_forked_from">Branch point</string>
-  <string name="branch_message_count">%1$d messages</string>
-  <string name="branch_open_conversation">Open</string>
   <string name="action_conversation_history">Conversation history</string>
   <string name="action_more">More options</string>
   <string name="action_open_terminal">Open terminal</string>
@@ -71,7 +59,6 @@
   <string name="terminal_console_mode">Console mode</string>
   <string name="terminal_block_mode">Compact mode</string>
   <string name="terminal_interrupted">Stopped</string>
-  <string name="terminal_env_switched">Switched to the %1$s environment</string>
   <string name="terminal_exit_code">Exit code %1$d</string>
   <string name="terminal_running">Running…</string>
   <string name="terminal_output_truncated">Output truncated because it is too long</string>
@@ -227,22 +214,16 @@
   <string name="agent_command_unknown_detail">Try a different command name, or send this message as written.</string>
   <string name="agent_command_confirm_title">Run %1$s?</string>
   <string name="agent_command_model_empty">No usable models have been configured yet</string>
-  <string name="agent_command_model_list">Available models: %1$s</string>
   <string name="agent_command_model_missing">No models match “%1$s”</string>
-  <string name="agent_command_effort_list">Reasoning levels: %1$s</string>
   <string name="agent_command_effort_missing">Reasoning level “%1$s” does not exist</string>
   <string name="agent_command_rename_usage">Usage: /rename new name</string>
-  <string name="agent_command_status_body">Model %1$s | Reasoning %2$s | Questions %3$d | Messages %4$d</string>
   <string name="agent_command_status_no_model">Not selected</string>
   <string name="agent_command_confirm_action">Run</string>
   <string name="agent_command_send_as_text">Send as written</string>
   <string name="agent_command_cancel">Cancel</string>
-  <string name="agent_command_palette_title">Commands</string>
-  <string name="agent_command_help_hint">Type / in the input box to see all commands</string>
   <string name="agent_command_skill_tag">Skill</string>
   <string name="agent_command_skill_disabled">Disabled</string>
   <string name="agent_command_skills_empty">No skills are enabled yet. Install one on the Skills page, then use /skill-name to invoke it.</string>
-  <string name="agent_command_skills_list">Available skill commands: %1$s (%2$d total)</string>
   <string name="agent_command_skill_need_task">Skill %1$s selected. Add a task description before sending.</string>
   <string name="agent_command_skill_load_failed">Could not read the skill content: %1$s</string>
   <string name="agent_command_skill_disabled_note">Skill “%1$s” is disabled, but will run because it was explicitly invoked</string>
@@ -303,10 +284,6 @@
   <string name="overlay_result_ready">Result received</string>
   <string name="overlay_run_failed">Call failed</string>
   <string name="overlay_generating_answer">Generating response</string>
-  <string name="overlay_substatus_finished">Completed</string>
-  <string name="overlay_substatus_failed">Execution failed</string>
-  <string name="overlay_result_done">Done</string>
-  <string name="overlay_result_open_eta">Return to Eta</string>
   <string name="overlay_pause">Pause</string>
   <string name="overlay_resume">Continue</string>
   <string name="tool_observe_screen">Observe screen</string>
@@ -366,9 +343,6 @@
   <string name="voice_model_scheduled">Speech pack download scheduled. Please try again later.</string>
   <string name="voice_model_ready">Speech pack ready. Tap the microphone to try again.</string>
   <string name="voice_model_download_failed">Speech pack download failed</string>
-  <string name="voice_request_failed">Request failed. Please try again.</string>
-  <string name="overlay_supplement">Add input</string>
-  <string name="overlay_send">Send</string>
   <string name="overlay_stopping">Stopping</string>
   <string name="overlay_paused">Paused</string>
   <string name="overlay_continuing">Continuing execution</string>
@@ -394,17 +368,12 @@
 - User name:
 - Long-term preferences:</string>
   <string name="ui_apk_analysis_95ad17">APK analysis</string>
-  <string name="ui_agent_and_local_tools_can_still_be_used_but_the_syst_b14479">The agent and local tools remain available. System assistant integration, Gemini, and Circle to Search settings are temporarily read-only.</string>
   <string name="ui_endpoint_mode_3c8546">Endpoint mode</string>
   <string name="ui_eta_system_assistant_003e9b">Digital assistant app</string>
-  <string name="ui_lsposed_service_is_not_connected_44734d">LSPosed service is not connected</string>
   <string name="ui_linux_tool_environment_314d22">Linux tools environment</string>
   <string name="ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac">All content in MEMORY.md will be deleted. The memory switch will keep its current state.</string>
   <string name="ui_provider_does_not_exist_83cee6">Provider does not exist</string>
-  <string name="ui_search_in_one_turn_179584">Circle to Search</string>
-  <string name="ui_contextual_usage_d12810">Context usage</string>
   <string name="ui_context_length_tokens_227860">Context window (tokens)</string>
-  <string name="ui_bright_screen_evokes_automatic_voice_input_4358fe">Start voice input automatically when invoked with the screen on</string>
   <string name="ui_only_take_over_with_agent_prefix_d17556">Only handle requests with the /agent prefix</string>
   <string name="ui_only_check_the_ranges_actually_supported_by_the_mode_2c343d">Select only levels that the model or gateway actually supports. Unsupported combinations will produce an explicit error before the request is sent.</string>
   <string name="ui_preferences_and_strategies_2abd3c">Preferences and strategies</string>
@@ -423,16 +392,12 @@
   <string name="ui_delete_user_skills_f319a9">Delete Skill</string>
   <string name="ui_delete_this_conversation_3f351b">Delete this conversation turn</string>
   <string name="chat_action_quote_follow_up">Quote &amp; follow up</string>
-  <string name="ui_long_press_with_two_fingers_to_trigger_a_circle_sear_ab597a">Long-press with two fingers to launch Circle to Search</string>
   <string name="ui_cancel_edit_c698df">Cancel editing</string>
   <string name="ui_available_capacity_743337">Available capabilities</string>
   <string name="ui_optional_tools_3097d6">Optional tools</string>
   <string name="ui_name_1be7ae">Name</string>
   <string name="ui_enable_vendor_assistant_custom_models_c8e465">Enable custom models in vendor assistants</string>
-  <string name="ui_vendor_assistant_custom_models_summary">Use Eta models in supported vendor assistants.</string>
   <string name="ui_vendor_assistant_require_prefix_summary">When off, regular typed and single voice requests are also handled by Eta.</string>
-  <string name="ui_borrow_vendor_assistant_model">Use Breeno as a model</string>
-  <string name="ui_borrow_vendor_assistant_model_summary">Use Breeno as a model: send questions to Breeno and route its answers back. Requires the LSPosed hook to be active for Breeno.</string>
   <string name="ui_vendor_assistant_exclusive_summary">Another feature is handling the vendor assistant. Turn it off first.</string>
   <string name="ui_enable_this_provider_683a76">Enable this provider</string>
   <string name="ui_enable_terminal_file_tools_18bb43">Enable terminal/file tools</string>
@@ -463,7 +428,6 @@
   <string name="injected_vivo_island_answer_ready">View the response in BlueLM or Eta</string>
   <string name="injected_vivo_island_eta_answer_ready">View the response in Eta</string>
   <string name="ui_display_name_ed16be">Display name</string>
-  <string name="ui_tool_a72ef1">Tools</string>
   <string name="ui_tool_ability_9f0f80">Tool capabilities</string>
   <string name="ui_disabled_0fe5a9">Disabled</string>
   <string name="ui_removed_4e5c49">Removed</string>
@@ -472,10 +436,8 @@
   <string name="ui_current_25e74d">Current</string>
   <string name="ui_current_model_a0af8f">Current model</string>
   <string name="ui_restore_automatic_8d4e1e">Restore automatic selection</string>
-  <string name="ui_maintain_hey_google_detection_after_screen_rest_9d6877">Keep Hey Google detection active when the screen is off</string>
   <string name="ui_floating_window_permissions_076b77">Display over other apps permission</string>
   <string name="ui_manually_fill_in_the_display_name_and_model_id_077a7b">Enter a display name and model ID manually</string>
-  <string name="ui_long_press_on_the_gesture_bar_triggers_a_circle_to_s_b80117">Long-press the gesture bar to launch Circle to Search</string>
   <string name="ui_open_current_browser_58358e">Open current browser</string>
   <string name="ui_open_wechat_6b2c28">Open WeChat</string>
   <string name="ui_search_provider_74e049">Search providers</string>
@@ -493,7 +455,6 @@
   <string name="ui_replace_user_skills_250e98">Replace Skill?</string>
   <string name="ui_how_can_i_help_you_e75391">How can I help you?</string>
   <string name="ui_server_side_web_search_ddb8e0">Provider-hosted web search</string>
-  <string name="ui_permissions_560165">Permissions</string>
   <string name="ui_permissions_and_status_35f368">Permissions and status</string>
   <string name="ui_permission_health_3048bb">Permission health</string>
   <string name="ui_check_memory_pressure_2d9600">Check memory pressure</string>
@@ -505,25 +466,20 @@
   <string name="ui_browse_the_web_da7afb">Browse web</string>
   <string name="ui_add_custom_model_a5ddc0">Add custom model</string>
   <string name="ui_add_attachment_dba9e8">Add attachment</string>
-  <string name="ui_clear_84fcd7">Clear</string>
   <string name="ui_clear_all_memory_a43bd3">Clear all memory?</string>
   <string name="ui_about_github_star_title">Source code</string>
   <string name="ui_about_github_star_hint">View the Eta Ultra source code, changelog, and feature descriptions</string>
-  <string name="ui_about_version_title">Version</string>
   <string name="ui_about_feedback_title">Report an issue</string>
   <string name="settings_search_hint">Search settings</string>
   <string name="settings_search_empty">No matching settings</string>
   <string name="ui_click_to_reinstall_dc60de">Tap to reinstall</string>
-  <string name="ui_environmental_status_5b32a1">Environment status</string>
   <string name="ui_user_skills_748e7f">User-installed</string>
-  <string name="ui_determined_by_model_or_provider_06c326">Determined by the model or provider</string>
   <string name="ui_long_press_the_power_button_1958d0">Long-press power button</string>
   <string name="ui_leave_blank_to_use_the_default_mobile_agent_prompt_w_21e7c8">Describe how you want it to communicate and which instructions to follow, or leave this blank. When a character card is in use, its prompt takes precedence.</string>
   <string name="ui_knew_cb63c6">Got it</string>
   <string name="ui_remove_image_089db3">Remove image</string>
   <string name="ui_remove_file_reference_04bbfc">Remove file reference</string>
   <string name="ui_system_assistant_takes_over_f46043">System assistant integration</string>
-  <string name="ui_system_enhancement_dcd4ad">System enhancements</string>
   <string name="ui_system_prompt_word_193981">System prompt</string>
   <string name="ui_absolute_path_9ac6fc">Absolute path</string>
   <string name="ui_edit_a7f814">Edit</string>
@@ -537,7 +493,6 @@
   <string name="ui_input_file_path_36d474">Enter file path</string>
   <string name="ui_return_11d024">Back</string>
   <string name="ui_connection_configuration_7d057b">Connection settings</string>
-  <string name="ui_exit_multiple_selection_c194fd">Exit selection mode</string>
   <string name="ui_reload_5982c4">Reload</string>
   <string name="ui_regenerate_2e1905">Regenerate</string>
   <string name="ui_regenerate_reply_84a7d9">Regenerate response</string>
@@ -545,7 +500,6 @@
   <string name="chat_regenerate_with_model_title">Choose a model to regenerate</string>
   <string name="ui_reset_built_in_configuration_35b6ec">Reset built-in configuration</string>
   <string name="ui_reset_browser_session_791b36">Reset browser session</string>
-  <string name="ui_lock_screen_evokes_automatic_voice_input_1cde18">Start voice input automatically when invoked from the lock screen</string>
   <string name="ui_deep_thinking_enabled_by_default_c032d6">Enable reasoning by default</string>
   <string name="tool_tap_area">Tap area</string>
   <string name="tool_current_context">Time and location</string>
@@ -577,10 +531,6 @@
     <item quantity="other">Processing · Step %d</item>
   </plurals>
   <string name="work_analyzing">Analyzing task</string>
-  <plurals name="work_completed_steps">
-    <item quantity="one">Completed %d step</item>
-    <item quantity="other">Completed %d steps</item>
-  </plurals>
   <string name="work_completed">Analysis complete</string>
   <string name="tool_elapsed_seconds">%1$d seconds</string>
   <plurals name="tool_group_calls">
@@ -620,18 +570,12 @@
   </plurals>
   <string name="reasoning_collapse">Hide reasoning</string>
   <string name="reasoning_expand">Show reasoning</string>
-  <string name="state_hook_secondary_ability_95afe3">Secondary hook capabilities</string>
-  <string name="state_root_permissions_958906">Root access</string>
-  <string name="state_runtime_displays_a_status_pop_up_window_when_the_ser_54f285">Show a status overlay while the runtime service is running</string>
   <string name="state_direct_access_to_personal_data_387d7b">Personal context</string>
-  <string name="tool_personal_context">Personal context</string>
-  <string name="tool_personal_context_description">Search photo, note, memory, bill, and itinerary indexes by content and time, read details, and generate summaries and statistics.</string>
   <string name="state_location_permissions_b53f9c">Location permission</string>
   <string name="state_usage_access_20f1f8">Usage access</string>
   <string name="state_the_built_in_skills_have_not_changed_please_try_agai_34e5e3">Built-in skills have not changed. Please try again later.</string>
   <string name="state_deletion_is_not_complete_eta_will_try_to_recover_whe_c4297e">Deletion did not finish. Eta will attempt recovery when the Skills list refreshes. Check its status before trying again.</string>
   <string name="state_background_running_permission_dde21b">Background activity permission</string>
-  <string name="state_follow_up_ability_589688">Additional capabilities</string>
   <string name="state_screens_and_controls_3f095b">Screen and controls</string>
   <string name="state_applications_and_systems_9624e6">Apps and system</string>
   <string name="state_application_list_reading_135f16">Read installed app list</string>
@@ -641,7 +585,6 @@
   <string name="state_skill_has_been_deleted_34c29b">Skill deleted</string>
   <string name="state_skill_installed_b07e54">Skill installed</string>
   <string name="state_the_skill_switch_has_not_changed_please_try_again_la_fa262f">The skill switch has not changed. Please try again later.</string>
-  <string name="state_sensitive_equipment_capabilities_fbdc4b">Sensitive device capabilities</string>
   <string name="state_document_vision_6a65a7">File vision</string>
   <string name="state_text_and_clipboard_3a7340">Text and clipboard</string>
   <string name="state_unable_to_delete_skill_1583c9">Could not delete Skill</string>
@@ -653,18 +596,12 @@
   <string name="state_unable_to_read_skill_pack_a53563">Could not read the skill package</string>
   <string name="state_accessibility_permissions_f80103">Accessibility permission</string>
   <string name="state_replacement_confirmation_has_expired_please_select_t_fce9f2">Replacement confirmation has expired. Select the ZIP file again.</string>
-  <string name="state_core_memory_is_automatically_injected_and_detailed_c_07232b">Core memory is injected automatically; the model retrieves details as needed</string>
-  <string name="state_model_increments_tool_calls_and_final_results_are_sy_3f2321">Model output, tool calls, and final results are synchronized to the current conversation</string>
-  <string name="state_streaming_events_360e09">Streaming events</string>
   <string name="state_used_to_read_recently_opened_applications_and_foregr_73e796">Used to read recently opened apps and their foreground usage time</string>
-  <string name="state_system_enhancement_capabilities_are_reserved_for_sub_0a8b21">System enhancement capabilities are reserved for future secondary features</string>
   <string name="state_terminal_and_files_ae7c54">Terminal and files</string>
   <string name="state_web_browsing_e56105">Web tools</string>
   <string name="state_memory_b55ff5">Memory</string>
-  <string name="state_memory_system_4903eb">Memory system</string>
   <string name="state_direct_access_to_equipment_eda92c">System and first-party app actions</string>
   <string name="state_please_select_the_zip_file_provided_by_the_system_fi_fea145">Select a ZIP file using the system file picker.</string>
-  <string name="state_run_floating_window_48af02">Runtime overlay</string>
   <string name="state_notice_of_use_rights_1ae29a">Notification access</string>
   <string name="page_context_unknown_b6ae7b">Context unknown</string>
   <string name="page_automatically_pull_from_remote_f883d0">Fetch automatically from the server</string>
@@ -706,7 +643,6 @@
   <string name="page_testing_f43705">Testing...</string>
   <string name="page_use_standard_chat_completions_ee4b1a">Use the Chat Completions API</string>
   <string name="page_using_typed_items_with_semantic_streaming_events_f9c906">Use the Responses API, typed items, and semantic streaming events</string>
-  <string name="voice_input_request">Enter a request</string>
   <string name="voice_completed">Completed</string>
   <string name="voice_failed">Eta execution failed</string>
   <string name="voice_running_tool">Eta is running %1$s</string>
@@ -774,7 +710,6 @@
   <string name="tool_ui_open_app_7c65e7">Open app</string>
   <string name="tool_ui_open_the_notification_bar_quick_settings_and_oth_5e51cf">Open panels such as the notification shade and quick settings</string>
   <string name="tool_ui_perform_up_down_left_and_right_swipe_gestures_3ef0de">Perform swipes up, down, left, or right</string>
-  <string name="tool_ui_execute_command_bf1627">Run command</string>
   <string name="tool_ui_give_the_current_web_page_viewport_to_the_visual_f62274">Send the current webpage viewport to the vision model</string>
   <string name="tool_ui_explicitly_hand_over_links_or_deep_links_to_exte_35ff26">Explicitly open links or deep links in external apps</string>
   <string name="tool_ui_summarize_recent_app_usage_by_foreground_duratio_b346c8">Summarize recent app usage by foreground time</string>
@@ -823,7 +758,6 @@
   <string name="tool_ui_open_with_app_32c24e">Open with app</string>
   <string name="tool_ui_directly_create_system_timers_up_to_24_hours_87c476">Create system timers of up to 24 hours directly</string>
   <string name="tool_ui_create_a_system_alarm_directly_and_open_the_cloc_9aa214">Create system alarms directly; open the Clock app for confirmation if creation fails</string>
-  <string name="tool_ui_directly_execute_a_single_shell_command_c40cef">Run a single shell command directly</string>
   <string name="tool_ui_directly_control_wi_fi_or_bluetooth_4fa0b9">Control Wi‑Fi or Bluetooth directly</string>
   <string name="tool_ui_album_pictures_23bcc2">Gallery images</string>
   <string name="tool_ui_short_message_17e1a4">Text messages</string>
@@ -886,7 +820,6 @@
   <string name="state_ui_the_target_with_the_same_name_is_not_a_user_skil_00474b">The existing item with this name is not a user skill that can be safely replaced. Existing files were not overwritten.</string>
   <string name="state_ui_the_installation_failed_and_automatic_recovery_d_0d9e01">Installation failed and automatic recovery did not finish. Eta has retained a recovery backup in its private app directory. Check the Skills list and stop further installations for now.</string>
   <string name="state_ui_conversation_switched_selected_path_not_added_5bf91e">Conversation changed; the selected path was not added</string>
-  <string name="state_ui_xiaobu_s_entrance_needs_to_be_set_to_always_allo_cc74cb">Set the Breeno entry permission to “Always allow”</string>
   <string name="state_ui_the_selected_file_is_not_a_valid_zip_package_bff052">The selected file is not a valid ZIP skill package.</string>
   <string name="state_ui_the_selected_path_has_been_added_42b432">The selected path has already been added</string>
   <string name="state_ui_the_skill_pack_contains_an_unsafe_file_path_and__d8cfc0">The skill package contains an unsafe file path and was not installed.</string>
@@ -894,7 +827,6 @@
   <string name="state_ui_start_logging_searchable_notification_history_af_b36af6">Start recording searchable notification history after permission is granted</string>
   <string name="state_ui_file_path_reference_requires_opening_the_termina_deca4c">Enable terminal and file tools before adding file path references</string>
   <string name="state_ui_unable_to_save_skills_original_skills_have_been__9d4748">Could not save Skills. The original skills have been restored automatically.</string>
-  <string name="state_ui_unable_to_obtain_the_real_path_please_select_fro_32f367">Could not obtain the actual path. Select from “Internal storage” or enter a path manually.</string>
   <string name="state_ui_unable_to_open_selection_9f0004">Could not open the selection</string>
   <string name="state_ui_the_selected_file_cannot_be_read_please_select_a_7265b9">Could not read the selected file. Select it again.</string>
   <string name="state_ui_unable_to_read_this_image_please_try_again_or_us_d94978">Could not read this image. Try again or use another image.</string>
@@ -932,7 +864,6 @@
   <string name="accessibility_protection_unavailable">The accessibility protection backend is unavailable. Enable the system scope and restart.</string>
   <string name="accessibility_protection_rejected">The system rejected the accessibility protection request</string>
   <string name="settings_write_failed">Could not write configuration</string>
-  <string name="status_processing">Processing…</string>
   <string name="power_assistant_system_default">System default assistant</string>
   <string name="provider_error">Failed: %1$s</string>
   <string name="provider_save_failed">Save failed</string>
@@ -945,7 +876,6 @@
     <item quantity="other">Success: fetched %d models</item>
   </plurals>
   <string name="provider_models_endpoint_summary">Read the /models list from %1$s</string>
-  <string name="provider_models_fetched_filtered">Fetched %1$d models; filtered out %2$d non-chat models</string>
   <string name="provider_model_list_count">Model list (%1$d total)</string>
   <string name="provider_model_list_matches">Model list (%1$d of %2$d matched)</string>
   <string name="provider_model_saved">Saved: %1$s</string>
@@ -963,12 +893,10 @@
     <item quantity="one">%d selected</item>
     <item quantity="other">%d selected</item>
   </plurals>
-  <string name="provider_auto_reasoning_supported">Automatic: reasoning supported</string>
   <string name="provider_auto_reasoning_unknown">Automatic: unsupported or unknown</string>
   <string name="provider_context_tag">%1$s context</string>
   <string name="provider_sync_failed">Sync failed</string>
   <string name="linux_installing">Installing</string>
-  <string name="linux_ready">Ready</string>
   <string name="linux_distribution_title">Linux distribution</string>
   <string name="linux_distribution_alpine">Alpine</string>
   <string name="linux_distribution_alpine_summary">Lightweight musl environment</string>
@@ -976,15 +904,6 @@
   <string name="linux_distribution_debian_summary">glibc environment with broader software compatibility</string>
   <string name="linux_install_base">Install base environment</string>
   <string name="linux_install_base_tools">Install base tools</string>
-  <string name="linux_upgrade_tools">Upgrade tools</string>
-  <string name="linux_continue_installation">Continue installation</string>
-  <string name="linux_download_install">Download and install</string>
-  <string name="linux_not_checked">Not checked yet</string>
-  <string name="linux_health_summary">Check core commands, workspace mounts, shared storage, and free space</string>
-  <string name="linux_busy">Busy</string>
-  <string name="linux_checking">Checking</string>
-  <string name="linux_repair">Repair</string>
-  <string name="linux_check">Check</string>
   <string name="linux_apk_tools_ready">JADX, Apktool, smali, and baksmali are ready. Apktool rebuilding is not supported yet.</string>
   <string name="linux_apk_tools_summary">Install stable OpenJDK 25 and the latest stable JADX, Apktool, smali, and baksmali. Requires 768 MB of free space.</string>
   <string name="linux_python_tools">Python / uv environment</string>
@@ -1003,12 +922,10 @@
   <string name="linux_profile_stage_downloading">Downloading %1$s</string>
   <string name="linux_profile_stage_downloading_percent">Downloading %1$s · %2$d%%</string>
   <string name="linux_profile_stage_installing">Installing %1$s</string>
-  <string name="linux_profile_stage_verifying">Verifying %1$s</string>
   <string name="linux_profile_stage_complete">Installation complete</string>
   <string name="linux_profile_stage_failed">%1$s failed. You can try again later.</string>
   <string name="linux_profile_installed">%1$s installation complete</string>
   <string name="linux_profile_already_ready">%1$s is already ready</string>
-  <string name="linux_installed">Installed</string>
   <string name="linux_install">Install</string>
   <string name="linux_uninstall_confirm">Uninstall</string>
   <string name="linux_uninstall_title">Uninstall %1$s</string>
@@ -1019,31 +936,8 @@
   <string name="linux_uninstall_failed">Uninstall failed. You can try again later.</string>
   <string name="linux_apk_uninstalled">APK analysis tools uninstalled; the Java runtime was retained</string>
   <string name="linux_not_installed">Not installed</string>
-  <string name="linux_base_ready">Base environment is ready</string>
-  <string name="linux_alpine_ready">Alpine %1$s is ready</string>
-  <string name="linux_debian_not_installed">The Debian glibc environment is not installed</string>
-  <string name="linux_debian_base_ready">Debian base environment is ready</string>
-  <string name="linux_debian_ready">Debian %1$s is ready</string>
   <string name="linux_debian_requirements">Requires Root and Magisk, KernelSU, or APatch BusyBox</string>
-  <string name="linux_debian_tools_incomplete">Debian base environment is ready. Install common tools next.</string>
-  <string name="linux_debian_agent_ready_summary">Debian Trixie base tools are ready. Install Python, Node.js, and SSH separately as needed.</string>
   <string name="linux_requirements">Requires Root and Magisk, KernelSU, or APatch BusyBox</string>
-  <string name="linux_tools_incomplete">Alpine base environment is ready. Install common tools next.</string>
-  <string name="linux_tools_upgrade_summary">Base environment is available. Upgrade to add the latest agent toolset.</string>
-  <string name="linux_agent_ready_summary">rg, fd, Git, SSH, curl, jq, SQLite, and other base tools are installed. The agent works in /workspace using the currently selected Linux environment.</string>
-  <string name="linux_health_ok">Environment is healthy</string>
-  <plurals name="linux_missing_core_commands">
-    <item quantity="one">%d core command missing</item>
-    <item quantity="other">%d core commands missing</item>
-  </plurals>
-  <string name="linux_workspace_error">Workspace mount error</string>
-  <string name="linux_health_needs_check">Environment needs checking</string>
-  <string name="linux_missing_tools">Missing %1$s</string>
-  <string name="linux_workspace_available">/workspace is available</string>
-  <string name="linux_workspace_unavailable">/workspace is unavailable</string>
-  <string name="linux_sdcard_available">/sdcard is available</string>
-  <string name="linux_sdcard_unavailable">/sdcard is currently unavailable</string>
-  <string name="linux_space_remaining">%1$s remaining</string>
   <string name="linux_progress_percent">%1$s · %2$d%%</string>
   <string name="linux_tool_progress_percent">%1$s · %2$s %3$d%%</string>
   <string name="linux_tool">Tools</string>
@@ -1096,7 +990,6 @@
   <string name="skills_choose_package">Choose a skill package containing SKILL.md</string>
   <string name="skills_choose_zip">Choose a ZIP skill package</string>
   <string name="skills_replace_summary">User skill “%1$s” (%2$s) already exists. Replacing it will overwrite all of its current files.</string>
-  <string name="settings_context_extensions">Context and extensions</string>
   <string name="settings_llm_providers">LLM providers</string>
   <string name="skills_replace">Replace</string>
   <string name="skills_delete_summary">After deleting “%1$s”, you will need to reinstall it to restore it.</string>
@@ -1107,7 +1000,6 @@
   <string name="browser_forward">Forward</string>
   <string name="browser_stop_loading">Stop loading</string>
   <string name="browser_refresh">Refresh</string>
-  <string name="browser_title">Agent browser</string>
   <string name="browser_open_external">Open in external app</string>
   <string name="browser_reset_session">Reset session</string>
   <string name="browser_user_controlling">You are controlling this session. The agent has stopped interacting with the page and can continue after you return.</string>
@@ -1116,12 +1008,8 @@
   <string name="model_not_selected">Not selected</string>
   <string name="conversation_model_unavailable">The previous model for this conversation is unavailable. Switched to %1$s.</string>
   <string name="model_switch_current">Switch model; current model is %1$s</string>
-  <string name="model_collapse_provider">Collapse %1$s</string>
-  <string name="model_expand_provider">Expand %1$s</string>
   <string name="context_no_previous_usage">No usage data from the previous turn</string>
   <string name="context_no_model_limit">Context window size is unknown, so automatic compaction is off. You can still compact manually or set the window size in Settings → Model providers.</string>
-  <string name="context_usage_after_response">Measured usage appears after the first response</string>
-  <string name="context_usage_previous_response">%1$s\nMeasured in the previous turn</string>
   <string name="context_compaction">Context compaction</string>
   <string name="context_compact_action">Compact context</string>
   <string name="settings_auto_compaction">Automatically compact context</string>
@@ -1153,7 +1041,6 @@
   <string name="chat_stop">Stop</string>
   <string name="chat_send">Send</string>
   <string name="chat_reasoning_effort">Reasoning effort; current level is %1$s</string>
-  <string name="status_unsupported">Not supported</string>
   <string name="attachment_image">Image</string>
   <string name="attachment_file">File</string>
   <string name="attachment_folder">Folder</string>
@@ -1332,7 +1219,6 @@
   <string name="speech_saved">Saved</string>
   <string name="speech_saved_with_pending">Saved; some changes are still unsaved</string>
   <string name="speech_save_failed">Save failed: %1$s</string>
-  <string name="speech_loading">Loading settings</string>
   <string name="speech_load_failed">Could not read voice settings. Go back and try again.</string>
   <string name="speech_oss_note">Recordings are uploaded as private objects and deleted after transcription. Grant upload, read, and delete permissions for this directory, and configure a one-day lifecycle expiration rule to clean up after errors.</string>
   <string name="speech_oss_region">Region</string>
@@ -1425,25 +1311,11 @@
     <string name="virtual_screen_title">Virtual screen · GUI Agent</string>
     <string name="virtual_screen_enable">Enable virtual screen</string>
     <string name="virtual_screen_enable_summary">Requires Root and Android 14+. When enabled, AI opens apps and interacts with them on a separate virtual screen without affecting the same apps on your phone. Only one virtual screen task can run at a time. A second task receives a “Busy” result instead of taking over.</string>
-    <string name="virtual_screen_off_enable">Allow screen-off execution</string>
-    <string name="virtual_screen_off_summary">Explicitly allow virtual tasks to continue while the main screen is off or locked. This may access app content and increase battery use; it does not unlock the main screen. Off by default.</string>
-    <string name="virtual_screen_view">View virtual screen</string>
-    <string name="virtual_screen_viewer_running">Viewing a task on the separate screen</string>
-    <string name="virtual_screen_viewer_empty">No image received yet. The task may have ended or screen permission may be needed.</string>
     <string name="virtual_screen_viewer_title">Virtual screen</string>
-    <string name="virtual_screen_live">Task in progress</string>
-    <string name="virtual_screen_idle">Waiting for a task</string>
-    <string name="virtual_screen_loading">Connecting to screen</string>
-    <string name="virtual_screen_empty_hint">Ask Eta to open an app. With virtual screen enabled, UI interactions appear here automatically.</string>
-    <string name="virtual_screen_touch_description">Interactive virtual screen: tap, long-press, or swipe to control the app.</string>
-    <string name="virtual_screen_touch_hint">Tap, long-press, or swipe the screen directly. Blue indicators show actions on this screen.</string>
     <string name="virtual_screen_input_failed">Action did not finish. The virtual screen may have closed or its permission may have changed.</string>
     <string name="virtual_screen_takeover_keyboard_title">Type text into the app on the virtual screen</string>
     <string name="virtual_screen_takeover_keyboard_cancel">Cancel</string>
     <string name="virtual_screen_takeover_keyboard_send">Send</string>
-    <string name="virtual_screen_app_back">Back to app</string>
-    <string name="virtual_screen_touch_on">Touch enabled</string>
-    <string name="virtual_screen_touch_off">View only</string>
     <string name="automation_daily">Daily at %1$s (%2$s)</string>
     <string name="automation_interval">Every %1$d minutes</string>
     <string name="automation_event">Event: %1$s</string>
@@ -1454,8 +1326,6 @@
     <string name="automation_cancelled">Cancelled</string>
     <string name="automation_interrupted">Interrupted; not replayed</string>
     <string name="automation_config_required">Model configuration required</string>
-    <string name="virtual_screen_fallback_enable">Allow requests to fall back to the main screen</string>
-    <string name="virtual_screen_fallback_summary">Pause the task and request permission in a notification if execution on the virtual screen fails. Only after you tap “Allow this task” will it switch to the main screen and observe it again. Off by default.</string>
     <string name="virtual_screen_fallback_channel">Main screen fallback permission</string>
     <string name="virtual_screen_fallback_notification_title">Permission needed to use the main screen</string>
     <string name="virtual_screen_fallback_notification_body">%1$s: %2$s. Allow this task to use the main screen? The task is paused. After you allow it, it will observe the main screen again before continuing.</string>
@@ -1467,12 +1337,6 @@
     <string name="virtual_screen_notification_channel">Virtual screen</string>
     <string name="virtual_screen_notification_title">Virtual screen is running</string>
     <string name="virtual_screen_notification_content">Tap to view and interact with the virtual screen</string>
-    <string name="virtual_screen_completion_channel">Task complete</string>
-    <string name="virtual_screen_completion_ok_title">Task completed</string>
-    <string name="virtual_screen_completion_fail_title">Task failed</string>
-    <string name="virtual_screen_completion_ok_body">Virtual screen commands finished</string>
-    <string name="virtual_screen_completion_stopped_title">Task stopped</string>
-    <string name="virtual_screen_completion_stopped_body">This task was stopped manually and produced no result</string>
     <string name="confirm_channel_name">Actions requiring confirmation</string>
     <string name="confirm_channel_desc">Alerts when the agent needs to spend money, submit private information, or perform an irreversible action</string>
     <string name="confirm_notify_title">Your confirmation is needed: %1$s</string>
@@ -1482,37 +1346,16 @@
     <string name="virtual_screen_menu">App menu</string>
     <string name="virtual_screen_search_hint">Search apps</string>
     <string name="virtual_screen_search_empty">No apps match “%1$s”</string>
-    <string name="virtual_screen_action_collapse">Dock to edge</string>
-    <string name="virtual_screen_action_close">Close</string>
     <string name="virtual_screen_favorites">Favorites</string>
     <string name="virtual_screen_all_apps">All apps</string>
     <string name="virtual_screen_favorite_hint">Tap ☆ on the right of a card to add a favorite (up to 3). Favorites appear in the Eta top bar for quick access.</string>
     <string name="virtual_screen_favorite_limit">You can favorite up to %1$d apps</string>
     <string name="virtual_screen_apps">Apps</string>
     <string name="virtual_screen_apps_empty">No launchable apps.</string>
-    <string name="virtual_screen_manual_open">Virtual screen</string>
-    <string name="virtual_screen_manual_view">Virtual screen</string>
-        <string name="virtual_screen_open_menu">Open virtual screen</string>
-<string name="virtual_screen_manual_description">Open the virtual screen manually and choose an app to run in it</string>
     <string name="virtual_screen_manual_failed">Could not open the virtual screen. Check Root access and the virtual screen switch.</string>
-    <string name="virtual_screen_frame_rate">Frame rate</string>
-    <string name="virtual_screen_frame_rate_summary">60–90 fps; higher rates are smoother but use more battery</string>
     <string name="virtual_screen_home_empty">Apps opened on this virtual screen appear here.</string>
-    <string name="virtual_screen_completed">Completed</string>
-    <string name="virtual_screen_failed">Execution failed</string>
-    <string name="virtual_screen_stopped">Stopped</string>
-    <string name="virtual_screen_started">Create virtual screen</string>
-    <string name="virtual_screen_history">Action history</string>
-    <string name="virtual_screen_history_empty">No actions recorded yet</string>
-    <string name="virtual_screen_history_manual">Manual interaction</string>
-    <string name="virtual_screen_history_agent">AI interaction</string>
-    <string name="virtual_screen_operation_success">Success</string>
-    <string name="virtual_screen_operation_failed">Failed</string>
     <string name="sidebar_settings">Settings</string>
-    <string name="sidebar_models">Models</string>
-    <string name="sidebar_skills">Skills</string>
     <string name="sidebar_characters">Characters</string>
-    <string name="sidebar_categories">My categories</string>
   <string name="conversation_categories_title">Conversation categories</string>
   <string name="conversation_category_new">New category</string>
   <string name="conversation_category_rename">Rename</string>
@@ -1527,11 +1370,7 @@
   <string name="conversation_category_empty">No categories yet</string>
   <string name="conversation_category_save">Save</string>
   <string name="conversation_category_cancel">Cancel</string>
-    <string name="sidebar_permissions">Permissions</string>
-    <string name="sidebar_more_expanded">Expanded</string>
-    <string name="sidebar_more_collapsed">Collapsed</string>
     <string name="sidebar_mode_root">Root</string>
-    <string name="sidebar_mode_accessibility">Accessibility</string>
     <string name="sidebar_mode_basic">Basic</string>
     <string name="sidebar_mode_description">Run mode: %1$s</string>
     <string name="automation_triggers_title">Triggers</string>
@@ -1554,22 +1393,17 @@
     <string name="automation_trigger_scope_memory">Triggered when Eta local memory is updated.</string>
     <string name="automation_trigger_scope_boot">Triggered after device startup. Interrupted tasks are not replayed.</string>
     <string name="automation_trigger_scope_monitor">Events are received while the trigger monitoring service is running. Events missed while the system has stopped the service are not delivered later.</string>
-    <string name="virtual_screen_restart_enable">Automatically stop conflicting apps and run them on the virtual screen</string>
-    <string name="virtual_screen_restart_summary">Stop the target app running on the phone, then open it on the virtual screen. Unsaved content may be lost. When disabled, you will be asked if a conflict occurs.</string>
     <string name="virtual_screen_conflict_title">App is already running on another screen</string>
     <string name="virtual_screen_conflict_body">Stop the app on the phone and continue on the virtual screen, continue on the phone, or cancel this task? Stopping the app may lose unsaved content.</string>
     <string name="virtual_screen_conflict_restart">Stop and continue on virtual screen</string>
     <string name="virtual_screen_conflict_primary">Continue on phone</string>
     <string name="virtual_screen_conflict_cancel">Cancel task</string>
-    <string name="virtual_screen_idle_timeout">Automatically clean up idle virtual screens</string>
-    <string name="virtual_screen_idle_minutes">%1$d minutes</string>
-    <string name="virtual_screen_idle_never">Never close</string>
     <string name="virtual_screen_idle_warning">Keeping it open indefinitely may cause memory leaks.</string>
     <string name="virtual_screen_text_toggle">Text input</string>
-    <string name="virtual_screen_text_placeholder">Enter text</string>
     <string name="virtual_screen_text_insert">Insert text</string>
     <string name="local_profile_chat">Chat only</string>
     <string name="local_profile_full">All tools</string>
+    <string name="local_profile_auto">Auto</string>
     <string name="memory_auto_compact_title">Automatically compact memory</string>
     <string name="memory_auto_compact_summary">When memory exceeds 60 KB, move the oldest section text to cold storage in MEMORY-ARCHIVE.md. Environment bundles, hard boundaries, preferences, and active projects are never moved. Sections with ⛔ or “硬约束” in the title are also injected with core memory every turn and remain effective even after compaction.</string>
   <string name="local_profile_switched_chat">Switched to chat mode: no tools are included in this turn</string>
@@ -1656,7 +1490,6 @@
   <string name="data_usage_save">Save</string>
   <string name="data_usage_clear_tokens">Clear usage records</string>
   <string name="data_usage_count_value">%1$d entries</string>
-  <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">Clear archived runs</string>
   <string name="data_usage_confirm_title">Confirm cleanup</string>
   <string name="data_usage_confirm_message">This action cannot be undone. Continue?</string>
@@ -1665,9 +1498,6 @@
   <string name="data_backup_auto_enable">Back up automatically on a schedule</string>
   <string name="data_backup_auto_enable_summary">Back up data periodically to Eta备份/ in the shared directory. Delete the oldest backups when the retention count is exceeded.</string>
   <string name="data_backup_auto_interval">Backup interval</string>
-  <string name="data_backup_auto_interval_24">Every 24 hours</string>
-  <string name="data_backup_auto_interval_72">Every 3 days</string>
-  <string name="data_backup_auto_interval_168">Every 7 days</string>
   <string name="data_backup_auto_interval_value">Every %1$s</string>
   <string name="data_backup_unit_minute">%1$d minutes</string>
   <string name="data_backup_unit_hour">%1$d hours</string>
@@ -1696,7 +1526,6 @@
   <string name="data_backup_auto_format_full_summary">Full archive: JSON plus private directories (database, settings, drafts, skills, snapshots). Smaller after compression, but slower to export.</string>
   <string name="data_backup_auto_format_saved">Switched to %1$s</string>
   <string name="data_backup_full_restore_ready">Full archive extracted. Restart Eta to apply the private directories (database, settings, files).</string>
-  <string name="data_backup_auto_last">Last backup: %1$s</string>
   <string name="data_backup_auto_dir">Backup folder</string>
   <string name="data_backup_dir_default">Default</string>
   <string name="data_backup_dir_custom">Custom</string>
@@ -1707,12 +1536,9 @@
   <string name="data_backup_auto_done">Backed up %1$s (%2$d conversations; keeping %3$d backups)</string>
   <string name="data_backup_auto_failed">Automatic backup failed: %1$s</string>
   <string name="data_backup_auto_skipped">No backup was needed this time</string>
-  <string name="top_bar_menu_back">Back</string>
   <string name="memory_capsule">Memory %1$d%%</string>
   <string name="memory_capsule_compact">%1$d%%</string>
   <string name="memory_capsule_description">Physical memory is %1$d%% used. Tap to view used and available memory.</string>
-  <string name="memory_capsule_used">Used %1$s / Total %2$s</string>
-  <string name="memory_capsule_available">%1$s available</string>
   <string name="diag_patrol_title">Advanced automatic diagnostics</string>
   <string name="diag_patrol_entry_summary">Scheduled checks; alerts only for issues</string>
   <string name="diag_patrol_group_title">Advanced automatic diagnostics</string>
@@ -1745,8 +1571,6 @@
   <string name="diag_patrol_keep_dialog_summary">Range: %1$d–%2$d reports. Delete the oldest when exceeded. Only the diagnostics directory is cleaned; manually saved diagnostic bundles are kept.</string>
   <string name="diag_patrol_keep_dialog_label">Count</string>
   <string name="diag_patrol_number_invalid">Enter a number</string>
-  <string name="diag_patrol_copy">Copy all text</string>
-  <string name="diag_patrol_copied">Copied to clipboard</string>
   <string name="diag_patrol_section_custom">Custom checks</string>
   <string name="diag_patrol_custom_entry">Custom check rules</string>
   <string name="diag_patrol_custom_entry_summary">%1$d saved. Enter keywords for diagnostics to monitor; add rules without changing source code or rebuilding.</string>
@@ -1771,9 +1595,6 @@
   <string name="diag_patrol_custom_close">Close</string>
   <string name="diag_patrol_custom_copy_path">Copy rules file path</string>
   <string name="diag_patrol_custom_copied_path">Rules file path copied</string>
-    <string name="virtual_screen_action_fullscreen">Full screen</string>
-    <string name="virtual_screen_action_normal">Normal size</string>
-    <string name="virtual_screen_ready">Ready</string>
 
 <string name="terminal_key_paste">Paste</string>
 <string name="terminal_keyboard_show">Show keyboard</string>
@@ -1817,7 +1638,6 @@
 <string name="chat_next_candidate">Next candidate response</string>
 <string name="chat_image_attachment">Image attachment</string>
 <string name="chat_edit_preserve_following">Save to update this message in place and keep the subsequent conversation</string>
-<string name="chat_save_message">Save message</string>
 <string name="chat_character_story_start">The story starts here</string>
 <string name="tool_details_expand">Expand tool details</string>
 <string name="tool_details_collapse">Collapse tool details</string>
@@ -1832,29 +1652,15 @@
     <string name="workspace_browser_title">Workspace</string>
     <string name="workspace_browser_refresh">Refresh</string>
     <string name="workspace_browser_open_with">Open with</string>
-    <string name="workspace_browser_root">Root directory</string>
     <string name="workspace_browser_empty">This directory is empty</string>
-    <string name="workspace_browser_open_failed">No app found that can open this file</string>
-    <string name="workspace_browser_copy_path">Copy path</string>
-    <string name="workspace_browser_path_copied">Path copied</string>
-    <string name="workspace_browser_preview">Preview</string>
     <string name="workspace_browser_read_failed">Could not read the file</string>
-    <string name="workspace_browser_too_large">File is too large to preview</string>
-    <string name="workspace_browser_choose_app">Choose app</string>
-    <string name="workspace_browser_open_in_mt">Open in MT2 Manager</string>
     <string name="workspace_browser_open_with_auto">Automatic (prefer MT2)</string>
     <string name="workspace_browser_mt_missing">MT2 Manager is not installed</string>
     <string name="workspace_browser_mt_failed">MT2 Manager could not open this file</string>
-    <string name="workspace_browser_default_app">Default: %1$s</string>
-    <string name="workspace_browser_binary">Binary file</string>
     <string name="workspace_browser_binary_summary">%1$s · Open with another app</string>
-    <string name="workspace_browser_markdown">Markdown</string>
     <string name="workspace_browser_markdown_summary">%1$s · Tap to preview and edit</string>
-    <string name="workspace_browser_folder">Folder</string>
-    <string name="workspace_browser_folder_summary">%1$s items</string>
     <string name="workspace_browser_expand">Expand</string>
     <string name="workspace_browser_collapse">Collapse</string>
-    <string name="workspace_browser_up">Parent directory</string>
     <string name="speech_tts_gemini">Gemini</string>
     <string name="speech_tts_minimax">MiniMax</string>
     <string name="speech_tts_service">Speech service</string>
@@ -1899,8 +1705,6 @@
     <string name="speech_recognition_enabled_summary">Use Eta system or cloud voice input</string>
     <string name="speech_recognition_disabled">Off</string>
     <string name="speech_recognition_disabled_note">After saving, microphone buttons in chat and the assistant overlay are hidden. Global invocation opens text input and the keyboard after the entrance animation. You can use the keyboard’s own voice input. Existing service settings are retained.</string>
-    <string name="speech_disable_auto_read">Disable auto read-aloud</string>
-    <string name="speech_enable_auto_read">Enable auto read-aloud</string>
     <string name="web_tools_settings_title">Web search and reading</string>
     <string name="web_tools_configure_action">Configure services</string>
     <string name="web_tools_group_service">Service</string>
@@ -1940,17 +1744,17 @@
     <string name="markdown_code_wrap">Wrap lines to width</string>
     <string name="markdown_code_nowrap">Disable wrapping (scroll horizontally)</string>
   <!-- 从 release 合并资源恢复：2026-10-25 误用 git checkout 覆盖掉、用 release 合并资源找回的部分 -->
-  <string name="close_drawer">"Close navigation menu"</string>
-  <string name="close_sheet">"Close sheet"</string>
-  <string name="default_error_message">"Invalid input"</string>
-  <string name="default_popup_window_title" tools:ignore="ExtraTranslation">"Pop-Up Window"</string>
-  <string name="dropdown_menu">"Dropdown menu"</string>
+  <string name="close_drawer" tools:override="true">"Close navigation menu"</string>
+  <string name="close_sheet" tools:override="true">"Close sheet"</string>
+  <string name="default_error_message" tools:override="true">"Invalid input"</string>
+  <string name="default_popup_window_title" tools:ignore="ExtraTranslation" tools:override="true">"Pop-Up Window"</string>
+  <string name="dropdown_menu" tools:override="true">"Dropdown menu"</string>
   <string name="eta_row_collapse">Collapse</string>
   <string name="eta_row_expand">Expand</string>
-  <string name="in_progress">In progress</string>
-  <string name="indeterminate">Partially checked</string>
-  <string name="navigation_menu">"Navigation menu"</string>
-  <string name="not_selected">Not selected</string>
+  <string name="in_progress" tools:override="true">In progress</string>
+  <string name="indeterminate" tools:override="true">Partially checked</string>
+  <string name="navigation_menu" tools:override="true">"Navigation menu"</string>
+  <string name="not_selected" tools:override="true">Not selected</string>
   <string name="prompt_action_apply">Apply</string>
   <string name="prompt_edit_diff_group">Before / After</string>
   <string name="prompt_edit_diff_hide">Hide differences</string>
@@ -1967,7 +1771,6 @@
   <string name="prompt_effective_entry_summary">%1$d system sections · %2$d characters · %3$d tools</string>
   <string name="prompt_effective_entry_title">Effective prompt</string>
   <string name="prompt_effective_export">Export JSON…</string>
-  <string name="prompt_effective_export_hint">Includes the full system sections and tool list</string>
   <string name="prompt_effective_segment_title">Section %1$d · %2$s</string>
   <string name="prompt_effective_segments_group">Prompt sections (%1$d)</string>
   <string name="prompt_effective_summary">%1$d system sections · %2$d characters · %3$d tools</string>
@@ -2070,7 +1873,6 @@
   <string name="prompt_preset_tools_count">Allowlist: %1$d tools</string>
   <string name="prompt_snapshot_base_badge">Baseline</string>
   <string name="prompt_snapshot_base_clear">Clear baseline</string>
-  <string name="prompt_snapshot_base_current">Comparison baseline: %1$s</string>
   <string name="prompt_snapshot_base_hint">Choose a baseline, then expand another snapshot to compare it</string>
   <string name="prompt_snapshot_base_none">Comparison baseline: none selected</string>
   <string name="prompt_snapshot_base_set">Set as comparison baseline</string>
@@ -2086,34 +1888,22 @@
   <string name="prompt_snapshot_diff_changed">Rewritten</string>
   <string name="prompt_snapshot_diff_group">Differences from baseline</string>
   <string name="prompt_snapshot_diff_headline">system %1$+d sections / %2$+d characters · Tools %3$+d</string>
-  <string name="prompt_snapshot_diff_none">No request of the same type to compare yet</string>
   <string name="prompt_snapshot_diff_removed">(Removed)</string>
   <string name="prompt_snapshot_diff_same">Identical to the previous snapshot</string>
   <string name="prompt_snapshot_diff_segment">%1$s: %2$d → %3$d characters (%4$s)</string>
-  <string name="prompt_snapshot_diff_system">system messages %1$d → %2$d; characters %3$d → %4$d</string>
-  <string name="prompt_snapshot_diff_title">Differences from baseline</string>
-  <string name="prompt_snapshot_diff_title_same_kind">Compare with the previous request of the same type (%1$d different configurations skipped)</string>
-  <string name="prompt_snapshot_diff_tool">Tool %1$s: %2$s → %3$s characters</string>
-  <string name="prompt_snapshot_diff_tools">Tools %1$d → %2$d; total description characters %3$d → %4$d</string>
   <string name="prompt_snapshot_diff_tools_added">Added %1$d tools</string>
   <string name="prompt_snapshot_diff_tools_removed">Removed %1$d tools</string>
   <string name="prompt_snapshot_diff_tools_rewritten">%1$d descriptions rewritten</string>
   <string name="prompt_snapshot_diff_tools_rewritten_item">%1$s (%2$d → %3$d characters)</string>
   <string name="prompt_snapshot_diff_unchanged">The other %1$d sections are unchanged</string>
   <string name="prompt_snapshot_empty">No snapshots yet. Send a message, then come back.</string>
-  <string name="prompt_snapshot_expand_all">Expand all text</string>
   <string name="prompt_snapshot_export">Export this snapshot…</string>
   <string name="prompt_snapshot_export_failed">Export failed</string>
   <string name="prompt_snapshot_exported">Exported</string>
   <string name="prompt_snapshot_hint">Save the full system text and tool descriptions before each request. Adjust retention under “Manage and clean up” below (0 = do not record).</string>
-  <string name="prompt_snapshot_item">%1$s · %2$s</string>
-  <string name="prompt_snapshot_keep_current">Current limit</string>
-  <string name="prompt_snapshot_keep_less">Keep 5 fewer</string>
   <string name="prompt_snapshot_keep_manual">Enter retention count manually</string>
   <string name="prompt_snapshot_keep_manual_hint">Range: 0–30. Enter 0 to stop recording.</string>
-  <string name="prompt_snapshot_keep_more">Keep 5 more</string>
   <string name="prompt_snapshot_keep_off">0 = do not record snapshots</string>
-  <string name="prompt_snapshot_keep_only">Keep only the latest %1$d snapshots</string>
   <string name="prompt_snapshot_keep_range">Drag the slider to choose 0 to 30 snapshots, or enter a value directly</string>
   <string name="prompt_snapshot_keep_value">Current retention limit: %1$d snapshots</string>
   <string name="prompt_snapshot_kept">Cleaned up; kept the latest %1$d snapshots</string>
@@ -2134,7 +1924,6 @@
   <string name="prompt_snapshot_refresh">Refresh</string>
   <string name="prompt_snapshot_row_summary">system %1$d sections / %2$d characters · %3$d tools · %4$d KB</string>
   <string name="prompt_snapshot_row_title">%1$s · %2$s</string>
-  <string name="prompt_snapshot_same_kind_hint">A turn may have separate snapshots for different tool sets. Comparisons use only snapshots with the same tool set.</string>
   <string name="prompt_snapshot_segment_base">Provider prompt</string>
   <string name="prompt_snapshot_segment_custom_identity">Custom identity</string>
   <string name="prompt_snapshot_segment_custom_instructions">Custom instructions</string>
@@ -2147,9 +1936,7 @@
   <string name="prompt_snapshot_segment_skill">Skills index</string>
   <string name="prompt_snapshot_segment_terminal">Terminal and files</string>
   <string name="prompt_snapshot_segment_web">Network and web</string>
-  <string name="prompt_snapshot_summary">system %1$d messages / %2$d characters · Tools %3$d / %4$d characters · %5$d messages</string>
   <string name="prompt_snapshot_system_group">system sections (%1$d)</string>
-  <string name="prompt_snapshot_system_item">system message %1$d · %2$d characters</string>
   <string name="prompt_snapshot_title">Request snapshots</string>
   <string name="prompt_snapshot_tool_chars">%1$d characters</string>
   <string name="prompt_snapshot_tools_expand">Expand tool list</string>
@@ -2163,15 +1950,10 @@
   <string name="prompt_studio_conflict_expand">Tap to view</string>
   <string name="prompt_studio_conflict_group">Conflict detection (%1$d)</string>
   <string name="prompt_studio_conflict_none">No conflicts found</string>
-  <string name="prompt_studio_conflict_title">Conflict detection</string>
   <string name="prompt_studio_content_group">Content</string>
   <string name="prompt_studio_copied">Copied</string>
   <string name="prompt_studio_editor_title">Edit prompt</string>
   <string name="prompt_studio_enable">Enable custom prompt</string>
-  <string name="prompt_studio_enable_summary_off">Off: content is saved but not injected into requests</string>
-  <string name="prompt_studio_enable_summary_on">On: custom content is injected into every request</string>
-  <string name="prompt_studio_entry_summary">Customize identity, persona, and additional instructions; view the full effective prompt</string>
-  <string name="prompt_studio_group_title">Prompts and tool boundaries</string>
   <string name="prompt_studio_history_clear">Clear history and reset numbering</string>
   <string name="prompt_studio_history_clear_confirm">Tap again to confirm deletion</string>
   <string name="prompt_studio_history_clear_hint">Reset numbering to zero and return to defaults</string>
@@ -2181,7 +1963,6 @@
   <string name="prompt_studio_history_empty_dropped">Removed %1$d empty records</string>
   <string name="prompt_studio_history_hidden_empty">%1$d empty records hidden (tap to clean up)</string>
   <string name="prompt_studio_history_item">v%1$d · %2$s</string>
-  <string name="prompt_studio_history_item_count">%1$d historical versions</string>
   <string name="prompt_studio_history_time">%1$s</string>
   <string name="prompt_studio_identity_group">Identity and persona</string>
   <string name="prompt_studio_mode_append">Append</string>
@@ -2195,22 +1976,12 @@
   <string name="prompt_studio_preview_copy">Copy all system messages</string>
   <string name="prompt_studio_preview_count">%1$d system messages in total</string>
   <string name="prompt_studio_preview_group">Effective prompt</string>
-  <string name="prompt_studio_preview_hide">Collapse assembled result</string>
-  <string name="prompt_studio_preview_hint">Uses the actual assembly logic with the current draft, rather than a text template</string>
-  <string name="prompt_studio_preview_item">Message %1$d · %2$d characters</string>
   <string name="prompt_studio_preview_model">Model: %1$s</string>
-  <string name="prompt_studio_preview_model_hint">Uses the current provider and model selection, matching actual requests</string>
-  <string name="prompt_studio_preview_more">%1$d more messages collapsed (copy to get the full text)</string>
-  <string name="prompt_studio_preview_show">Expand actual assembled result</string>
-  <string name="prompt_studio_preview_tools_hide">Collapse tool list (%1$d)</string>
-  <string name="prompt_studio_preview_tools_show">Expand tool list (%1$d)</string>
-  <string name="prompt_studio_preview_unavailable">Preview is unavailable: no provider is configured or assembly failed</string>
   <string name="prompt_studio_restored">Restored the content from v%1$d</string>
   <string name="prompt_studio_rev_meta">rev %1$s · Modified %2$s · %3$d historical records</string>
   <string name="prompt_studio_save">Save as a new version</string>
   <string name="prompt_studio_save_blocked">Resolve blocking conflicts before saving</string>
   <string name="prompt_studio_save_blocked_hint">Resolve blocking conflicts first, then save</string>
-  <string name="prompt_studio_save_clean">No changes</string>
   <string name="prompt_studio_save_clean_title">No changes</string>
   <string name="prompt_studio_save_empty">No content entered yet</string>
   <string name="prompt_studio_save_failed">Save failed: configuration is not writable</string>
@@ -2228,18 +1999,15 @@
   <string name="prompt_studio_tool_all_hint">Requests include all tools allowed by the current configuration. Capability switches remain controlled separately in settings.</string>
   <string name="prompt_studio_tool_group">Tool boundaries</string>
   <string name="prompt_studio_tool_save">Save tool boundaries</string>
-  <string name="prompt_studio_tool_save_clean">No changes</string>
   <string name="prompt_studio_tool_saved">Tool boundaries saved</string>
   <string name="prompt_studio_tool_search">Search tool names</string>
   <string name="prompt_studio_tool_summary">Allowlist · %1$d tools selected</string>
   <string name="prompt_studio_tool_whitelist">Allowlist</string>
   <string name="prompt_studio_tool_whitelist_hint">Only declare the %1$d selected allowlisted tools to the model. Calls to tools outside the allowlist are also rejected during execution.</string>
   <string name="prompt_studio_tools_title">Tool boundaries</string>
-  <string name="prompt_studio_unsaved_hint">Changes are unsaved and will be discarded if you go back</string>
   <string name="prompt_studio_version_current">Current v%1$d · rev %2$s</string>
   <string name="prompt_studio_version_delete">Delete this version</string>
   <string name="prompt_studio_version_deleted">Deleted v%1$d</string>
-  <string name="prompt_studio_version_group">Version</string>
   <string name="prompt_studio_version_meta">Saved %1$s · %2$d characters total</string>
   <string name="prompt_studio_version_restore">Restore this version</string>
   <string name="prompt_studio_version_same">Same as the current content; no restore needed</string>
@@ -2248,40 +2016,16 @@
   <string name="prompt_tool_back_to_categories">Back to categories</string>
   <string name="prompt_tool_categories_group">Tool categories (%1$d)</string>
   <string name="prompt_tool_category_clear">Clear this group</string>
-  <string name="prompt_tool_category_collapse">Collapse</string>
-  <string name="prompt_tool_category_expand">Expand %1$d tools</string>
   <string name="prompt_tool_category_progress">%1$d / %2$d selected in this group</string>
   <string name="prompt_tool_category_select_all">Select all in this group</string>
-  <string name="prompt_tool_category_summary">Category: %1$s</string>
-  <string name="prompt_tool_category_title">%1$s (%2$d/%3$d)</string>
   <string name="prompt_tool_category_title2">%1$s (%2$d/%3$d)</string>
   <string name="prompt_tool_clear_all_visible">Clear current list</string>
-  <string name="prompt_tool_clear_search">Clear search</string>
-  <string name="prompt_tool_custom_apply">Custom set: %1$s (%2$d)</string>
-  <string name="prompt_tool_custom_apply_now">Apply to current selection (%1$d)</string>
-  <string name="prompt_tool_custom_delete">Delete this set</string>
-  <string name="prompt_tool_custom_delete_hint">Tap to apply</string>
-  <string name="prompt_tool_custom_delete_last">Delete the first custom set</string>
-  <string name="prompt_tool_custom_edit_title">Set “%1$s”</string>
-  <string name="prompt_tool_custom_manage_hint">Tap to manage: apply / rename / delete</string>
-  <string name="prompt_tool_custom_name_hint">Set name (e.g. “Code review”)</string>
-  <string name="prompt_tool_custom_rename">Rename</string>
-  <string name="prompt_tool_custom_rename_hint">Set name</string>
-  <string name="prompt_tool_custom_save">Save the current %1$d tools as a set</string>
-  <string name="prompt_tool_custom_save_hint">Names are generated in sequence by default</string>
   <string name="prompt_tool_group_by_feature">Group by function</string>
   <string name="prompt_tool_group_by_letter">Group alphabetically</string>
   <string name="prompt_tool_group_by_root">Group by permissions</string>
-  <string name="prompt_tool_group_none">No Root required (%1$d · %2$d selected)</string>
-  <string name="prompt_tool_group_partial">Partial Root required (%1$d · %2$d selected)</string>
-  <string name="prompt_tool_group_required">Root required (%1$d · %2$d selected)</string>
   <string name="prompt_tool_groups_title">Sets</string>
-  <string name="prompt_tool_groups_title_none">Sets</string>
-  <string name="prompt_tool_preset_apply">Common set: %1$s (%2$d)</string>
   <string name="prompt_tool_search_empty">No matching tools</string>
   <string name="prompt_tool_search_results">%1$d results · %2$d selected</string>
-  <string name="prompt_tool_select_all_visible">Select all in current list</string>
-  <string name="prompt_tool_selected_count">%1$d / %2$d selected</string>
   <string name="prompt_tool_selected_summary">%1$d / %2$d tools selected (tap to select all)</string>
   <string name="prompt_tool_swipe_first">Swipe left or right to switch categories, or tap the arrows on either side</string>
   <string name="prompt_tool_swipe_hint">Swipe left or right to switch categories · %1$d/%2$d</string>
@@ -2296,16 +2040,16 @@
   <string name="prompt_tools_status">Allowlist · %1$d / %2$d selected</string>
     <string name="prompt_tools_empty_warning">The allowlist is empty. Requests will include no tools, so the model will not be able to call tools. Select at least one or switch to “Allow all”.</string>
   <string name="prompt_tools_status_all">All allowed · %1$d tools total</string>
-  <string name="range_end">"Range end"</string>
-  <string name="range_start">"Range start"</string>
-  <string name="selected">Selected</string>
-  <string name="snackbar_pane_title">Alert</string>
-  <string name="state_empty">Empty</string>
-  <string name="state_off">Off</string>
-  <string name="state_on">On</string>
-  <string name="switch_role">Switch</string>
-  <string name="tab">Tab</string>
-  <string name="template_percent"><xliff:g id="percentage">%1$d</xliff:g> percent.</string>
+  <string name="range_end" tools:override="true">"Range end"</string>
+  <string name="range_start" tools:override="true">"Range start"</string>
+  <string name="selected" tools:override="true">Selected</string>
+  <string name="snackbar_pane_title" tools:override="true">Alert</string>
+  <string name="state_empty" tools:override="true">Empty</string>
+  <string name="state_off" tools:override="true">Off</string>
+  <string name="state_on" tools:override="true">On</string>
+  <string name="switch_role" tools:override="true">Switch</string>
+  <string name="tab" tools:override="true">Tab</string>
+  <string name="template_percent" tools:override="true"><xliff:g id="percentage">%1$d</xliff:g> percent.</string>
 
     <string name="prompt_effective_loading">Loading the latest main conversation snapshot…</string>
     <string name="prompt_effective_no_snapshot">No main conversation snapshot yet. Send a message to show the full content of that actual request here (the same data as on the snapshots page).</string>
@@ -2313,7 +2057,6 @@
     <string name="prompt_effective_source">Source: main conversation snapshot for %1$s · %2$s</string>
 
     <string name="prompt_studio_section">Prompts and tools</string>
-    <string name="prompt_studio_section_summary">Customize the system prompt, persona, and additional instructions, and limit available tools</string>
 
     <string name="memory_document_row_summary">%1$s / %2$s · Tap to read or edit the full page</string>
     <string name="prompt_integrity_scope_maps">Injection frameworks in the process (xposed / lspd / riru / zygisk in /proc/self/maps)</string>
@@ -2324,8 +2067,6 @@
     <string name="prompt_snapshot_base_close">Close</string>
     <string name="lingscreen_float_enable">Show floating window</string>
     <string name="lingscreen_float_summary">A persistent small window shows the virtual screen live. It is view-only: taps are not sent to the virtual screen, avoiding accidental app interactions. Long-press the image to take control.</string>
-    <string name="lingscreen_end_session">End current session</string>
-    <string name="lingscreen_defaults_note">Other settings use the defaults: handle app conflicts automatically, clean up after 20 idle minutes, render at 60 fps, and do not fall back to the main screen.</string>
     <string name="lingscreen_edge_collapse">Automatically collapse at screen edges</string>
     <string name="lingscreen_edge_collapse_summary">Drag the window to the left or right edge and release to collapse it into the app icon. After 2 seconds of inactivity, it shrinks into a gradient bar. Tap once to restore the app icon, then again to expand.</string>
     <string name="lingscreen_fluid_pinned">Keep Fluid Cloud visible</string>

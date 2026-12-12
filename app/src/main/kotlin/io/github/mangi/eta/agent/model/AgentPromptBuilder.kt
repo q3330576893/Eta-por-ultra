@@ -12,6 +12,15 @@ import org.json.JSONObject
 
 /** 组装每次 run 的系统约束、历史与当前用户输入。 */
 internal object AgentPromptBuilder {
+    /** 对外 MCP 会话附在工具说明后的 GUI 操作要点；与系统提示中的 GUI 规则同源，保持简短。 */
+    const val GUI_OPERATION_GUIDE =
+        "需要重新看屏幕时先按默认参数调用 observe_screen，只读取 UI 树；节点为空或界面以视觉内容为主时再设 include_screenshot=true。" +
+            "点击可见控件优先用 tap_element/tap_area；坐标工具必须写明 coordinate_space：看截图定位用 normalized（0–999），坐标来自 ui_nodes 用 screen。" +
+            "调用节点工具时必须把该节点与同一次观察的 observation_id 一起传回，过期就重新观察。" +
+            "输入文本用 type_text：指定 index 可直接写入输入框；要搜索或发送时设 submit=true；中文、长文本直接传入，不要借助剪贴板。" +
+            "工具返回 ACTION_OUTCOME_UNKNOWN 或 DIRECTION_MISMATCH 时必须先重新观察，禁止直接重放动作。" +
+            "若工具返回 ACCESSIBILITY_UNAVAILABLE 等无障碍不可用错误，说明动作未执行，不要改用坐标或 Shell 重放 GUI 动作。"
+
     fun buildInitialMessages(
         config: AgentModelClient.ModelConfig,
         prompt: String,
@@ -25,9 +34,11 @@ internal object AgentPromptBuilder {
         virtualScreenEnabled: Boolean = false,
         virtualScreenFallbackEnabled: Boolean = false,
         customization: PromptCustomization = PromptCustomization(),
+        localProfile: LocalToolProfile? = null,
     ): JSONArray {
-        val messages = buildSystemMessages(config, skillContext, memoryContext, rootAvailable, roleplayContext, executionContext, virtualScreenEnabled, virtualScreenFallbackEnabled, customization)
-        val chatOnly = LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT
+        val messages = buildSystemMessages(config, skillContext, memoryContext, rootAvailable, roleplayContext, executionContext, virtualScreenEnabled, virtualScreenFallbackEnabled, customization, localProfile)
+        val activeProfile = localProfile ?: LocalToolProfileStore.current(config.providerId, config.model)
+        val chatOnly = activeProfile == LocalToolProfile.CHAT
         SensitiveHistoryProjection.forModel(history).forEach { item ->
             val json = runCatching { AgentConversationCodec.toJsonObject(item) }.getOrNull() ?: return@forEach
             // 纯聊天档不声明工具，历史里的工具调用记录必须一并跳过，否则部分服务商会拒绝请求。
@@ -53,11 +64,13 @@ internal object AgentPromptBuilder {
         virtualScreenEnabled: Boolean = false,
         virtualScreenFallbackEnabled: Boolean = false,
         customization: PromptCustomization = PromptCustomization(),
+        localProfile: LocalToolProfile? = null,
     ): JSONArray {
         val messages = JSONArray()
+        val activeProfile = localProfile ?: LocalToolProfileStore.current(config.providerId, config.model)
         val custom = customization.takeIf { it.active }?.let { PromptVariables.apply(it, config.model) }
         val basePrompt = custom?.baseSystemPrompt?.takeIf { it.isNotBlank() } ?: config.systemPrompt
-        if (LocalToolProfileStore.current(config.providerId, config.model) == LocalToolProfile.CHAT) {
+        if (activeProfile == LocalToolProfile.CHAT) {
             // 纯聊天档：不声明工具、不注入记忆与技能索引，避免模型去调用不存在的工具。
             if (basePrompt.isNotBlank()) messages.put(systemMessage(basePrompt))
             custom?.let { value -> customPersonaMessage(value) }?.let(messages::put)
@@ -189,6 +202,14 @@ internal object AgentPromptBuilder {
                     "不要改用坐标或 Shell 重放 GUI 动作。"
             )
         )
+        if (activeProfile == LocalToolProfile.AUTO) {
+            messages.put(
+                systemMessage(
+                    "当前是自动工具档：只公开了完成常见任务所需的核心工具。其余设备、文件、终端、个人数据与 MCP 工具没有常驻下发；" +
+                        "当你需要某个未列出的能力时，先调用 tool_search，用中文关键词或用途检索候选工具，按返回的参数文档再调用目标工具。"
+                )
+            )
+        }
         if (roleplayContext == null) {
             custom?.let { value -> customPersonaMessage(value) }?.let(messages::put)
         }
@@ -251,7 +272,6 @@ internal object AgentPromptBuilder {
         buildMemorySystemMessage(memoryContext, writable = roleplayContext == null)?.let(messages::put)
         // 技能索引只在真正带 skills_list / skills_read 的「正常」档注入：否则模型看得到目录却读不到正文，
         // 既白占上下文，又会诱使它编造技能内容。
-        val activeProfile = LocalToolProfileStore.current(config.providerId, config.model)
         if (activeProfile == LocalToolProfile.FULL) {
             buildSkillSystemMessage(skillContext)?.let(messages::put)
         }

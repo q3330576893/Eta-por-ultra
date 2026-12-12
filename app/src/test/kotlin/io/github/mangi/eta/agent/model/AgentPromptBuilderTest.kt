@@ -105,6 +105,7 @@ class AgentPromptBuilderTest {
             ),
             skillContext = SkillContext.EMPTY,
             rootAvailable = true,
+            localProfile = LocalToolProfile.FULL,
         )
 
         assertEquals(
@@ -178,6 +179,7 @@ class AgentPromptBuilderTest {
             images = emptyList(),
             history = emptyList(),
             skillContext = SkillContext(installedSkills = listOf(skill)),
+            localProfile = LocalToolProfile.FULL,
         )
 
         assertEquals(listOf("system", "system", "system", "system", "user"), messages.roles())

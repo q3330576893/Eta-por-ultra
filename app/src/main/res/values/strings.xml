@@ -19,32 +19,20 @@
   <string name="action_close">关闭</string>
   <string name="action_delete">删除</string>
   <string name="action_save">保存</string>
-  <string name="action_retry">重试</string>
   <string name="action_continue">继续</string>
   <string name="action_stop">停止</string>
-  <string name="action_edit">编辑</string>
   <string name="action_rename">重命名</string>
   <string name="action_export">导出</string>
   <string name="action_done">完成</string>
-  <string name="action_add">添加</string>
-  <string name="action_remove">移除</string>
   <string name="action_open">打开</string>
-  <string name="action_install">安装</string>
   <string name="action_import">导入</string>
-  <string name="action_reinstall">重新安装</string>
-  <string name="action_settings">设置</string>
   <string name="action_new_conversation">新建对话</string>
   <string name="action_new_branch">新建分支</string>
   <string name="action_branch_graph">分支图</string>
   <string name="branch_graph_title">分支图</string>
   <string name="branch_graph_hint">从哪条消息分出、分出几条，都在这张树上。点节点切过去，双指缩放，双击回到根。</string>
   <string name="branch_graph_empty">这条对话还没有分支，在消息末尾点「新建分支」就能分出来。</string>
-  <string name="branch_graph_root">根对话</string>
-  <string name="branch_created_toast">已从这条消息分出新分支</string>
-  <string name="branch_streaming_toast">正在生成，等这一轮结束再分叉</string>
   <string name="branch_forked_from">分出点</string>
-  <string name="branch_message_count">%1$d 条消息</string>
-  <string name="branch_open_conversation">进入</string>
   <string name="action_conversation_history">会话历史</string>
   <string name="action_more">更多选项</string>
   <string name="action_open_terminal">打开终端</string>
@@ -71,7 +59,6 @@
   <string name="terminal_console_mode">控制台模式</string>
   <string name="terminal_block_mode">简洁模式</string>
   <string name="terminal_interrupted">已停止</string>
-  <string name="terminal_env_switched">已切换到 %1$s 环境</string>
   <string name="terminal_exit_code">退出码 %1$d</string>
   <string name="terminal_running">运行中…</string>
   <string name="terminal_output_truncated">输出过长，已截断</string>
@@ -227,22 +214,16 @@
   <string name="agent_command_unknown_detail">可以改一下命令名，或者按原样把这句话发出去。</string>
   <string name="agent_command_confirm_title">执行 %1$s？</string>
   <string name="agent_command_model_empty">还没有配置可用的模型</string>
-  <string name="agent_command_model_list">可用模型：%1$s</string>
   <string name="agent_command_model_missing">没有匹配「%1$s」的模型</string>
-  <string name="agent_command_effort_list">思考档位：%1$s</string>
   <string name="agent_command_effort_missing">没有「%1$s」这个档位</string>
   <string name="agent_command_rename_usage">用法：/rename 新名称</string>
-  <string name="agent_command_status_body">模型 %1$s ｜ 思考 %2$s ｜ 提问 %3$d 条 ｜ 消息 %4$d 条</string>
   <string name="agent_command_status_no_model">未选择</string>
   <string name="agent_command_confirm_action">执行</string>
   <string name="agent_command_send_as_text">按原样发送</string>
   <string name="agent_command_cancel">取消</string>
-  <string name="agent_command_palette_title">命令</string>
-  <string name="agent_command_help_hint">在输入框敲一个 / 就能看到全部命令</string>
   <string name="agent_command_skill_tag">技能</string>
   <string name="agent_command_skill_disabled">未启用</string>
   <string name="agent_command_skills_empty">还没有已启用的技能：去 Skills 页装一个，再用 /技能名 调用</string>
-  <string name="agent_command_skills_list">可用技能命令：%1$s（共 %2$d 个）</string>
   <string name="agent_command_skill_need_task">已选中技能 %1$s，补一句任务描述再发送</string>
   <string name="agent_command_skill_load_failed">技能正文读取失败：%1$s</string>
   <string name="agent_command_skill_disabled_note">技能「%1$s」当前未启用，本次按显式调用执行</string>
@@ -300,10 +281,6 @@
   <string name="overlay_result_ready">已返回结果</string>
   <string name="overlay_run_failed">调用失败</string>
   <string name="overlay_generating_answer">生成回答中</string>
-  <string name="overlay_substatus_finished">已完成</string>
-  <string name="overlay_substatus_failed">执行失败</string>
-  <string name="overlay_result_done">完成</string>
-  <string name="overlay_result_open_eta">回到 Eta</string>
   <string name="overlay_pause">暂停</string>
   <string name="overlay_resume">继续</string>
   <string name="tool_observe_screen">观察屏幕</string>
@@ -343,7 +320,7 @@
   <string name="conversation_persistence_failed">无法保存对话，请重试</string>
   <string name="system_notice_interrupted">任务已中断。已保留部分输出，未自动重试尚未完成的操作。</string>
   <string name="tool_status_unknown">结果未知</string>
-  <string name="voice_listening">聆听中...</string>
+  <string name="voice_listening">聆听中…</string>
   <string name="voice_processing">正在处理…</string>
   <string name="voice_tap_to_speak">点击说话</string>
   <string name="voice_speech_unavailable">语音识别不可用</string>
@@ -363,9 +340,6 @@
   <string name="voice_model_scheduled">已安排下载语音包，请稍后重试</string>
   <string name="voice_model_ready">语音包已就绪，点击麦克风重试</string>
   <string name="voice_model_download_failed">语音包下载失败</string>
-  <string name="voice_request_failed">请求失败，请重试。</string>
-  <string name="overlay_supplement">补充</string>
-  <string name="overlay_send">发送</string>
   <string name="overlay_stopping">停止中</string>
   <string name="overlay_paused">已暂停</string>
   <string name="overlay_continuing">继续执行</string>
@@ -391,17 +365,12 @@
 - 用户名字：
 - 长期偏好：</string>
   <string name="ui_apk_analysis_95ad17">APK 分析</string>
-  <string name="ui_agent_and_local_tools_can_still_be_used_but_the_syst_b14479">Agent 与本地工具仍可使用，系统助手接管、Gemini 和一圈即搜设置暂不可修改</string>
   <string name="ui_endpoint_mode_3c8546">Endpoint 模式</string>
   <string name="ui_eta_system_assistant_003e9b">数字助理应用</string>
-  <string name="ui_lsposed_service_is_not_connected_44734d">LSPosed 服务未连接</string>
   <string name="ui_linux_tool_environment_314d22">Linux 工具环境</string>
   <string name="ui_the_entire_contents_of_memory_md_will_be_deleted_and_83a8ac">MEMORY.md 的全部内容将被删除，记忆开关保持当前状态。</string>
   <string name="ui_provider_does_not_exist_83cee6">Provider 不存在</string>
-  <string name="ui_search_in_one_turn_179584">一圈即搜</string>
-  <string name="ui_contextual_usage_d12810">上下文用量</string>
   <string name="ui_context_length_tokens_227860">上下文窗口（tokens）</string>
-  <string name="ui_bright_screen_evokes_automatic_voice_input_4358fe">亮屏唤起自动语音输入</string>
   <string name="ui_only_take_over_with_agent_prefix_d17556">仅以 /agent 前缀接管</string>
   <string name="ui_only_check_the_ranges_actually_supported_by_the_mode_2c343d">仅勾选模型或网关实际支持的档位；不支持的组合会在请求前明确报错。</string>
   <string name="ui_preferences_and_strategies_2abd3c">偏好与策略</string>
@@ -420,16 +389,12 @@
   <string name="ui_delete_user_skills_f319a9">删除 Skill</string>
   <string name="ui_delete_this_conversation_3f351b">删除这轮对话</string>
   <string name="chat_action_quote_follow_up">引用追问</string>
-  <string name="ui_long_press_with_two_fingers_to_trigger_a_circle_sear_ab597a">双指长按触发一圈即搜</string>
   <string name="ui_cancel_edit_c698df">取消编辑</string>
   <string name="ui_available_capacity_743337">可用能力</string>
   <string name="ui_optional_tools_3097d6">可选工具</string>
   <string name="ui_name_1be7ae">名称</string>
   <string name="ui_enable_vendor_assistant_custom_models_c8e465">启用厂商助手自定义模型</string>
-  <string name="ui_vendor_assistant_custom_models_summary">在支持的厂商助手中使用 Eta 模型。</string>
   <string name="ui_vendor_assistant_require_prefix_summary">关闭后，普通打字和单次语音请求也交给 Eta。</string>
-  <string name="ui_borrow_vendor_assistant_model">借用小布模型</string>
-  <string name="ui_borrow_vendor_assistant_model_summary">把小布当成模型用：提问投进小布，回答旁路回来。需要 LSPosed 命中小布。</string>
   <string name="ui_vendor_assistant_exclusive_summary">另一项正在接管厂商助手，先把它关掉。</string>
   <string name="ui_enable_this_provider_683a76">启用此 Provider</string>
   <string name="ui_enable_terminal_file_tools_18bb43">启用终端/文件工具</string>
@@ -460,7 +425,6 @@
   <string name="injected_vivo_island_answer_ready">可在小 V 或 Eta 中查看回答</string>
   <string name="injected_vivo_island_eta_answer_ready">可在 Eta 中查看回答</string>
   <string name="ui_display_name_ed16be">展示名称</string>
-  <string name="ui_tool_a72ef1">工具</string>
   <string name="ui_tool_ability_9f0f80">工具能力</string>
   <string name="ui_disabled_0fe5a9">已禁用</string>
   <string name="ui_removed_4e5c49">已移除</string>
@@ -469,10 +433,8 @@
   <string name="ui_current_25e74d">当前</string>
   <string name="ui_current_model_a0af8f">当前模型</string>
   <string name="ui_restore_automatic_8d4e1e">恢复自动</string>
-  <string name="ui_maintain_hey_google_detection_after_screen_rest_9d6877">息屏后维持 Hey Google 检测</string>
   <string name="ui_floating_window_permissions_076b77">悬浮窗权限</string>
   <string name="ui_manually_fill_in_the_display_name_and_model_id_077a7b">手动填写展示名称与 Model ID</string>
-  <string name="ui_long_press_on_the_gesture_bar_triggers_a_circle_to_s_b80117">手势条长按触发一圈即搜</string>
   <string name="ui_open_current_browser_58358e">打开当前浏览器</string>
   <string name="ui_open_wechat_6b2c28">打开微信</string>
   <string name="ui_search_provider_74e049">搜索提供商</string>
@@ -490,7 +452,6 @@
   <string name="ui_replace_user_skills_250e98">替换 Skill？</string>
   <string name="ui_how_can_i_help_you_e75391">有什么可以帮你？</string>
   <string name="ui_server_side_web_search_ddb8e0">Provider 托管网页搜索</string>
-  <string name="ui_permissions_560165">权限</string>
   <string name="ui_permissions_and_status_35f368">权限与状态</string>
   <string name="ui_permission_health_3048bb">权限健康</string>
   <string name="ui_check_memory_pressure_2d9600">查看内存压力</string>
@@ -502,25 +463,20 @@
   <string name="ui_browse_the_web_da7afb">浏览网页</string>
   <string name="ui_add_custom_model_a5ddc0">添加自定义模型</string>
   <string name="ui_add_attachment_dba9e8">添加附件</string>
-  <string name="ui_clear_84fcd7">清空</string>
   <string name="ui_clear_all_memory_a43bd3">清空全部记忆？</string>
   <string name="ui_about_github_star_title">源代码</string>
   <string name="ui_about_github_star_hint">查看 Eta Ultra 源码、更新记录与功能说明</string>
-  <string name="ui_about_version_title">版本</string>
   <string name="ui_about_feedback_title">问题反馈</string>
   <string name="settings_search_hint">搜索设置项</string>
   <string name="settings_search_empty">没有匹配的设置项</string>
   <string name="ui_click_to_reinstall_dc60de">点击重新安装</string>
-  <string name="ui_environmental_status_5b32a1">环境状态</string>
   <string name="ui_user_skills_748e7f">用户安装</string>
-  <string name="ui_determined_by_model_or_provider_06c326">由模型或 Provider 决定</string>
   <string name="ui_long_press_the_power_button_1958d0">电源键长按</string>
   <string name="ui_leave_blank_to_use_the_default_mobile_agent_prompt_w_21e7c8">说明你希望它怎么交流、要遵守什么指令，也可以留空；使用角色卡时以角色卡提示词为准</string>
   <string name="ui_knew_cb63c6">知道了</string>
   <string name="ui_remove_image_089db3">移除图片</string>
   <string name="ui_remove_file_reference_04bbfc">移除文件引用</string>
   <string name="ui_system_assistant_takes_over_f46043">系统助手接管</string>
-  <string name="ui_system_enhancement_dcd4ad">系统增强</string>
   <string name="ui_system_prompt_word_193981">系统提示词</string>
   <string name="ui_absolute_path_9ac6fc">绝对路径</string>
   <string name="ui_edit_a7f814">编辑</string>
@@ -534,7 +490,6 @@
   <string name="ui_input_file_path_36d474">输入文件路径</string>
   <string name="ui_return_11d024">返回</string>
   <string name="ui_connection_configuration_7d057b">连接配置</string>
-  <string name="ui_exit_multiple_selection_c194fd">退出多选</string>
   <string name="ui_reload_5982c4">重新加载</string>
   <string name="ui_regenerate_2e1905">重新生成</string>
   <string name="ui_regenerate_reply_84a7d9">重新生成回复</string>
@@ -542,7 +497,6 @@
   <string name="chat_regenerate_with_model_title">选择重答模型</string>
   <string name="ui_reset_built_in_configuration_35b6ec">重置内置配置</string>
   <string name="ui_reset_browser_session_791b36">重置浏览器会话</string>
-  <string name="ui_lock_screen_evokes_automatic_voice_input_1cde18">锁屏唤起自动语音输入</string>
   <string name="ui_deep_thinking_enabled_by_default_c032d6">默认启用思考</string>
   <string name="tool_tap_area">点击区域</string>
   <string name="tool_current_context">时间与位置</string>
@@ -573,9 +527,6 @@
     <item quantity="other">正在处理 · 第 %d 步</item>
   </plurals>
   <string name="work_analyzing">正在分析任务</string>
-  <plurals name="work_completed_steps">
-    <item quantity="other">已完成 %d 个步骤</item>
-  </plurals>
   <string name="work_completed">已完成分析</string>
   <string name="tool_elapsed_seconds">%1$d 秒</string>
   <plurals name="tool_group_calls">
@@ -610,18 +561,12 @@
   </plurals>
   <string name="reasoning_collapse">收起思考过程</string>
   <string name="reasoning_expand">展开思考过程</string>
-  <string name="state_hook_secondary_ability_95afe3">Hook 二级能力</string>
-  <string name="state_root_permissions_958906">Root 权限</string>
-  <string name="state_runtime_displays_a_status_pop_up_window_when_the_ser_54f285">Runtime 服务运行时显示状态浮窗</string>
   <string name="state_direct_access_to_personal_data_387d7b">个人上下文</string>
-  <string name="tool_personal_context">个人上下文</string>
-  <string name="tool_personal_context_description">按内容与时间检索照片、便签、记忆、账单和行程索引，读取详情并统计汇总。</string>
   <string name="state_location_permissions_b53f9c">位置权限</string>
   <string name="state_usage_access_20f1f8">使用情况访问</string>
   <string name="state_the_built_in_skills_have_not_changed_please_try_agai_34e5e3">内置 Skills 未发生变化，请稍后重试。</string>
   <string name="state_deletion_is_not_complete_eta_will_try_to_recover_whe_c4297e">删除未完成。Eta 会在刷新 Skills 列表时尝试恢复，请确认状态后再重试。</string>
   <string name="state_background_running_permission_dde21b">后台运行权限</string>
-  <string name="state_follow_up_ability_589688">后续能力</string>
   <string name="state_screens_and_controls_3f095b">屏幕与控件</string>
   <string name="state_applications_and_systems_9624e6">应用与系统</string>
   <string name="state_application_list_reading_135f16">应用列表读取</string>
@@ -631,7 +576,6 @@
   <string name="state_skill_has_been_deleted_34c29b">Skill 已删除</string>
   <string name="state_skill_installed_b07e54">Skill 已安装</string>
   <string name="state_the_skill_switch_has_not_changed_please_try_again_la_fa262f">Skill 开关未发生变化，请稍后重试。</string>
-  <string name="state_sensitive_equipment_capabilities_fbdc4b">敏感设备能力</string>
   <string name="state_document_vision_6a65a7">文件视觉</string>
   <string name="state_text_and_clipboard_3a7340">文本与剪贴板</string>
   <string name="state_unable_to_delete_skill_1583c9">无法删除 Skill</string>
@@ -643,32 +587,26 @@
   <string name="state_unable_to_read_skill_pack_a53563">无法读取 Skill 包</string>
   <string name="state_accessibility_permissions_f80103">无障碍辅助权限</string>
   <string name="state_replacement_confirmation_has_expired_please_select_t_fce9f2">替换确认已失效，请重新选择 ZIP 文件。</string>
-  <string name="state_core_memory_is_automatically_injected_and_detailed_c_07232b">核心记忆自动注入，详细内容由模型按需检索</string>
-  <string name="state_model_increments_tool_calls_and_final_results_are_sy_3f2321">模型增量、工具调用和最终结果会同步到当前对话</string>
-  <string name="state_streaming_events_360e09">流式事件</string>
   <string name="state_used_to_read_recently_opened_applications_and_foregr_73e796">用于读取最近打开的应用和前台使用时长</string>
-  <string name="state_system_enhancement_capabilities_are_reserved_for_sub_0a8b21">系统增强能力保留为后续二级功能</string>
   <string name="state_terminal_and_files_ae7c54">终端与文件</string>
   <string name="state_web_browsing_e56105">网页工具</string>
   <string name="state_memory_b55ff5">记忆</string>
-  <string name="state_memory_system_4903eb">记忆系统</string>
   <string name="state_direct_access_to_equipment_eda92c">系统与一方应用操作</string>
   <string name="state_please_select_the_zip_file_provided_by_the_system_fi_fea145">请选择由系统文件选择器提供的 ZIP 文件。</string>
-  <string name="state_run_floating_window_48af02">运行浮窗</string>
   <string name="state_notice_of_use_rights_1ae29a">通知使用权</string>
   <string name="page_context_unknown_b6ae7b">上下文未知</string>
   <string name="page_automatically_pull_from_remote_f883d0">从远端自动拉取</string>
   <string name="page_save_fadf24">保存</string>
-  <string name="page_saving_d70d42">保存中...</string>
+  <string name="page_saving_d70d42">保存中…</string>
   <string name="page_save_failed_40525a">保存失败</string>
   <string name="page_select_none_ba20eb">全不选</string>
   <string name="page_select_all_3e44b2">全选</string>
   <string name="page_delete_3755f5">删除</string>
-  <string name="page_deleting_6f941d">删除中...</string>
+  <string name="page_deleting_6f941d">删除中…</string>
   <string name="page_fail_3e3c80">失败</string>
   <string name="page_covered_model_automatic_capabilities_3fa7d4">已覆盖模型自动能力</string>
   <string name="page_current_model_a0af8f">默认模型</string>
-  <string name="page_retrieving_a880c9">拉取中...</string>
+  <string name="page_retrieving_a880c9">拉取中…</string>
   <string name="page_support_thinking_5b9e4c">支持思考</string>
   <string name="page_there_is_no_model_yet_please_pull_it_from_the_remote_ced865">暂无模型，请从远端拉取或手动添加</string>
   <string name="page_no_matching_model_found_ae7e96">未找到匹配的模型</string>
@@ -689,14 +627,13 @@
   <string name="page_remove_provider_9f848f">删除提供商</string>
   <string name="page_reset_a0cc65">已重置</string>
   <string name="page_reset_built_in_configuration_35b6ec">重置内置配置</string>
-  <string name="page_resetting_616090">重置中...</string>
+  <string name="page_resetting_616090">重置中…</string>
   <string name="page_save_configuration_817af1">保存配置</string>
   <string name="page_saved_provider_not_enabled_7afa54">已保存，Provider 未启用</string>
   <string name="page_show_71b677">显示</string>
-  <string name="page_testing_f43705">测试中...</string>
+  <string name="page_testing_f43705">测试中…</string>
   <string name="page_use_standard_chat_completions_ee4b1a">使用 Chat Completions API</string>
   <string name="page_using_typed_items_with_semantic_streaming_events_f9c906">使用 Responses API、typed Items 与语义化流式事件</string>
-  <string name="voice_input_request">输入请求</string>
   <string name="voice_completed">已完成</string>
   <string name="voice_failed">Eta 执行失败</string>
   <string name="voice_running_tool">Eta 正在执行 %1$s</string>
@@ -764,7 +701,6 @@
   <string name="tool_ui_open_app_7c65e7">打开 App</string>
   <string name="tool_ui_open_the_notification_bar_quick_settings_and_oth_5e51cf">打开通知栏、快捷设置等面板</string>
   <string name="tool_ui_perform_up_down_left_and_right_swipe_gestures_3ef0de">执行上下左右滑动手势</string>
-  <string name="tool_ui_execute_command_bf1627">执行命令</string>
   <string name="tool_ui_give_the_current_web_page_viewport_to_the_visual_f62274">把当前网页视口交给视觉模型</string>
   <string name="tool_ui_explicitly_hand_over_links_or_deep_links_to_exte_35ff26">把链接或 deep link 显式交给外部应用</string>
   <string name="tool_ui_summarize_recent_app_usage_by_foreground_duratio_b346c8">按前台时长汇总近期应用使用</string>
@@ -813,7 +749,6 @@
   <string name="tool_ui_open_with_app_32c24e">用应用打开</string>
   <string name="tool_ui_directly_create_system_timers_up_to_24_hours_87c476">直接创建最长 24 小时的系统计时器</string>
   <string name="tool_ui_create_a_system_alarm_directly_and_open_the_cloc_9aa214">直接创建系统闹钟，失败时打开时钟确认</string>
-  <string name="tool_ui_directly_execute_a_single_shell_command_c40cef">直接执行单条 shell 命令</string>
   <string name="tool_ui_directly_control_wi_fi_or_bluetooth_4fa0b9">直接控制 Wi‑Fi 或蓝牙</string>
   <string name="tool_ui_album_pictures_23bcc2">相册图片</string>
   <string name="tool_ui_short_message_17e1a4">短信</string>
@@ -876,7 +811,6 @@
   <string name="state_ui_the_target_with_the_same_name_is_not_a_user_skil_00474b">同名目标不是可安全替换的用户 Skill，现有文件未被覆盖。</string>
   <string name="state_ui_the_installation_failed_and_automatic_recovery_d_0d9e01">安装失败且自动恢复未完整完成。Eta 已在应用私有目录保留恢复备份，请先检查 Skills 列表并停止继续安装。</string>
   <string name="state_ui_conversation_switched_selected_path_not_added_5bf91e">对话已切换，未添加所选路径</string>
-  <string name="state_ui_xiaobu_s_entrance_needs_to_be_set_to_always_allo_cc74cb">小布入口需要设为“始终允许”</string>
   <string name="state_ui_the_selected_file_is_not_a_valid_zip_package_bff052">所选文件不是有效的 ZIP Skill 包。</string>
   <string name="state_ui_the_selected_path_has_been_added_42b432">所选路径已经添加</string>
   <string name="state_ui_the_skill_pack_contains_an_unsafe_file_path_and__d8cfc0">Skill 包包含不安全的文件路径，未进行安装。</string>
@@ -884,7 +818,6 @@
   <string name="state_ui_start_logging_searchable_notification_history_af_b36af6">授权后开始记录可检索的通知历史</string>
   <string name="state_ui_file_path_reference_requires_opening_the_termina_deca4c">文件路径引用需要先开启终端与文件工具</string>
   <string name="state_ui_unable_to_save_skills_original_skills_have_been__9d4748">无法保存 Skills，原有 Skills 已自动恢复。</string>
-  <string name="state_ui_unable_to_obtain_the_real_path_please_select_fro_32f367">无法取得真实路径，请从“内部存储”选择或手动输入路径</string>
   <string name="state_ui_unable_to_open_selection_9f0004">无法打开所选内容</string>
   <string name="state_ui_the_selected_file_cannot_be_read_please_select_a_7265b9">无法读取所选文件，请重新选择。</string>
   <string name="state_ui_unable_to_read_this_image_please_try_again_or_us_d94978">无法读取这张图片，请重试或改用其他图片</string>
@@ -921,7 +854,6 @@
   <string name="accessibility_protection_unavailable">无障碍保护后端不可用，请确认 system 作用域已启用并重启</string>
   <string name="accessibility_protection_rejected">无障碍保护请求被系统拒绝</string>
   <string name="settings_write_failed">配置写入失败</string>
-  <string name="status_processing">处理中…</string>
   <string name="power_assistant_system_default">系统默认助手</string>
   <string name="provider_error">失败：%1$s</string>
   <string name="provider_save_failed">保存失败</string>
@@ -933,7 +865,6 @@
     <item quantity="other">成功，拉取到 %d 个模型</item>
   </plurals>
   <string name="provider_models_endpoint_summary">读取 %1$s 的 /models 列表</string>
-  <string name="provider_models_fetched_filtered">已拉取 %1$d 个模型，过滤 %2$d 个非对话模型</string>
   <string name="provider_model_list_count">模型列表（共 %1$d 个）</string>
   <string name="provider_model_list_matches">模型列表（匹配 %1$d / %2$d 个）</string>
   <string name="provider_model_saved">已保存：%1$s</string>
@@ -948,12 +879,10 @@
   <plurals name="provider_models_selected">
     <item quantity="other">已选 %d 个</item>
   </plurals>
-  <string name="provider_auto_reasoning_supported">自动：支持思考</string>
   <string name="provider_auto_reasoning_unknown">自动：不支持或未知</string>
   <string name="provider_context_tag">%1$s 上下文</string>
   <string name="provider_sync_failed">同步失败</string>
   <string name="linux_installing">安装中</string>
-  <string name="linux_ready">已就绪</string>
   <string name="linux_distribution_title">Linux 发行版</string>
   <string name="linux_distribution_alpine">Alpine</string>
   <string name="linux_distribution_alpine_summary">轻量的 musl 环境</string>
@@ -961,15 +890,6 @@
   <string name="linux_distribution_debian_summary">软件兼容性更好的 glibc 环境</string>
   <string name="linux_install_base">安装基础环境</string>
   <string name="linux_install_base_tools">安装基础工具</string>
-  <string name="linux_upgrade_tools">升级工具</string>
-  <string name="linux_continue_installation">继续安装</string>
-  <string name="linux_download_install">下载并安装</string>
-  <string name="linux_not_checked">尚未检查</string>
-  <string name="linux_health_summary">检查核心命令、工作区挂载、共享存储与剩余空间</string>
-  <string name="linux_busy">忙碌</string>
-  <string name="linux_checking">检查中</string>
-  <string name="linux_repair">修复</string>
-  <string name="linux_check">检查</string>
   <string name="linux_apk_tools_ready">JADX、Apktool、smali 与 baksmali 已就绪；Apktool 暂不支持回编译</string>
   <string name="linux_apk_tools_summary">安装正式版 OpenJDK 25，以及最新正式版 JADX、Apktool、smali 与 baksmali；需预留 768 MB</string>
   <string name="linux_python_tools">Python / uv 环境</string>
@@ -988,12 +908,10 @@
   <string name="linux_profile_stage_downloading">下载%1$s</string>
   <string name="linux_profile_stage_downloading_percent">下载%1$s · %2$d%%</string>
   <string name="linux_profile_stage_installing">安装 %1$s</string>
-  <string name="linux_profile_stage_verifying">验证 %1$s</string>
   <string name="linux_profile_stage_complete">安装完成</string>
   <string name="linux_profile_stage_failed">%1$s失败，可以稍后重试</string>
   <string name="linux_profile_installed">%1$s安装完成</string>
   <string name="linux_profile_already_ready">%1$s已经就绪</string>
-  <string name="linux_installed">已安装</string>
   <string name="linux_install">安装</string>
   <string name="linux_uninstall_confirm">卸载</string>
   <string name="linux_uninstall_title">卸载 %1$s</string>
@@ -1004,30 +922,8 @@
   <string name="linux_uninstall_failed">卸载失败，可以稍后重试</string>
   <string name="linux_apk_uninstalled">APK 分析工具已卸载，Java 运行时保留</string>
   <string name="linux_not_installed">尚未安装</string>
-  <string name="linux_base_ready">基础环境已就绪</string>
-  <string name="linux_alpine_ready">Alpine %1$s 已就绪</string>
-  <string name="linux_debian_not_installed">Debian glibc 环境尚未安装</string>
-  <string name="linux_debian_base_ready">Debian 基础环境已就绪</string>
-  <string name="linux_debian_ready">Debian %1$s 已就绪</string>
   <string name="linux_debian_requirements">需要 Root 与 Magisk、KernelSU 或 APatch BusyBox</string>
-  <string name="linux_debian_tools_incomplete">Debian 基础环境已就绪，下一步安装常用工具</string>
-  <string name="linux_debian_agent_ready_summary">Debian Trixie 基础工具已就绪，Python、Node.js 与 SSH 可继续按需单独安装</string>
   <string name="linux_requirements">需要 Root 与 Magisk、KernelSU 或 APatch BusyBox</string>
-  <string name="linux_tools_incomplete">Alpine 基础环境已就绪，下一步安装常用工具</string>
-  <string name="linux_tools_upgrade_summary">基础环境可用，升级后补齐新版 Agent 工具集</string>
-  <string name="linux_agent_ready_summary">已安装 rg、fd、Git、SSH、curl、jq、SQLite 等基础工具，Agent 使用当前选中的 Linux 环境在 /workspace 工作</string>
-  <string name="linux_health_ok">环境正常</string>
-  <plurals name="linux_missing_core_commands">
-    <item quantity="other">缺少 %d 个核心命令</item>
-  </plurals>
-  <string name="linux_workspace_error">工作区挂载异常</string>
-  <string name="linux_health_needs_check">环境需要检查</string>
-  <string name="linux_missing_tools">缺少 %1$s</string>
-  <string name="linux_workspace_available">/workspace 可用</string>
-  <string name="linux_workspace_unavailable">/workspace 不可用</string>
-  <string name="linux_sdcard_available">/sdcard 可用</string>
-  <string name="linux_sdcard_unavailable">/sdcard 当前不可用</string>
-  <string name="linux_space_remaining">剩余 %1$s</string>
   <string name="linux_progress_percent">%1$s · %2$d%%</string>
   <string name="linux_tool_progress_percent">%1$s · %2$s %3$d%%</string>
   <string name="linux_tool">工具</string>
@@ -1078,7 +974,6 @@
   <string name="skills_choose_package">选择包含 SKILL.md 的 Skill 包</string>
   <string name="skills_choose_zip">选择 ZIP Skill 包</string>
   <string name="skills_replace_summary">已存在用户 Skill“%1$s”（%2$s）。替换会覆盖它当前的全部文件。</string>
-  <string name="settings_context_extensions">上下文与扩展</string>
   <string name="settings_llm_providers">LLM 提供商</string>
   <string name="skills_replace">替换</string>
   <string name="skills_delete_summary">删除“%1$s”后需要重新安装才能恢复。</string>
@@ -1089,7 +984,6 @@
   <string name="browser_forward">前进</string>
   <string name="browser_stop_loading">停止加载</string>
   <string name="browser_refresh">刷新</string>
-  <string name="browser_title">Agent 浏览器</string>
   <string name="browser_open_external">用外部应用打开</string>
   <string name="browser_reset_session">重置会话</string>
   <string name="browser_user_controlling">你正在接管当前会话，Agent 的网页操作已停止；返回后可让 Agent 继续。</string>
@@ -1098,12 +992,8 @@
   <string name="model_not_selected">未选择</string>
   <string name="conversation_model_unavailable">此会话原用的模型不可用，已改用 %1$s</string>
   <string name="model_switch_current">切换模型，当前为 %1$s</string>
-  <string name="model_collapse_provider">收起 %1$s</string>
-  <string name="model_expand_provider">展开 %1$s</string>
   <string name="context_no_previous_usage">暂无上轮用量</string>
   <string name="context_no_model_limit">未知上下文窗口，自动压缩已关闭。仍可手动压缩，也可在设置 → 模型提供商中填写窗口。</string>
-  <string name="context_usage_after_response">完成首次回复后显示实测用量</string>
-  <string name="context_usage_previous_response">%1$s\n上轮实测</string>
   <string name="context_compaction">上下文压缩</string>
   <string name="context_compact_action">压缩上下文</string>
   <string name="settings_auto_compaction">自动压缩上下文</string>
@@ -1134,7 +1024,6 @@
   <string name="chat_stop">停止</string>
   <string name="chat_send">发送</string>
   <string name="chat_reasoning_effort">思考强度，当前为 %1$s</string>
-  <string name="status_unsupported">不支持</string>
   <string name="attachment_image">图片</string>
   <string name="attachment_file">文件</string>
   <string name="attachment_folder">文件夹</string>
@@ -1204,7 +1093,7 @@
   <string name="voice_no_speech">没有听清，请点击麦克风重试，或改用键盘输入</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>
-  <string name="voice_recognizing">识别中...</string>
+  <string name="voice_recognizing">识别中…</string>
   <string name="speech_settings_title">语音</string>
   <string name="speech_recognition_title">语音识别</string>
   <string name="speech_synthesis_title">语音播报</string>
@@ -1313,7 +1202,6 @@
   <string name="speech_saved">已保存</string>
   <string name="speech_saved_with_pending">已保存，仍有未保存的修改</string>
   <string name="speech_save_failed">保存失败：%1$s</string>
-  <string name="speech_loading">正在读取设置</string>
   <string name="speech_load_failed">无法读取语音设置，请返回后重试</string>
   <string name="speech_oss_note">录音以私有对象上传，转写结束后删除。请为此目录授予上传、读取和删除权限，并配置一天过期的生命周期规则作为异常清理保障。</string>
   <string name="speech_oss_region">地域</string>
@@ -1406,25 +1294,11 @@
     <string name="virtual_screen_title">灵屏 · GUI Agent</string>
     <string name="virtual_screen_enable">启用灵屏</string>
     <string name="virtual_screen_enable_summary">需要 Root 与 Android 14+。开启后 AI 打开应用、点击界面都在独立灵屏里进行，不影响你手机上的同名应用。同时只跑一个灵屏任务，已有任务在用时第二个会收到「正被占用」，不会抢占。</string>
-    <string name="virtual_screen_off_enable">允许熄屏执行</string>
-    <string name="virtual_screen_off_summary">明确允许虚拟任务在主屏熄屏或锁定时继续，可能访问应用内容并增加耗电；不会解锁主屏。默认关闭。</string>
-    <string name="virtual_screen_view">查看灵屏</string>
-    <string name="virtual_screen_viewer_running">正在查看独立屏任务</string>
-    <string name="virtual_screen_viewer_empty">暂未获得画面；任务可能已结束或需要屏幕权限。</string>
     <string name="virtual_screen_viewer_title">灵屏</string>
-    <string name="virtual_screen_live">任务进行中</string>
-    <string name="virtual_screen_idle">等待任务</string>
-    <string name="virtual_screen_loading">正在连接画面</string>
-    <string name="virtual_screen_empty_hint">让 Eta 打开一个应用。启用灵屏后，UI 操作会自动显示在这里。</string>
-    <string name="virtual_screen_touch_description">可交互的灵屏：点击、长按或滑动以操作应用。</string>
-    <string name="virtual_screen_touch_hint">可直接点击、长按和滑动画面；蓝色指示显示这块屏幕上的操作。</string>
     <string name="virtual_screen_input_failed">操作未完成，灵屏可能已关闭或许可已变化。</string>
     <string name="virtual_screen_takeover_keyboard_title">向灵屏里的应用输入文字</string>
     <string name="virtual_screen_takeover_keyboard_cancel">取消</string>
     <string name="virtual_screen_takeover_keyboard_send">发送</string>
-    <string name="virtual_screen_app_back">返回应用</string>
-    <string name="virtual_screen_touch_on">触控已开启</string>
-    <string name="virtual_screen_touch_off">仅查看</string>
     <string name="automation_daily">每天 %1$s（%2$s）</string>
     <string name="automation_interval">每隔 %1$d 分钟</string>
     <string name="automation_event">事件：%1$s</string>
@@ -1435,8 +1309,6 @@
     <string name="automation_cancelled">已取消</string>
     <string name="automation_interrupted">已中断，未重放</string>
     <string name="automation_config_required">需要配置模型</string>
-    <string name="virtual_screen_fallback_enable">允许请求回退主屏</string>
-    <string name="virtual_screen_fallback_summary">灵屏无法执行时暂停任务，并在通知中请求允许。只有点击「允许本次任务」后才会改用主屏，并重新观察。默认关闭。</string>
     <string name="virtual_screen_fallback_channel">主屏回退授权</string>
     <string name="virtual_screen_fallback_notification_title">需要允许回退主屏</string>
     <string name="virtual_screen_fallback_notification_body">%1$s：%2$s。是否允许本次任务改用主屏？任务已暂停，点击允许后会重新观察主屏再执行。</string>
@@ -1448,12 +1320,6 @@
     <string name="virtual_screen_notification_channel">灵屏</string>
     <string name="virtual_screen_notification_title">灵屏正在运行</string>
     <string name="virtual_screen_notification_content">点击查看并操作灵屏当前内容</string>
-    <string name="virtual_screen_completion_channel">任务完成</string>
-    <string name="virtual_screen_completion_ok_title">任务已完成</string>
-    <string name="virtual_screen_completion_fail_title">任务失败</string>
-    <string name="virtual_screen_completion_ok_body">灵屏指令执行完毕</string>
-    <string name="virtual_screen_completion_stopped_title">任务已停止</string>
-    <string name="virtual_screen_completion_stopped_body">这次任务被手动终止，没有产生结果</string>
     <string name="confirm_channel_name">需要确认的操作</string>
     <string name="confirm_channel_desc">Agent 要动用资金、提交隐私或做不可撤销操作时提醒</string>
     <string name="confirm_notify_title">需要你确认：%1$s</string>
@@ -1463,37 +1329,16 @@
     <string name="virtual_screen_menu">应用菜单</string>
     <string name="virtual_screen_search_hint">搜索应用</string>
     <string name="virtual_screen_search_empty">没有匹配「%1$s」的应用</string>
-    <string name="virtual_screen_action_collapse">贴边</string>
-    <string name="virtual_screen_action_close">关闭</string>
     <string name="virtual_screen_favorites">收藏</string>
     <string name="virtual_screen_all_apps">全部应用</string>
     <string name="virtual_screen_favorite_hint">点卡片右侧 ☆ 收藏（最多 3 个），收藏后会出现在 Eta 顶栏，可直接点开</string>
     <string name="virtual_screen_favorite_limit">最多收藏 %1$d 个应用</string>
     <string name="virtual_screen_apps">应用</string>
     <string name="virtual_screen_apps_empty">没有可启动的应用。</string>
-    <string name="virtual_screen_manual_open">灵屏</string>
-    <string name="virtual_screen_manual_view">灵屏</string>
-        <string name="virtual_screen_open_menu">打开灵屏</string>
-<string name="virtual_screen_manual_description">手动打开灵屏并选择要跑在里面的应用</string>
     <string name="virtual_screen_manual_failed">打不开灵屏：请确认 Root 与灵屏开关</string>
-    <string name="virtual_screen_frame_rate">帧率</string>
-    <string name="virtual_screen_frame_rate_summary">60-90 帧；越高越流畅、越耗电</string>
     <string name="virtual_screen_home_empty">这块灵屏上打开的应用会显示在这里。</string>
-    <string name="virtual_screen_completed">已完成</string>
-    <string name="virtual_screen_failed">执行失败</string>
-    <string name="virtual_screen_stopped">已停止</string>
-    <string name="virtual_screen_started">创建灵屏</string>
-    <string name="virtual_screen_history">操作记录</string>
-    <string name="virtual_screen_history_empty">暂无操作记录</string>
-    <string name="virtual_screen_history_manual">手动操作</string>
-    <string name="virtual_screen_history_agent">AI 操作</string>
-    <string name="virtual_screen_operation_success">成功</string>
-    <string name="virtual_screen_operation_failed">失败</string>
     <string name="sidebar_settings">设置</string>
-    <string name="sidebar_models">模型</string>
-    <string name="sidebar_skills">技能</string>
     <string name="sidebar_characters">角色</string>
-    <string name="sidebar_categories">我的分类</string>
   <string name="conversation_categories_title">会话分类</string>
   <string name="conversation_category_new">新建分类</string>
   <string name="conversation_category_rename">重命名</string>
@@ -1508,11 +1353,7 @@
   <string name="conversation_category_empty">还没有分类</string>
   <string name="conversation_category_save">保存</string>
   <string name="conversation_category_cancel">取消</string>
-    <string name="sidebar_permissions">权限</string>
-    <string name="sidebar_more_expanded">已展开</string>
-    <string name="sidebar_more_collapsed">已收起</string>
     <string name="sidebar_mode_root">Root</string>
-    <string name="sidebar_mode_accessibility">无障碍</string>
     <string name="sidebar_mode_basic">基础</string>
     <string name="sidebar_mode_description">运行模式：%1$s</string>
     <string name="automation_triggers_title">触发器</string>
@@ -1535,22 +1376,17 @@
     <string name="automation_trigger_scope_memory">Eta 本地记忆更新时触发。</string>
     <string name="automation_trigger_scope_boot">设备启动后触发，不重放被中断的任务。</string>
     <string name="automation_trigger_scope_monitor">触发器监控服务运行期间接收；系统结束服务期间错过的事件不会补发。</string>
-    <string name="virtual_screen_restart_enable">自动停止冲突应用并在灵屏运行</string>
-    <string name="virtual_screen_restart_summary">停止手机上正在运行的目标应用，再在灵屏打开。未保存的内容可能丢失；关闭时遇到冲突会询问。</string>
     <string name="virtual_screen_conflict_title">应用已在其他屏幕运行</string>
     <string name="virtual_screen_conflict_body">停止手机上的应用并在灵屏继续、在手机上继续，或取消本次任务？停止应用可能丢失未保存的内容。</string>
     <string name="virtual_screen_conflict_restart">停止并在灵屏继续</string>
     <string name="virtual_screen_conflict_primary">在手机上继续</string>
     <string name="virtual_screen_conflict_cancel">取消任务</string>
-    <string name="virtual_screen_idle_timeout">灵屏空闲自动清理</string>
-    <string name="virtual_screen_idle_minutes">%1$d 分钟</string>
-    <string name="virtual_screen_idle_never">永不关闭</string>
     <string name="virtual_screen_idle_warning">永不关闭可能会导致内存泄露。</string>
     <string name="virtual_screen_text_toggle">文本输入</string>
-    <string name="virtual_screen_text_placeholder">输入文本</string>
     <string name="virtual_screen_text_insert">插入文本</string>
     <string name="local_profile_chat">纯聊天</string>
     <string name="local_profile_full">全部工具</string>
+    <string name="local_profile_auto">自动</string>
     <string name="memory_auto_compact_title">记忆自动精简</string>
     <string name="memory_auto_compact_summary">超过 60 KB 时自动把最旧的段落正文移入冷区 MEMORY-ARCHIVE.md；环境包、硬边界、偏好、进行中项目永不搬动。标题含 ⛔ 或「硬约束」的段落另外每轮随核心记忆注入，即使被精简也照样生效</string>
   <string name="local_profile_switched_chat">已切到聊天模式：这一轮不带任何工具</string>
@@ -1637,7 +1473,6 @@
   <string name="data_usage_save">保存</string>
   <string name="data_usage_clear_tokens">清除用量记录</string>
   <string name="data_usage_count_value">%1$d 条</string>
-  <string name="data_usage_size_value">%1$s</string>
   <string name="data_usage_clear_archive">清空归档运行</string>
   <string name="data_usage_confirm_title">确认清理</string>
   <string name="data_usage_confirm_message">该操作不可撤销，确定继续？</string>
@@ -1646,9 +1481,6 @@
   <string name="data_backup_auto_enable">自动定期备份</string>
   <string name="data_backup_auto_enable_summary">按周期把数据备份到共享目录的 Eta备份／，超过保留份数时删掉最旧的。</string>
   <string name="data_backup_auto_interval">备份周期</string>
-  <string name="data_backup_auto_interval_24">每 24 小时</string>
-  <string name="data_backup_auto_interval_72">每 3 天</string>
-  <string name="data_backup_auto_interval_168">每 7 天</string>
   <string name="data_backup_auto_interval_value">每 %1$s</string>
   <string name="data_backup_unit_minute">%1$d 分钟</string>
   <string name="data_backup_unit_hour">%1$d 小时</string>
@@ -1677,7 +1509,6 @@
   <string name="data_backup_auto_format_full_summary">全量压缩包：JSON ＋ 私有目录（数据库、设置、草稿、技能、快照），压缩后更小，导出更慢</string>
   <string name="data_backup_auto_format_saved">已切换为 %1$s</string>
   <string name="data_backup_full_restore_ready">全量包已展开：重启 Eta 后私有目录（数据库、设置、文件）才会生效</string>
-  <string name="data_backup_auto_last">上次备份：%1$s</string>
   <string name="data_backup_auto_dir">备份文件夹</string>
   <string name="data_backup_dir_default">默认</string>
   <string name="data_backup_dir_custom">自定义</string>
@@ -1688,12 +1519,9 @@
   <string name="data_backup_auto_done">已备份 %1$s（会话 %2$d 条，保留 %3$d 份）</string>
   <string name="data_backup_auto_failed">自动备份失败：%1$s</string>
   <string name="data_backup_auto_skipped">本次没有需要执行的备份</string>
-  <string name="top_bar_menu_back">返回</string>
   <string name="memory_capsule">内存 %1$d%%</string>
   <string name="memory_capsule_compact">%1$d%%</string>
   <string name="memory_capsule_description">物理内存已用 %1$d%%，点一下看已用与可用</string>
-  <string name="memory_capsule_used">已用 %1$s / 总 %2$s</string>
-  <string name="memory_capsule_available">可用 %1$s</string>
   <string name="diag_patrol_title">极致自动排查</string>
   <string name="diag_patrol_entry_summary">定时巡检，异常才提醒</string>
   <string name="diag_patrol_group_title">极致自动排查</string>
@@ -1726,8 +1554,6 @@
   <string name="diag_patrol_keep_dialog_summary">范围 %1$d ~ %2$d 份，超出的删最旧；只清理巡检自己的目录，不动手动存的诊断包。</string>
   <string name="diag_patrol_keep_dialog_label">份数</string>
   <string name="diag_patrol_number_invalid">请填一个数字</string>
-  <string name="diag_patrol_copy">复制全文</string>
-  <string name="diag_patrol_copied">已复制到剪贴板</string>
   <string name="diag_patrol_section_custom">自定义检测</string>
   <string name="diag_patrol_custom_entry">自定义检测项</string>
   <string name="diag_patrol_custom_entry_summary">已保存 %1$d 条；手输关键字就让巡检替你盯着，加规则不用改源码重出包</string>
@@ -1752,9 +1578,6 @@
   <string name="diag_patrol_custom_close">关闭</string>
   <string name="diag_patrol_custom_copy_path">复制规则文件路径</string>
   <string name="diag_patrol_custom_copied_path">已复制规则文件路径</string>
-    <string name="virtual_screen_action_fullscreen">全屏</string>
-    <string name="virtual_screen_action_normal">常规大小</string>
-    <string name="virtual_screen_ready">就绪</string>
 
 <string name="terminal_key_paste">粘贴</string>
 <string name="terminal_keyboard_show">显示键盘</string>
@@ -1796,7 +1619,6 @@
 <string name="chat_next_candidate">下一条候选回复</string>
 <string name="chat_image_attachment">图片附件</string>
 <string name="chat_edit_preserve_following">保存后原位更新这条消息，并保留后续对话</string>
-<string name="chat_save_message">保存消息</string>
 <string name="chat_character_story_start">故事从这里开始</string>
 <string name="tool_details_expand">展开工具详情</string>
 <string name="tool_details_collapse">收起工具详情</string>
@@ -1811,29 +1633,15 @@
     <string name="workspace_browser_title">工作区</string>
     <string name="workspace_browser_refresh">刷新</string>
     <string name="workspace_browser_open_with">打开方式</string>
-    <string name="workspace_browser_root">根目录</string>
     <string name="workspace_browser_empty">这个目录是空的</string>
-    <string name="workspace_browser_open_failed">没有找到能打开这个文件的应用</string>
-    <string name="workspace_browser_copy_path">复制路径</string>
-    <string name="workspace_browser_path_copied">已复制路径</string>
-    <string name="workspace_browser_preview">预览</string>
     <string name="workspace_browser_read_failed">读取文件失败</string>
-    <string name="workspace_browser_too_large">文件太大，无法预览</string>
-    <string name="workspace_browser_choose_app">选择应用</string>
-    <string name="workspace_browser_open_in_mt">在 MT2 管理器中打开</string>
     <string name="workspace_browser_open_with_auto">自动（MT2 优先）</string>
     <string name="workspace_browser_mt_missing">没有安装 MT2 管理器</string>
     <string name="workspace_browser_mt_failed">MT2 管理器无法打开这个文件</string>
-    <string name="workspace_browser_default_app">默认：%1$s</string>
-    <string name="workspace_browser_binary">二进制文件</string>
     <string name="workspace_browser_binary_summary">%1$s · 用其他应用打开</string>
-    <string name="workspace_browser_markdown">Markdown</string>
     <string name="workspace_browser_markdown_summary">%1$s · 点按预览和编辑</string>
-    <string name="workspace_browser_folder">文件夹</string>
-    <string name="workspace_browser_folder_summary">%1$s 项</string>
     <string name="workspace_browser_expand">展开</string>
     <string name="workspace_browser_collapse">收起</string>
-    <string name="workspace_browser_up">上一级</string>
     <string name="speech_tts_gemini">Gemini</string>
     <string name="speech_tts_minimax">MiniMax</string>
     <string name="speech_tts_service">播报服务</string>
@@ -1878,8 +1686,6 @@
     <string name="speech_recognition_enabled_summary">使用 Eta 的系统或云端语音输入</string>
     <string name="speech_recognition_disabled">已关闭</string>
     <string name="speech_recognition_disabled_note">保存后隐藏聊天和助手浮窗中的麦克风入口。全局唤醒会在入场动画结束后打开文字输入和键盘，可使用输入法自带的语音输入。原服务配置会保留。</string>
-    <string name="speech_disable_auto_read">Disable auto read-aloud</string>
-    <string name="speech_enable_auto_read">Enable auto read-aloud</string>
     <string name="web_tools_settings_title">网页搜索与读取</string>
     <string name="web_tools_configure_action">配置服务</string>
     <string name="web_tools_group_service">服务</string>
@@ -1919,17 +1725,17 @@
     <string name="markdown_code_wrap">按宽度折行</string>
     <string name="markdown_code_nowrap">取消折行（横向滚动）</string>
   <!-- 从 release 合并资源恢复：2026-10-25 误用 git checkout 覆盖掉、用 release 合并资源找回的部分 -->
-  <string name="close_drawer">"Close navigation menu"</string>
-  <string name="close_sheet">"Close sheet"</string>
-  <string name="default_error_message">"Invalid input"</string>
-  <string name="default_popup_window_title" tools:ignore="ExtraTranslation">"Pop-Up Window"</string>
-  <string name="dropdown_menu">"Dropdown menu"</string>
+  <string name="close_drawer" tools:override="true">"Close navigation menu"</string>
+  <string name="close_sheet" tools:override="true">"Close sheet"</string>
+  <string name="default_error_message" tools:override="true">"Invalid input"</string>
+  <string name="default_popup_window_title" tools:ignore="ExtraTranslation" tools:override="true">"Pop-Up Window"</string>
+  <string name="dropdown_menu" tools:override="true">"Dropdown menu"</string>
   <string name="eta_row_collapse">收起</string>
   <string name="eta_row_expand">展开</string>
-  <string name="in_progress">In progress</string>
-  <string name="indeterminate">Partially checked</string>
-  <string name="navigation_menu">"Navigation menu"</string>
-  <string name="not_selected">Not selected</string>
+  <string name="in_progress" tools:override="true">In progress</string>
+  <string name="indeterminate" tools:override="true">Partially checked</string>
+  <string name="navigation_menu" tools:override="true">"Navigation menu"</string>
+  <string name="not_selected" tools:override="true">Not selected</string>
   <string name="prompt_action_apply">套用</string>
   <string name="prompt_edit_diff_group">改前 / 改后</string>
   <string name="prompt_edit_diff_hide">收起差异</string>
@@ -1946,7 +1752,6 @@
   <string name="prompt_effective_entry_summary">%1$d 段 system · %2$d 字 · %3$d 个工具</string>
   <string name="prompt_effective_entry_title">当前生效提示词</string>
   <string name="prompt_effective_export">导出 JSON…</string>
-  <string name="prompt_effective_export_hint">含 system 分段与工具清单全文</string>
   <string name="prompt_effective_segment_title">第 %1$d 段 · %2$s</string>
   <string name="prompt_effective_segments_group">提示词分段（%1$d 段）</string>
   <string name="prompt_effective_summary">%1$d 段 system · %2$d 字 · %3$d 个工具</string>
@@ -2049,7 +1854,6 @@
   <string name="prompt_preset_tools_count">白名单 %1$d 个</string>
   <string name="prompt_snapshot_base_badge">基准</string>
   <string name="prompt_snapshot_base_clear">取消基准</string>
-  <string name="prompt_snapshot_base_current">对比基准：%1$s</string>
   <string name="prompt_snapshot_base_hint">先选一份当基准，再展开另一份与它对比</string>
   <string name="prompt_snapshot_base_none">对比基准：未选择</string>
   <string name="prompt_snapshot_base_set">设为对比基准</string>
@@ -2065,34 +1869,22 @@
   <string name="prompt_snapshot_diff_changed">改写</string>
   <string name="prompt_snapshot_diff_group">与基准的差异</string>
   <string name="prompt_snapshot_diff_headline">system %1$+d 段 / %2$+d 字 · 工具 %3$+d 个</string>
-  <string name="prompt_snapshot_diff_none">还没有同类请求可对比</string>
   <string name="prompt_snapshot_diff_removed">（移除）</string>
   <string name="prompt_snapshot_diff_same">与上一份完全一致</string>
   <string name="prompt_snapshot_diff_segment">%1$s：%2$d → %3$d 字（%4$s）</string>
-  <string name="prompt_snapshot_diff_system">system 条数 %1$d → %2$d，字数 %3$d → %4$d</string>
-  <string name="prompt_snapshot_diff_title">与基准的差异</string>
-  <string name="prompt_snapshot_diff_title_same_kind">与同类上一次对比（跳过 %1$d 份不同配置）</string>
-  <string name="prompt_snapshot_diff_tool">工具 %1$s：%2$s → %3$s 字</string>
-  <string name="prompt_snapshot_diff_tools">工具 %1$d → %2$d 个，描述总字数 %3$d → %4$d</string>
   <string name="prompt_snapshot_diff_tools_added">新增 %1$d 个工具</string>
   <string name="prompt_snapshot_diff_tools_removed">移除 %1$d 个工具</string>
   <string name="prompt_snapshot_diff_tools_rewritten">描述改写 %1$d 个</string>
   <string name="prompt_snapshot_diff_tools_rewritten_item">%1$s（%2$d → %3$d 字）</string>
   <string name="prompt_snapshot_diff_unchanged">其余 %1$d 段未变</string>
   <string name="prompt_snapshot_empty">还没有快照，发一条消息后再回来</string>
-  <string name="prompt_snapshot_expand_all">展开全部文本</string>
   <string name="prompt_snapshot_export">导出这份快照…</string>
   <string name="prompt_snapshot_export_failed">导出失败</string>
   <string name="prompt_snapshot_exported">已导出</string>
   <string name="prompt_snapshot_hint">每轮请求发出前留一份：system 全文与工具描述全文；保留份数在下方「管理与清理」里可调（0 = 不记录）</string>
-  <string name="prompt_snapshot_item">%1$s · %2$s</string>
-  <string name="prompt_snapshot_keep_current">当前上限</string>
-  <string name="prompt_snapshot_keep_less">减少 5 份</string>
   <string name="prompt_snapshot_keep_manual">手动输入保留份数</string>
   <string name="prompt_snapshot_keep_manual_hint">范围 0–30，填 0 即停止记录</string>
-  <string name="prompt_snapshot_keep_more">增加 5 份</string>
   <string name="prompt_snapshot_keep_off">0 份 = 不记录快照</string>
-  <string name="prompt_snapshot_keep_only">只保留最近 %1$d 份</string>
   <string name="prompt_snapshot_keep_range">拖动滑块选择 0 到 30 份，也可直接输入</string>
   <string name="prompt_snapshot_keep_value">当前保留上限：%1$d 份</string>
   <string name="prompt_snapshot_kept">已清理，保留最近 %1$d 份</string>
@@ -2113,7 +1905,6 @@
   <string name="prompt_snapshot_refresh">刷新</string>
   <string name="prompt_snapshot_row_summary">system %1$d 段 / %2$d 字 · 工具 %3$d 个 · %4$d KB</string>
   <string name="prompt_snapshot_row_title">%1$s · %2$s</string>
-  <string name="prompt_snapshot_same_kind_hint">一轮对话会因工具集不同各留一份；对比只挑工具集相同的那份。</string>
   <string name="prompt_snapshot_segment_base">服务商提示词</string>
   <string name="prompt_snapshot_segment_custom_identity">自定义身份</string>
   <string name="prompt_snapshot_segment_custom_instructions">自定义指令</string>
@@ -2126,9 +1917,7 @@
   <string name="prompt_snapshot_segment_skill">技能索引</string>
   <string name="prompt_snapshot_segment_terminal">终端与文件</string>
   <string name="prompt_snapshot_segment_web">联网与网页</string>
-  <string name="prompt_snapshot_summary">system %1$d 条 / %2$d 字 · 工具 %3$d 个 / %4$d 字 · 消息 %5$d 条</string>
   <string name="prompt_snapshot_system_group">system 分段（%1$d）</string>
-  <string name="prompt_snapshot_system_item">第 %1$d 条 system · %2$d 字</string>
   <string name="prompt_snapshot_title">请求快照</string>
   <string name="prompt_snapshot_tool_chars">%1$d 字</string>
   <string name="prompt_snapshot_tools_expand">展开工具清单</string>
@@ -2142,15 +1931,10 @@
   <string name="prompt_studio_conflict_expand">点开查看</string>
   <string name="prompt_studio_conflict_group">冲突检测（%1$d）</string>
   <string name="prompt_studio_conflict_none">没有发现冲突</string>
-  <string name="prompt_studio_conflict_title">冲突检测</string>
   <string name="prompt_studio_content_group">内容</string>
   <string name="prompt_studio_copied">已复制</string>
   <string name="prompt_studio_editor_title">编辑提示词</string>
   <string name="prompt_studio_enable">启用自定义提示词</string>
-  <string name="prompt_studio_enable_summary_off">已关闭：仅保存内容，不注入请求</string>
-  <string name="prompt_studio_enable_summary_on">已启用：自定义内容会注入每一次请求</string>
-  <string name="prompt_studio_entry_summary">自定义身份、人格与追加指令，查看当前生效全文</string>
-  <string name="prompt_studio_group_title">提示词与工具边界</string>
   <string name="prompt_studio_history_clear">清除历史并重置编号</string>
   <string name="prompt_studio_history_clear_confirm">再点一次确认清除</string>
   <string name="prompt_studio_history_clear_hint">编号一并归零，回到默认状态</string>
@@ -2160,7 +1944,6 @@
   <string name="prompt_studio_history_empty_dropped">已清理 %1$d 条空记录</string>
   <string name="prompt_studio_history_hidden_empty">已隐藏 %1$d 条空记录（点一下清理）</string>
   <string name="prompt_studio_history_item">v%1$d · %2$s</string>
-  <string name="prompt_studio_history_item_count">历史 %1$d 个版本</string>
   <string name="prompt_studio_history_time">%1$s</string>
   <string name="prompt_studio_identity_group">身份与人格</string>
   <string name="prompt_studio_mode_append">追加</string>
@@ -2174,22 +1957,12 @@
   <string name="prompt_studio_preview_copy">复制全部 system 消息</string>
   <string name="prompt_studio_preview_count">共 %1$d 条 system 消息</string>
   <string name="prompt_studio_preview_group">当前生效提示词</string>
-  <string name="prompt_studio_preview_hide">收起组装结果</string>
-  <string name="prompt_studio_preview_hint">按当前草稿调用真实组装逻辑，不是模板文案</string>
-  <string name="prompt_studio_preview_item">第 %1$d 条 · %2$d 字</string>
   <string name="prompt_studio_preview_model">模型：%1$s</string>
-  <string name="prompt_studio_preview_model_hint">取自当前服务商与模型选择，与实际请求一致</string>
-  <string name="prompt_studio_preview_more">还有 %1$d 条已折叠（复制可拿全文）</string>
-  <string name="prompt_studio_preview_show">展开真实组装结果</string>
-  <string name="prompt_studio_preview_tools_hide">收起工具清单（%1$d 个）</string>
-  <string name="prompt_studio_preview_tools_show">展开工具清单（%1$d 个）</string>
-  <string name="prompt_studio_preview_unavailable">未配置服务商或组装失败，暂时无法预览</string>
   <string name="prompt_studio_restored">已回滚到 v%1$d 的内容</string>
   <string name="prompt_studio_rev_meta">rev %1$s · 修改于 %2$s · 历史 %3$d 条</string>
   <string name="prompt_studio_save">保存并升版本</string>
   <string name="prompt_studio_save_blocked">存在阻断级冲突，先处理再保存</string>
   <string name="prompt_studio_save_blocked_hint">先处理阻断级冲突再保存</string>
-  <string name="prompt_studio_save_clean">没有改动</string>
   <string name="prompt_studio_save_clean_title">没有改动</string>
   <string name="prompt_studio_save_empty">还没有填内容</string>
   <string name="prompt_studio_save_failed">保存失败，配置不可写</string>
@@ -2207,18 +1980,15 @@
   <string name="prompt_studio_tool_all_hint">请求会带上当前配置允许的全部工具。能力开关仍在设置里单独控制。</string>
   <string name="prompt_studio_tool_group">工具边界</string>
   <string name="prompt_studio_tool_save">保存工具边界</string>
-  <string name="prompt_studio_tool_save_clean">没有改动</string>
   <string name="prompt_studio_tool_saved">工具边界已保存</string>
   <string name="prompt_studio_tool_search">搜索工具名</string>
   <string name="prompt_studio_tool_summary">白名单 · 已选 %1$d 个工具</string>
   <string name="prompt_studio_tool_whitelist">白名单</string>
   <string name="prompt_studio_tool_whitelist_hint">只向模型声明白名单里的工具，共已选 %1$d 个；执行侧也会拒绝白名单外的调用。</string>
   <string name="prompt_studio_tools_title">工具边界</string>
-  <string name="prompt_studio_unsaved_hint">改动未保存，返回会丢弃</string>
   <string name="prompt_studio_version_current">当前 v%1$d · rev %2$s</string>
   <string name="prompt_studio_version_delete">删除此版本</string>
   <string name="prompt_studio_version_deleted">已删除 v%1$d</string>
-  <string name="prompt_studio_version_group">版本</string>
   <string name="prompt_studio_version_meta">保存于 %1$s · 共 %2$d 字</string>
   <string name="prompt_studio_version_restore">恢复此版本</string>
   <string name="prompt_studio_version_same">与当前内容一致，无需恢复</string>
@@ -2227,40 +1997,16 @@
   <string name="prompt_tool_back_to_categories">返回分类列表</string>
   <string name="prompt_tool_categories_group">工具分类（%1$d 类）</string>
   <string name="prompt_tool_category_clear">清空本组</string>
-  <string name="prompt_tool_category_collapse">收起</string>
-  <string name="prompt_tool_category_expand">展开 %1$d 个工具</string>
   <string name="prompt_tool_category_progress">本组已选 %1$d / %2$d</string>
   <string name="prompt_tool_category_select_all">全选本组</string>
-  <string name="prompt_tool_category_summary">分类：%1$s</string>
-  <string name="prompt_tool_category_title">%1$s（%2$d/%3$d）</string>
   <string name="prompt_tool_category_title2">%1$s（%2$d/%3$d）</string>
   <string name="prompt_tool_clear_all_visible">清空当前列表</string>
-  <string name="prompt_tool_clear_search">清空搜索条件</string>
-  <string name="prompt_tool_custom_apply">自定义组合：%1$s（%2$d 个）</string>
-  <string name="prompt_tool_custom_apply_now">套用到当前选择（%1$d 个）</string>
-  <string name="prompt_tool_custom_delete">删除这个组合</string>
-  <string name="prompt_tool_custom_delete_hint">点一下套用</string>
-  <string name="prompt_tool_custom_delete_last">删除第一个自定义组合</string>
-  <string name="prompt_tool_custom_edit_title">组合「%1$s」</string>
-  <string name="prompt_tool_custom_manage_hint">点一下管理：套用 / 改名 / 删除</string>
-  <string name="prompt_tool_custom_name_hint">组合名称（例如「代码审查」）</string>
-  <string name="prompt_tool_custom_rename">重命名</string>
-  <string name="prompt_tool_custom_rename_hint">组合名称</string>
-  <string name="prompt_tool_custom_save">把当前 %1$d 个工具存为组合</string>
-  <string name="prompt_tool_custom_save_hint">名字默认按顺序生成</string>
   <string name="prompt_tool_group_by_feature">按功能分类</string>
   <string name="prompt_tool_group_by_letter">按字母分类</string>
   <string name="prompt_tool_group_by_root">按权限分类</string>
-  <string name="prompt_tool_group_none">无需 Root（%1$d 个 · 已选 %2$d）</string>
-  <string name="prompt_tool_group_partial">需要部分 Root（%1$d 个 · 已选 %2$d）</string>
-  <string name="prompt_tool_group_required">需要 Root（%1$d 个 · 已选 %2$d）</string>
   <string name="prompt_tool_groups_title">组合</string>
-  <string name="prompt_tool_groups_title_none">组合</string>
-  <string name="prompt_tool_preset_apply">常用组合：%1$s（%2$d 个）</string>
   <string name="prompt_tool_search_empty">没有匹配的工具</string>
   <string name="prompt_tool_search_results">搜索结果 %1$d 个 · 已选 %2$d</string>
-  <string name="prompt_tool_select_all_visible">全选当前列表</string>
-  <string name="prompt_tool_selected_count">已选 %1$d / %2$d</string>
   <string name="prompt_tool_selected_summary">已选 %1$d / %2$d 个工具（点击全选）</string>
   <string name="prompt_tool_swipe_first">左右滑动可切换分类；也可以点两侧箭头</string>
   <string name="prompt_tool_swipe_hint">左右滑动切换分类 · %1$d/%2$d</string>
@@ -2275,16 +2021,16 @@
   <string name="prompt_tools_status">白名单 · 已选 %1$d / %2$d</string>
     <string name="prompt_tools_empty_warning">白名单为空：请求里不会带任何工具，模型将无法调用工具。请至少选择一个，或切回「全部开放」。</string>
   <string name="prompt_tools_status_all">全局开放 · 共 %1$d 个工具</string>
-  <string name="range_end">"Range end"</string>
-  <string name="range_start">"Range start"</string>
-  <string name="selected">Selected</string>
-  <string name="snackbar_pane_title">Alert</string>
-  <string name="state_empty">Empty</string>
-  <string name="state_off">Off</string>
-  <string name="state_on">On</string>
-  <string name="switch_role">Switch</string>
-  <string name="tab">Tab</string>
-  <string name="template_percent"><xliff:g id="percentage">%1$d</xliff:g> percent.</string>
+  <string name="range_end" tools:override="true">"Range end"</string>
+  <string name="range_start" tools:override="true">"Range start"</string>
+  <string name="selected" tools:override="true">Selected</string>
+  <string name="snackbar_pane_title" tools:override="true">Alert</string>
+  <string name="state_empty" tools:override="true">Empty</string>
+  <string name="state_off" tools:override="true">Off</string>
+  <string name="state_on" tools:override="true">On</string>
+  <string name="switch_role" tools:override="true">Switch</string>
+  <string name="tab" tools:override="true">Tab</string>
+  <string name="template_percent" tools:override="true"><xliff:g id="percentage">%1$d</xliff:g> percent.</string>
 
     <string name="prompt_effective_loading">正在读取最近一份主对话快照…</string>
     <string name="prompt_effective_no_snapshot">还没有主对话快照。发一条消息后这里会显示那次真实请求的全部内容（与快照页同一份数据）</string>
@@ -2292,7 +2038,6 @@
     <string name="prompt_effective_source">来源：%1$s 的主对话快照 · %2$s</string>
 
     <string name="prompt_studio_section">提示词与工具</string>
-    <string name="prompt_studio_section_summary">自定义系统提示词、人格与追加指令，限制可用工具</string>
 
     <string name="memory_document_row_summary">%1$s / %2$s · 点开整页阅读或编辑</string>
     <string name="prompt_integrity_scope_maps">进程内的注入框架（/proc/self/maps 里的 xposed / lspd / riru / zygisk）</string>
@@ -2303,8 +2048,6 @@
     <string name="prompt_snapshot_base_close">关闭</string>
     <string name="lingscreen_float_enable">显示悬浮窗</string>
     <string name="lingscreen_float_summary">常驻小窗实时显示灵屏画面。它只做观察：你的点击不会写进灵屏，避免误触掉别人的按钮；要亲手操作请长按画面进入接管。</string>
-    <string name="lingscreen_end_session">结束当前会话</string>
-    <string name="lingscreen_defaults_note">其余按默认执行：应用冲突自动处理、空闲 20 分钟回收、60fps 出帧、默认不回退到主屏。</string>
     <string name="lingscreen_edge_collapse">贴边自动折叠</string>
     <string name="lingscreen_edge_collapse_summary">把浮窗拖到屏幕左右边缘松手即收起成应用图标；停手 2 秒后缩成渐变条，点一下回到操作 app 图标，再点展开。</string>
     <string name="lingscreen_fluid_pinned">流体云常驻</string>
