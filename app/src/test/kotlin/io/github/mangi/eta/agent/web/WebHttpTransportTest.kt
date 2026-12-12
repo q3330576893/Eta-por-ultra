@@ -29,7 +29,7 @@ class WebHttpTransportTest {
                 override fun loadForRequest(url: HttpUrl) = listOf(Cookie.Builder().name("private").value("hidden").domain(url.host).build())
                 override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) = error("不能修改共享 Cookie")
             }).build()
-            WebHttpTransport(base).use { transport ->
+            WebHttpTransport(base, privateNetworkAllowed = { true }).use { transport ->
                 val response = transport.get(server.url("/start"))
                 assertEquals(server.url("/article"), response.finalUrl)
                 assertEquals("正文", response.bytes.toString(Charsets.UTF_8))
@@ -41,7 +41,7 @@ class WebHttpTransportTest {
 
     @Test fun boundedReadReturnsPrefixAndDistinguishesExactEof() {
         WebFixtureServer { path -> WebFixtureResponse(body = "a".repeat(if (path == "/exact") 16 else 17).toByteArray()) }.use { server ->
-            WebHttpTransport(OkHttpClient()).use { transport ->
+            WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true }).use { transport ->
                 val partial = transport.get(server.url("/large"), maxBytes = 16)
                 assertEquals(16, partial.bytes.size)
                 assertTrue(partial.truncated)
@@ -52,7 +52,7 @@ class WebHttpTransportTest {
 
     @Test fun httpFailureDoesNotReturnRemoteErrorBody() {
         WebFixtureServer { WebFixtureResponse(403, body = "credential=private-server-echo".toByteArray()) }.use { server ->
-            WebHttpTransport(OkHttpClient()).use { transport ->
+            WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true }).use { transport ->
                 val response = transport.get(server.url("/private"))
                 assertEquals(403, response.status)
                 assertTrue(response.bytes.isEmpty())
@@ -62,12 +62,34 @@ class WebHttpTransportTest {
 
     @Test fun redirectLoopsAndCredentialUrlsFailExplicitly() {
         WebFixtureServer { WebFixtureResponse(302, headers = mapOf("Location" to "/loop")) }.use { server ->
-            WebHttpTransport(OkHttpClient()).use { transport ->
+            WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true }).use { transport ->
                 assertEquals("WEB_REDIRECT_LOOP", assertThrows(WebRequestException::class.java) { transport.get(server.url("/loop")) }.code)
             }
         }
         assertEquals("INVALID_URL", assertThrows(WebRequestException::class.java) { WebHttpTransport.validateUrl("file:///private/file") }.code)
         assertEquals("URL_CREDENTIALS_UNSUPPORTED", assertThrows(WebRequestException::class.java) { WebHttpTransport.validateUrl("https://user:secret@example.test/") }.code)
+    }
+
+    @Test fun privateNetworkIsBlockedUnlessExplicitlyAllowed() {
+        WebFixtureServer { WebFixtureResponse(body = "internal".toByteArray()) }.use { server ->
+            // 默认拒绝：127.0.0.1 上的服务不能被模型构造的网址直接读到。
+            WebHttpTransport(OkHttpClient()).use { transport ->
+                val failure = assertThrows(WebRequestException::class.java) { transport.get(server.url("/secret")) }
+                assertEquals("WEB_PRIVATE_NETWORK_BLOCKED", failure.code)
+            }
+            // 用户授予“本地网络”后放行。
+            WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true }).use { transport ->
+                assertEquals("internal", transport.get(server.url("/secret")).bytes.toString(Charsets.UTF_8))
+            }
+        }
+        assertEquals(
+            "WEB_PRIVATE_NETWORK_BLOCKED",
+            assertThrows(WebRequestException::class.java) { WebHttpTransport.validateUrl("http://192.168.1.1/admin") }.code,
+        )
+        assertEquals(
+            "WEB_PRIVATE_NETWORK_BLOCKED",
+            assertThrows(WebRequestException::class.java) { WebHttpTransport.validateUrl("http://[::1]/admin") }.code,
+        )
     }
 
     @Test fun closeCancelsBodyReadAndRejectsNewRequests() {
@@ -86,7 +108,7 @@ class WebHttpTransportTest {
             }
         }
         val pool = Executors.newSingleThreadExecutor()
-        val transport = WebHttpTransport(OkHttpClient())
+        val transport = WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true })
         try {
             val outcome = pool.submit<String> {
                 try { transport.get("http://127.0.0.1:${socketServer.localPort}/slow"); "success" }

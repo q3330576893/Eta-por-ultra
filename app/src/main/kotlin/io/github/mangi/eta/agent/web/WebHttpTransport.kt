@@ -4,12 +4,15 @@ import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.io.InterruptedIOException
+import java.net.InetAddress
 import java.net.ProtocolException
+import java.net.UnknownHostException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import okhttp3.Call
 import okhttp3.CookieJar
+import okhttp3.Dns
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -39,7 +42,15 @@ internal data class WebHttpResponse(
 )
 
 /** 独立匿名 GET 请求，不继承 WebView 登录状态；关闭只取消本次运行拥有的请求。 */
-internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
+internal class WebHttpTransport(
+    baseClient: OkHttpClient,
+    /**
+     * 是否允许访问本机/局域网地址。默认关闭：模型只要能构造网址，就能让手机去请求
+     * 127.0.0.1:8080 这类内部服务（SSRF）。只有用户明确授予“本地网络”权限后才放行，
+     * 且每一跳重定向都会重新判断。
+     */
+    private val privateNetworkAllowed: () -> Boolean = { false },
+) : Closeable {
     private val client = baseClient.newBuilder()
         .cookieJar(CookieJar.NO_COOKIES)
         .cache(null)
@@ -47,6 +58,15 @@ internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
         .followRedirects(false)
         .followSslRedirects(false)
         .retryOnConnectionFailure(false)
+        // 连接前解析一次并当场校验：即使域名先解析到公网、重绑定后再解析到内网，
+        // 也走不到 connect，堵住 DNS rebinding。
+        .dns { host ->
+            val addresses = Dns.SYSTEM.lookup(host)
+            if (!privateNetworkAllowed() && addresses.any { isPrivateAddress(it) }) {
+                throw UnknownHostException("blocked private network address for $host")
+            }
+            addresses
+        }
         .callTimeout(30, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .build()
@@ -73,7 +93,7 @@ internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
         if (normalizedMethod != "GET" && normalizedMethod != "POST") {
             throw WebRequestException("INVALID_ARGUMENT", "仅支持 GET 或 POST 请求方式")
         }
-        val initial = validateUrl(rawUrl)
+        val initial = validateUrl(rawUrl, privateNetworkAllowed())
         var url = initial
         var currentMethod = normalizedMethod
         var currentBody = if (normalizedMethod == "POST") body ?: byteArrayOf() else null
@@ -116,7 +136,7 @@ internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
                             ?: throw WebRequestException("WEB_REDIRECT_INVALID", "网页重定向缺少目标地址")
                         val resolved = url.resolve(location)
                             ?: throw WebRequestException("WEB_REDIRECT_INVALID", "网页重定向地址无效")
-                        url = validateUrl(resolved.toString())
+                        url = validateUrl(resolved.toString(), privateNetworkAllowed())
                         if (response.code in setOf(301, 302, 303) && currentMethod == "POST") {
                             currentMethod = "GET"
                             currentBody = null
@@ -180,7 +200,7 @@ internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
             "text/html,application/xhtml+xml,text/plain,text/markdown,application/json;q=0.9,*/*;q=0.1"
         private val REDIRECT_STATUS = setOf(301, 302, 303, 307, 308)
 
-        fun validateUrl(raw: String): HttpUrl {
+        fun validateUrl(raw: String, allowPrivateNetwork: Boolean = false): HttpUrl {
             if (raw.isBlank() || raw.length > 8192 || raw.any { it.isISOControl() }) {
                 throw WebRequestException("INVALID_URL", "网址为空、过长或包含无效字符")
             }
@@ -188,9 +208,35 @@ internal class WebHttpTransport(baseClient: OkHttpClient) : Closeable {
             if (url.username.isNotEmpty() || url.password.isNotEmpty()) {
                 throw WebRequestException("URL_CREDENTIALS_UNSUPPORTED", "此工具不接受包含用户名或密码的网址")
             }
+            if (!allowPrivateNetwork) {
+                // 字面量 IP 直接判定（不触发 DNS）；域名交给 OkHttp 的 Dns 钩子在连接时判定。
+                val literal = url.host.removePrefix("[").removeSuffix("]")
+                if (literal.firstOrNull()?.isDigit() == true || literal.startsWith(":")) {
+                    val address = runCatching { InetAddress.getByName(literal) }.getOrNull()
+                    if (address != null && isPrivateAddress(address)) {
+                        throw WebRequestException(
+                            "WEB_PRIVATE_NETWORK_BLOCKED",
+                            "为防止访问手机内部服务，默认不请求本机或局域网地址；需要时请先授予“本地网络”权限",
+                        )
+                    }
+                }
+            }
             return url.newBuilder().fragment(null).build().also {
                 if (it.toString().length > 8192) throw WebRequestException("INVALID_URL", "编码后的网址超过长度限制")
             }
+        }
+
+        /** 回环、内网、链路本地、组播、运营商 NAT 段都算“不该由网页抓取触达”。 */
+        internal fun isPrivateAddress(address: InetAddress): Boolean {
+            if (address.isAnyLocalAddress || address.isLoopbackAddress || address.isLinkLocalAddress ||
+                address.isSiteLocalAddress || address.isMulticastAddress
+            ) {
+                return true
+            }
+            val raw = address.address
+            val carrierGradeNat = raw.size == 4 &&
+                (raw[0].toInt() and 0xFF) == 100 && (raw[1].toInt() and 0xFF) in 64..127
+            return carrierGradeNat
         }
 
         private fun validateHeader(name: String, value: String) {

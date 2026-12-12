@@ -110,7 +110,7 @@ class AgentWebToolsTest {
             Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(202).message("Accepted")
                 .body("<form id='challenge-form'></form>".toResponseBody()).build()
         }).build()
-        AgentWebTools(WebHttpTransport(client)).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true })).use { tools ->
             val result = call(tools, "web_search", JSONObject().put("query", "example"))
             assertFalse(result.getBoolean("ok"))
             assertEquals("SEARCH_PROVIDERS_FAILED", result.getString("code"))
@@ -132,7 +132,7 @@ class AgentWebToolsTest {
                     "<rss><channel><item><title>Android</title><link>https://developer.android.com/</link><description>官方文档</description></item></channel></rss>").toResponseBody())
                 .build()
         }).build()
-        AgentWebTools(WebHttpTransport(client)).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true })).use { tools ->
             val result = call(tools, "web_search", JSONObject().put("query", "Android"))
             assertTrue(result.toString(), result.getBoolean("ok"))
             assertEquals(PublicWebSearch.BING_PROVIDER, result.getString("provider"))
@@ -144,7 +144,7 @@ class AgentWebToolsTest {
 
     @Test fun invalidQueriesDoNotContactAnyProvider() {
         val client = OkHttpClient.Builder().addInterceptor { error("invalid query cannot send network traffic") }.build()
-        AgentWebTools(WebHttpTransport(client)).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true })).use { tools ->
             assertEquals("INVALID_ARGUMENT", call(tools, "web_search", JSONObject().put("query", " ")).getString("code"))
         }
     }
@@ -155,7 +155,7 @@ class AgentWebToolsTest {
                 .header("Content-Type", "text/html")
                 .body("<div id='links'><div class='web-result'><h2><a class='result__a' href='https://example.test/page'>来源</a></h2><div class='result__snippet'>摘要</div></div></div>".toResponseBody()).build()
         }).build()
-        AgentWebTools(WebHttpTransport(client)).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true })).use { tools ->
             val result = call(tools, "web_search", JSONObject().put("query", "example"))
             assertTrue(result.toString(), result.getBoolean("ok"))
             assertEquals("duckduckgo_html", result.getString("provider"))
@@ -207,7 +207,7 @@ class AgentWebToolsTest {
             deepSeekApiKey = "sk-deepseek-test",
         )
         val longQuery = "DeepSeek ".repeat(20)
-        AgentWebTools(WebHttpTransport(client), runtimeConfig = { config }).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true }), runtimeConfig = { config }).use { tools ->
             val result = call(tools, "web_search", JSONObject().put("query", longQuery).put("max_results", 5))
             assertTrue(result.toString(), result.getBoolean("ok"))
             assertEquals("deepseek", result.getString("provider"))
@@ -255,7 +255,7 @@ class AgentWebToolsTest {
             deepSeekBaseUrl = "https://api.deepseek.com/v1",
             deepSeekApiKey = "sk-deepseek-test",
         )
-        AgentWebTools(WebHttpTransport(client), runtimeConfig = { config }).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true }), runtimeConfig = { config }).use { tools ->
             val first = call(tools, "fetch_url", JSONObject().put("url", "https://example.test/doc1").put("max_chars", 1000))
             assertTrue(first.toString(), first.getBoolean("ok"))
             assertEquals("deepseek", first.getString("provider"))
@@ -331,7 +331,7 @@ class AgentWebToolsTest {
                 titleField = "data.page_title",
             ),
         )
-        AgentWebTools(WebHttpTransport(client), runtimeConfig = { config }).use { tools ->
+        AgentWebTools(WebHttpTransport(client, privateNetworkAllowed = { true }), runtimeConfig = { config }).use { tools ->
             val search = call(tools, "web_search", JSONObject().put("query", "测试 \"引号\""))
             assertTrue(search.toString(), search.getBoolean("ok"))
             assertEquals("custom", search.getString("provider"))
@@ -345,6 +345,6 @@ class AgentWebToolsTest {
         }
     }
 
-    private fun tools() = AgentWebTools(WebHttpTransport(OkHttpClient()), now = { Instant.parse("2026-10-05T08:00:00Z") })
+    private fun tools() = AgentWebTools(WebHttpTransport(OkHttpClient(), privateNetworkAllowed = { true }), now = { Instant.parse("2026-10-05T08:00:00Z") })
     private fun call(tools: AgentWebTools, name: String, args: JSONObject): JSONObject = JSONObject(tools.execute(name, args))
 }

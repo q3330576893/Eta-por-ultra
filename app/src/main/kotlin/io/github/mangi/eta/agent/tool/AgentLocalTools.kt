@@ -165,7 +165,11 @@ internal class AgentLocalTools(
     )
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable)
     private val webTools = AgentWebTools(
-        transport = WebHttpTransport(AgentHttpClient.client),
+        transport = WebHttpTransport(
+            AgentHttpClient.client,
+            // 只有用户授予了“本地网络”权限，才允许 fetch_url 触达 127.0.0.1 / 192.168.x.x。
+            privateNetworkAllowed = { LocalNetworkPermission.accessState(context) == LocalNetworkPermission.AccessState.GRANTED },
+        ),
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )

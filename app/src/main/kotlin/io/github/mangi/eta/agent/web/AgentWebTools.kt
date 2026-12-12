@@ -343,7 +343,12 @@ internal class AgentWebTools(
             .also {
                 status?.let { value -> it.put("http_status", value) }
                 attempts?.let { value -> it.put("attempts", value) }
-                if (code in setOf("WEB_NETWORK_ERROR", "WEB_TIMEOUT", "WEB_ACCESS_DENIED")) it.put("local_network_access", localNetworkAccess())
+                if (code in setOf(
+                        "WEB_NETWORK_ERROR", "WEB_TIMEOUT", "WEB_ACCESS_DENIED", "WEB_PRIVATE_NETWORK_BLOCKED",
+                    )
+                ) {
+                    it.put("local_network_access", localNetworkAccess())
+                }
             }
 
     override fun close() {
