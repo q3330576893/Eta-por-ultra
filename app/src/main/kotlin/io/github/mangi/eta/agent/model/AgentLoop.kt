@@ -18,8 +18,8 @@ import org.json.JSONObject
 /** 主循环的兜底轮次上限：正常任务远达不到，只用于拦住模型反复调用工具的死循环。 */
 private const val MAX_ROUNDS = 400
 
-/** 一次工具观察允许携带的图片总字节上限，超出部分丢弃最早的图，避免请求被模型侧 413 拒掉。 */
-private const val MAX_OBSERVATION_IMAGE_BYTES = 10 * 1024 * 1024
+/** 一次工具观察允许携带的图片总字节的默认上限，超出部分丢弃最早的图，避免请求被模型侧 413 拒掉。 */
+private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFAULT_BYTES
 
 /**
  * 单次 Agent run 的纯编排循环。
@@ -69,6 +69,8 @@ internal class AgentLoop(
     private val sensitiveToolCallIds = linkedSetOf<String>()
     private val toolBatchLock = Any()
     private var pendingToolImageMessage: JSONObject? = null
+    /** 观察图片预算：接口回过 413 就收紧，避免每轮都先把大包发出去再被拒。 */
+    private val observationImageBudget = AgentObservationImageBudget(MAX_OBSERVATION_IMAGE_BYTES)
     private val context = AgentContextSession(
         config, messages, systemCount, operationId, provider, runController,
         { sensitiveToolCallIds }, onEvent, onContextSnapshot, { transcript.length() },
@@ -209,6 +211,8 @@ internal class AgentLoop(
             }
             context.observeInputTokens(roundInputTokens)
             round = completedRound.round
+            // 这次是靠丢图才发出去的：说明接口的请求体上限比当前预算低，后续按更小的预算裁剪。
+            if (completedRound.imagesStrippedForSize) observationImageBudget.tighten()
             val providerResponse = completedRound.response
 
             runController.throwIfCancelled()
@@ -578,7 +582,7 @@ internal class AgentLoop(
         val images = imageOutcomes.flatMap { outcome -> outcome.result.images }
         // 一次观察的图片总字节有上限：模型侧 413 基本都是图片太多/太大，
         // 与其整轮失败，不如在这里先裁到预算内（保留最新的几张）。
-        val budgetedImages = images.fitImageBudget(MAX_OBSERVATION_IMAGE_BYTES)
+        val budgetedImages = images.fitImageBudget(observationImageBudget.bytes)
         val droppedImages = images.size - budgetedImages.size
         val toolNames = imageOutcomes
             .map { outcome -> outcome.call.name }
