@@ -44,8 +44,10 @@ internal object VirtualScreenHostSurfaces {
     }
 
     fun attach(owner: String, host: String, surface: Surface?) {
+        val previous: Surface?
         synchronized(slots) {
             val key = "$owner|$host"
+            previous = slots[key]
             if (surface == null) {
                 slots.remove(key)
                 if (activeHostByOwner[owner] == host) {
@@ -57,11 +59,20 @@ internal object VirtualScreenHostSurfaces {
                     else activeHostByOwner.remove(owner)
                 }
             } else {
-                slots[key] = surface
+                if (previous !== surface) {
+                    slots[key] = surface
+                    releaseSurface(previous)
+                }
                 activeHostByOwner[owner] = host
             }
         }
         onActiveChanged?.invoke()
+    }
+
+    /** 释放旧宿主面：null 与已失效的面直接跳过；释放只丢本地引用，不影响 helper 侧 remote 面。 */
+    private fun releaseSurface(surface: Surface?) {
+        if (surface == null) return
+        runCatching { if (surface.isValid) surface.release() }
     }
 
     /** 兼容旧调用：没有 owner 的宿主面落到空槽，只对没带 owner 的 helper 生效。 */

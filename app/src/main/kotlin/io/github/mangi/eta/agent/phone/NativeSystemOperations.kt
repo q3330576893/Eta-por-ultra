@@ -68,6 +68,8 @@ internal class NativeSystemOperations(
     }
 
     private fun nightLight(tool: String, args: JSONObject): JSONObject {
+        // 理由：ColorDisplayManager 夜间显示可用/激活状态没有公开 getter，护眼模式开关只能反射读取。
+        @SuppressLint("PrivateApi")
         val type = Class.forName("android.hardware.display.ColorDisplayManager")
         val available =
             type.getMethod("isNightDisplayAvailable", Context::class.java).invoke(null, context)

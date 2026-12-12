@@ -32,7 +32,7 @@ internal class AgentPrivateDatabaseTools(
             table = "alarms",
             columns = listOf(
                 "_id", "hour", "minutes", "daysofweek", "alarmtime", "enabled", "message",
-                "vibrate", "deleteAfterUse", "workdaySwitch", "holidaySwitch", "snoozeTime",
+                "vibrate", "deleteAfterUse", "skiptime",
             ),
             selection = if (args.optBoolean("enabled_only", true)) "enabled=1" else null,
             order = "enabled DESC, alarmtime ASC",
@@ -137,13 +137,18 @@ internal class AgentPrivateDatabaseTools(
             val snapshot = createSnapshot(sourcePath, source.maxBytes)
                 ?: return@synchronized error(unavailableCode, source.unavailableMessage)
             try {
-                runCatching {
-                    SQLiteDatabase.openDatabase(
-                        snapshot.absolutePath,
-                        null,
-                        SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
-                    ).use(block)
-                }.getOrElse { error(unavailableCode, source.unavailableMessage) }
+                SQLiteDatabase.openDatabase(
+                    snapshot.absolutePath,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY or SQLiteDatabase.NO_LOCALIZED_COLLATORS,
+                ).use(block)
+            } catch (failure: android.database.sqlite.SQLiteException) {
+                // 以前 PRAGMA / 打开失败被 runCatching 吞成空表，list_alarms 恒返回空还看不出原因。
+                // 现在 SQLite 层异常单独报 CLOCK_SNAPSHOT_OPEN_FAILED，其余 Exception 才回退不可用码。
+                error("CLOCK_SNAPSHOT_OPEN_FAILED", "时钟快照打开或读取失败：${failure.message}")
+            } catch (_: Exception) {
+                // 只收 Exception：OOM 这类严重 Error 不在这里吞成“不可用”，照常向外抛。
+                error(unavailableCode, source.unavailableMessage)
             } finally {
                 deleteSnapshot(snapshot)
             }
@@ -173,63 +178,6 @@ internal class AgentPrivateDatabaseTools(
         return null
     }
 
-    private fun SQLiteDatabase.rows(
-        table: String,
-        columns: List<String>,
-        selection: String?,
-        selectionArgs: Array<String>? = null,
-        order: String,
-        limit: Int,
-    ): JSONArray {
-        val available = tableColumns(table)
-        val projection = columns.filter(available::contains)
-        return JSONArray().also { rows ->
-            query(table, projection.toTypedArray(), selection, selectionArgs, null, null, order, limit.toString()).use { cursor ->
-                while (cursor.moveToNext()) rows.put(cursor.toJson())
-            }
-        }
-    }
-
-    private fun SQLiteDatabase.aggregate(table: String, query: String, cutoff: Long): LongArray? {
-        if (tableColumns(table).isEmpty()) return null
-        return runCatching {
-            rawQuery(query, arrayOf(cutoff.toString())).use { cursor ->
-                if (!cursor.moveToFirst()) null else longArrayOf(cursor.getLong(0), cursor.getLong(1))
-            }
-        }.getOrNull()
-    }
-
-    private fun SQLiteDatabase.latestMeasurement(table: String, timeColumn: String, valueColumn: String, cutoff: Long): Double? {
-        if (!hasColumns(table, setOf(timeColumn, valueColumn))) return null
-        return rawQuery(
-            "SELECT $valueColumn FROM $table WHERE $timeColumn>=? ORDER BY $timeColumn DESC LIMIT 1",
-            arrayOf(cutoff.toString()),
-        ).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getDouble(0) else null }
-    }
-
-    private fun SQLiteDatabase.hasColumns(table: String, required: Set<String>): Boolean =
-        tableColumns(table).containsAll(required)
-
-    private fun SQLiteDatabase.tableColumns(table: String): Set<String> = runCatching {
-        rawQuery("PRAGMA table_info($table)", null).use { cursor ->
-            val name = cursor.getColumnIndex("name")
-            buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
-        }
-    }.getOrDefault(emptySet())
-
-    private fun Cursor.toJson(): JSONObject = JSONObject().also { row ->
-        for (index in 0 until columnCount) {
-            if (isNull(index)) continue
-            val value: Any = when (getType(index)) {
-                Cursor.FIELD_TYPE_INTEGER -> getLong(index)
-                Cursor.FIELD_TYPE_FLOAT -> getDouble(index)
-                Cursor.FIELD_TYPE_STRING -> getString(index).take(MAX_FIELD_CHARS)
-                else -> continue
-            }
-            row.put(getColumnName(index), value)
-        }
-    }
-
     private fun ok(tool: String, items: JSONArray, limit: Int): String = JSONObject()
         .put("ok", true)
         .put("tool", tool)
@@ -255,7 +203,6 @@ internal class AgentPrivateDatabaseTools(
     private companion object {
         val snapshotLock = Any()
         const val SNAPSHOT_PREFIX = "eta-private-data-"
-        const val MAX_FIELD_CHARS = 4_000
         const val DAY_MS = 24L * 60 * 60 * 1_000
         val CLOCK_DATABASE = DatabaseSource(
             "/data/user_de/{user}/com.coloros.alarmclock/databases/alarms.db",
@@ -272,5 +219,66 @@ internal class AgentPrivateDatabaseTools(
             256L * 1024 * 1024,
             "系统健康数据暂时不可访问",
         )
+    }
+}
+
+internal fun SQLiteDatabase.rows(
+    table: String,
+    columns: List<String>,
+    selection: String?,
+    selectionArgs: Array<String>? = null,
+    order: String,
+    limit: Int,
+): JSONArray {
+    val available = tableColumns(table)
+    val projection = columns.filter(available::contains)
+    return JSONArray().also { rows ->
+        query(table, projection.toTypedArray(), selection, selectionArgs, null, null, order, limit.toString()).use { cursor ->
+            while (cursor.moveToNext()) rows.put(cursor.toJson())
+        }
+    }
+}
+
+internal fun SQLiteDatabase.aggregate(table: String, query: String, cutoff: Long): LongArray? {
+    if (tableColumns(table).isEmpty()) return null
+    return runCatching {
+        rawQuery(query, arrayOf(cutoff.toString())).use { cursor ->
+            if (!cursor.moveToFirst()) null else longArrayOf(cursor.getLong(0), cursor.getLong(1))
+        }
+    }.getOrNull()
+}
+
+internal fun SQLiteDatabase.latestMeasurement(
+    table: String,
+    timeColumn: String,
+    valueColumn: String,
+    cutoff: Long,
+): Double? {
+    if (!hasColumns(table, setOf(timeColumn, valueColumn))) return null
+    return rawQuery(
+        "SELECT $valueColumn FROM $table WHERE $timeColumn>=? ORDER BY $timeColumn DESC LIMIT 1",
+        arrayOf(cutoff.toString()),
+    ).use { cursor -> if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getDouble(0) else null }
+}
+
+internal fun SQLiteDatabase.hasColumns(table: String, required: Set<String>): Boolean =
+    tableColumns(table).containsAll(required)
+
+internal fun SQLiteDatabase.tableColumns(table: String): Set<String> =
+    rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+        val name = cursor.getColumnIndex("name")
+        buildSet { while (cursor.moveToNext()) add(cursor.getString(name)) }
+    }
+
+internal fun Cursor.toJson(): JSONObject = JSONObject().also { row ->
+    for (index in 0 until columnCount) {
+        if (isNull(index)) continue
+        val value: Any = when (getType(index)) {
+            Cursor.FIELD_TYPE_INTEGER -> getLong(index)
+            Cursor.FIELD_TYPE_FLOAT -> getDouble(index)
+            Cursor.FIELD_TYPE_STRING -> getString(index).take(4_000)
+            else -> continue
+        }
+        row.put(getColumnName(index), value)
     }
 }

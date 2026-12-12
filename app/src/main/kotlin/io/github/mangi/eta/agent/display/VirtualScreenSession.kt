@@ -84,21 +84,51 @@ internal object VirtualScreenSession {
     private var focusedOwner: String? = null
 
     /**
-     * 灵屏数量不再设数字上限，改由内存把关。
-     *
-     * 每块屏常驻约 80MB（1440x3168 全尺寸采集缓冲 + 复用位图），
-     * 硬性限个数没有意义：内存够就多开，不够就拒绝，判据用 [hasMemoryForNewSession]。
+     * 灵屏多开由内存档位把关（ETA2-022）：档位决定最多几屏、默认分辨率、帧率上限，
+     * 可用内存再做二次把关。纯判据在 [VirtualScreenMemoryPolicy]，这里只负责读 meminfo。
      */
-    private const val MIN_FREE_MB_FOR_NEW_SESSION = 1200L
+    private fun memoryAdmission(existingCount: Int): VirtualScreenAdmission {
+        val lines = runCatching { java.io.File("/proc/meminfo").readLines() }.getOrDefault(emptyList())
+        return VirtualScreenMemoryPolicy.admitOrDefault(lines, existingCount)
+    }
 
-    /** 剩余内存够不够再开一块屏；读不到 meminfo 时按「够」处理，不拦正常流程。 */
-    private fun hasMemoryForNewSession(): Boolean = runCatching {
-        java.io.File("/proc/meminfo").useLines { lines ->
-            lines.firstOrNull { it.startsWith("MemAvailable:") }
-                ?.split(Regex("\\s+"))?.getOrNull(1)?.toLongOrNull()
-                ?.let { it / 1024 >= MIN_FREE_MB_FOR_NEW_SESSION } ?: true
+    /**
+     * 已关闭会话的轻量快照：回收空闲屏时保留 owner 与最后画面信息，
+     * 后面再调用可以据此恢复，不把上下文一起丢掉。最多留 [MAX_RETAINED] 条。
+     */
+    internal data class RetainedSnapshot(
+        val owner: String,
+        val display: VirtualDisplayInfo?,
+        val retainedAtMs: Long,
+    )
+
+    private val retained = LinkedHashMap<String, RetainedSnapshot>()
+
+    /** 回收快照最多保留条数；超出删最旧的。 */
+    private const val MAX_RETAINED = 6
+
+    /** 当前保留下来的会话快照（只读拷贝，供恢复入口取用）。 */
+    fun recentSnapshots(): List<RetainedSnapshot> = synchronized(lock) {
+        retained.values.toList()
+    }
+
+    /**
+     * 回收超过空闲时长、且没有活动租约的屏。返回被回收的 owner 列表。
+     * 被回收屏的会话信息先记入 [retained]，不随进程一起销毁。
+     */
+    fun reclaimIdleSessions(nowMs: Long, timeoutMinutes: Int): List<String> = synchronized(lock) {
+        val reclaimed = mutableListOf<String>()
+        sessions.values.toList().forEach { session ->
+            if (VirtualScreenReclaimPolicy.shouldReclaim(
+                    session.lastActiveAtMs, nowMs, session.runLease.isActive(), timeoutMinutes,
+                )
+            ) {
+                session.close()
+                reclaimed += session.owner
+            }
         }
-    }.getOrDefault(true)
+        reclaimed
+    }
 
     private val gestureIds = AtomicLong()
 
@@ -132,6 +162,9 @@ internal object VirtualScreenSession {
 
     /** 灵屏合成刷新率上限：再高对「Agent 读屏 + 人工接管」没有收益，只多耗电。 */
     private const val MAX_TARGET_HZ = 90
+
+    /** 空闲屏回收扫描周期：一分钟一次，低频不烧 CPU。 */
+    private const val RECLAIM_SWEEP_PERIOD_MS = 60_000L
 
     /** 可用的刷新率档位，从高到低匹配设备能力。 */
     private val REFRESH_TIERS = listOf(MAX_TARGET_HZ, 60)
@@ -175,6 +208,34 @@ internal object VirtualScreenSession {
 
     private val cleanup = Executors.newSingleThreadExecutor { r ->
         Thread(r, "eta-display-cleanup").apply { isDaemon = true }
+    }
+
+    /** 空闲屏低频回收：有屏时每分钟扫一次；没屏不调度，避免空转耗电。 */
+    private val reclaimTimer = Executors.newSingleThreadScheduledExecutor { r ->
+        Thread(r, "eta-display-reclaim").apply { isDaemon = true }
+    }
+    private val reclaimScheduled = AtomicBoolean(false)
+    private var reclaimFuture: java.util.concurrent.ScheduledFuture<*>? = null
+
+    private fun scheduleReclaimSweep() = synchronized(lock) {
+        if (reclaimScheduled.get() || sessions.isEmpty()) return
+        reclaimScheduled.set(true)
+        reclaimFuture = reclaimTimer.scheduleAtFixedRate(
+            {
+                runCatching {
+                    val timeout = runBlocking { SettingsDataStore.settings() }.virtualScreenIdleTimeoutMinutes
+                    reclaimIdleSessions(SystemClock.elapsedRealtime(), timeout)
+                    // 屏都回收完了就取消后续调度，不再空转。
+                    if (sessions.isEmpty()) {
+                        reclaimFuture?.cancel(false)
+                        reclaimScheduled.set(false)
+                    }
+                }
+            },
+            RECLAIM_SWEEP_PERIOD_MS,
+            RECLAIM_SWEEP_PERIOD_MS,
+            TimeUnit.MILLISECONDS,
+        )
     }
 
     /** destroy 也可能阻塞；每个终止独立调度，不占 timer 或 Reader.close 的单线程队列。 */
@@ -303,6 +364,9 @@ internal object VirtualScreenSession {
             ),
         )
 
+        /** 最近一次活动时间（elapsedRealtime ms），空闲回收据此判断；0 表示尚未活动过。 */
+        @Volatile var lastActiveAtMs: Long = 0L
+
         /** timer/取消线程只 CAS 并提交一次；阻塞的 destroy 不阻止别的会话超时。 */
         fun abortTransport() {
             if (!closed.compareAndSet(false, true)) return
@@ -334,6 +398,9 @@ internal object VirtualScreenSession {
                 cancellationTargets.remove(owner, this)
                 // 迟到的旧 helper 退出/timeout 只释放旧 UUID 的资源，不改同 owner 的新屏。
                 if (sessions[owner] === this) {
+                    // 先留一份轻量快照：回收 / 退出后还能按 owner 恢复，不把画面信息一起丢掉。
+                    retained[owner] = RetainedSnapshot(owner, viewer.value.display, SystemClock.elapsedRealtime())
+                    while (retained.size > MAX_RETAINED) retained.remove(retained.keys.first())
                     sessions.remove(owner)
                     if (focusedOwner == owner) focusedOwner = sessions.keys.lastOrNull()
                     viewerState.value = focusedOwner?.let { sessions[it]?.viewer?.value }
@@ -377,9 +444,11 @@ internal object VirtualScreenSession {
             check(!current.closed.get()) { "DISPLAY_GONE" }
             checkAdmission(current.admissionEpoch)
             sessions[current.owner] = current
+            retained.remove(current.owner)
             cancellationTargets[current.owner] = current
             checkAdmission(current.admissionEpoch)
             if (focusedOwner == current.owner) viewerState.value = current.viewer.value else focus(current)
+            scheduleReclaimSweep()
         } catch (failure: Exception) {
             current.close()
             throw failure
@@ -409,6 +478,21 @@ internal object VirtualScreenSession {
     fun isActive(owner: String): Boolean = synchronized(lock) {
         sessions[owner]?.let { !it.closed.get() && it.process.isAlive } == true
     }
+
+    /** 定向单测用：空闲回收扫描是否已挂起。 */
+    internal fun reclaimScheduled(): Boolean = reclaimScheduled.get()
+
+    /** 定向单测用：复位回收扫描调度状态，避免用例之间串状态。 */
+    internal fun resetReclaimSweepForTest() {
+        synchronized(lock) {
+            reclaimFuture?.cancel(false)
+            reclaimFuture = null
+            reclaimScheduled.set(false)
+        }
+    }
+
+    /** 取某归属方回收前保留的快照（可恢复入口）；没有返回 null。 */
+    fun retainedSnapshot(owner: String): RetainedSnapshot? = synchronized(lock) { retained[owner] }
 
     private fun mainScreenWidth(context: android.content.Context): Int =
         context.resources.displayMetrics.widthPixels
@@ -449,6 +533,7 @@ internal object VirtualScreenSession {
         if (current != null) {
             val acquired = current.runLease.acquire(runId)
             if (acquired) {
+                current.lastActiveAtMs = SystemClock.elapsedRealtime()
                 // 只有当前没有可用的聚焦会话时才切画面。
                 // 早前这里无条件 focus：B 会话一开跑就把 A 的浮窗画面顶掉，
                 // 用户看到的是 B 的屏、A 的操作却在 A 的屏生效 —— 就是「串台」。
@@ -462,19 +547,18 @@ internal object VirtualScreenSession {
             }
             return@synchronized acquired
         }
-        // 数量不设限，只看内存：够就再开一块，不够就明确告诉调用方，而不是悄悄关掉别人的屏。
-        if (hasMemoryForNewSession()) return@synchronized true
+        // 内存档位把关：够就再开一块；撞了屏数上限时先回收一轮无租约的空闲屏再判；
+        // 可用内存不足则明确拒绝，不硬抢别人正在用的屏。
+        val settings = runBlocking { SettingsDataStore.settings() }
+        var admission = memoryAdmission(sessions.size)
+        if (admission.denied && admission.reason == VirtualScreenMemoryPolicy.REASON_SESSION_LIMIT) {
+            reclaimIdleSessions(SystemClock.elapsedRealtime(), settings.virtualScreenIdleTimeoutMinutes)
+            admission = memoryAdmission(sessions.size)
+        }
+        if (admission.allowed) return@synchronized true
         VscrDiag.line(
             "灵屏 内存不足，拒绝新建 现有=" + sessions.size +
-                " 可用=" + runCatching {
-                    java.io.File("/proc/meminfo").useLines { l ->
-                        l.firstOrNull { it.startsWith("MemAvailable:") }?.split(Regex("\\s+"))?.getOrNull(1)
-                    }
-                }.getOrNull() + "kB"
-        )
-        val holder = sessions.values.firstOrNull { it.owner != owner }
-        VscrDiag.line(
-            "灵屏占用 busy holder=" + (holder?.owner?.take(8) ?: "无") + " 请求=" + owner.take(8)
+                " 档位=" + admission.tier.name + " 原因=" + admission.reason
         )
         false
     }
@@ -482,6 +566,7 @@ internal object VirtualScreenSession {
     fun releaseRun(owner: String, runId: String, retain: Boolean, cancelled: Boolean = false) = synchronized(lock) {
         val current = sessions[owner] ?: return@synchronized
         if (!current.runLease.release(runId, retain)) return@synchronized
+        current.lastActiveAtMs = SystemClock.elapsedRealtime()
         current.viewer.update { it.finishRun(runId, retain, cancelled) }
         publish(current)
         if (!retain) current.close() else updateIdleTimeout(owner)
@@ -553,6 +638,7 @@ internal object VirtualScreenSession {
 
     fun recordOperation(owner: String, runId: String?, name: String, success: Boolean, manual: Boolean = false) {
         val current = synchronized(lock) { sessions[owner]?.takeIf { !it.closed.get() } } ?: return
+        current.lastActiveAtMs = SystemClock.elapsedRealtime()
         val operation = VirtualScreenOperation(operationIds.incrementAndGet(), name, System.currentTimeMillis(), success, manual)
         current.viewer.update {
             if (runId != null && it.activeRunId != runId) it else it.record(operation)
@@ -597,18 +683,41 @@ internal object VirtualScreenSession {
                     stale.close()
                 }
                 require(sessions[owner] == null) { "DISPLAY_ALREADY_ACTIVE" }
-                if (!hasMemoryForNewSession()) {
-                    VscrDiag.line("灵屏 内存不足，拒绝建屏 现有=" + sessions.size)
-                    error("INSUFFICIENT_MEMORY")
+                // 内存档位把关：先按现有屏数判，撞了屏数上限就回收一轮无租约的空闲屏再判。
+                var admission = memoryAdmission(sessions.size)
+                if (admission.denied && admission.reason == VirtualScreenMemoryPolicy.REASON_SESSION_LIMIT) {
+                    reclaimIdleSessions(SystemClock.elapsedRealtime(), settings.virtualScreenIdleTimeoutMinutes)
+                    admission = memoryAdmission(sessions.size)
+                }
+                if (admission.denied) {
+                    VscrDiag.line("灵屏 拒绝建屏 现有=" + sessions.size +
+                        " 档位=" + admission.tier.name + " 原因=" + admission.reason)
+                    val code = if (admission.reason == VirtualScreenMemoryPolicy.REASON_SESSION_LIMIT) {
+                        "SCREEN_LIMIT_REACHED"
+                    } else {
+                        "INSUFFICIENT_MEMORY"
+                    }
+                    error(code)
                 }
                 val allowOff = args.optBoolean("allowScreenOff", false)
                 require(!allowOff || settings.virtualScreenOffEnabled) { "SCREEN_OFF_PERMISSION_REQUIRED" }
+                val tier = admission.tier
                 val profile = VirtualScreenProfile.from(context)
-                var width = bounded(args, "width", 320, VirtualScreenProfile.MAX_WIDTH, profile.width)
-                var height = bounded(args, "height", 480, VirtualScreenProfile.MAX_HEIGHT, profile.height)
+                // 回收后再开屏：沿用快照里的画面尺寸/密度作为基线，不当成全新会话。
+                val restored = retained[owner]
+                val restoredDisplay = restored?.display
+                // 横屏设备：档位默认宽高按方向调换，不再一律用竖屏尺寸。
+                val landscape = mainScreenWidth(context) > mainScreenHeight(context)
+                val defaultWidth = if (landscape) tier.defaultHeight else tier.defaultWidth
+                val defaultHeight = if (landscape) tier.defaultWidth else tier.defaultHeight
+                var width = bounded(args, "width", 320, VirtualScreenProfile.MAX_WIDTH,
+                    restoredDisplay?.width ?: defaultWidth)
+                var height = bounded(args, "height", 480, VirtualScreenProfile.MAX_HEIGHT,
+                    restoredDisplay?.height ?: defaultHeight)
                 // JPEG 质量固定 100 后，原生 1440x3168 单帧编码要几百毫秒，回落管线直接黑屏。
                 // 统一把长边压到 1760 以内：q100 下编码 ~120ms，3fps 能跑满，文字依旧清晰。
-                var density = bounded(args, "density", 120, VirtualScreenProfile.MAX_DENSITY, profile.density)
+                var density = bounded(args, "density", 120, VirtualScreenProfile.MAX_DENSITY,
+                    restoredDisplay?.density ?: profile.density)
                 val longSide = maxOf(width, height)
                 if (longSide > MAX_ENCODE_LONG_SIDE) {
                     val scale = MAX_ENCODE_LONG_SIDE.toFloat() / longSide
@@ -634,26 +743,36 @@ internal object VirtualScreenSession {
                     "CLASSPATH=${quote(apk)} app_process /system/bin io.github.mangi.eta.agent.display.RootDisplayCommandMain"
                 ).start()
                 VscrDiag.line("helper 进程已创建")
-                Thread {
-                    runCatching {
-                        // 持续排空，同时把诊断文本留给 HelperExitLog；它只收短行，
-                        // 超长行与疑似 base64 数据一律丢弃，不会带出画面或私有数据。
-                        process.errorStream.bufferedReader().use { reader ->
-                            while (true) {
-                                val line = reader.readLine() ?: break
-                                HelperExitLog.stderr(line)
-                                VscrDiag.line("helper stderr: " + line)
+                val current: Session = run {
+                    try {
+                        Thread {
+                            runCatching {
+                                // 持续排空，同时把诊断文本留给 HelperExitLog；它只收短行，
+                                // 超长行与疑似 base64 数据一律丢弃，不会带出画面或私有数据。
+                                process.errorStream.bufferedReader().use { reader ->
+                                    while (true) {
+                                        val line = reader.readLine() ?: break
+                                        HelperExitLog.stderr(line)
+                                        VscrDiag.line("helper stderr: " + line)
+                                    }
+                                }
                             }
-                        }
+                        }.apply { isDaemon = true; start() }
+                        val input = process.outputStream.bufferedWriter()
+                        val output = process.inputStream.bufferedReader()
+                        val session = Session(
+                            context.applicationContext, owner, process, input, output, width, height, allowOff, runId,
+                            admissionEpoch = admissionEpoch,
+                        )
+                        attachSession(session)
+                        session
+                    } catch (failure: Exception) {
+                        // 流创建 / 挂表中途失败：进程不能留在后台当孤儿。挂表成功后由 close() 负责终止。
+                        runCatching { process.destroyForcibly() }
+                        throw failure
                     }
-                }.apply { isDaemon = true; start() }
-                val input = process.outputStream.bufferedWriter()
-                val output = process.inputStream.bufferedReader()
-                val current = Session(
-                    context.applicationContext, owner, process, input, output, width, height, allowOff, runId,
-                    admissionEpoch = admissionEpoch,
-                )
-                attachSession(current)
+                }
+                current.lastActiveAtMs = SystemClock.elapsedRealtime()
                 VirtualScreenWakeLock.opened(context, current.id, settings.virtualScreenKeepScreenOn)
                 Thread {
                     val exitCode = runCatching { process.waitFor() }.getOrDefault(-1)
@@ -687,9 +806,9 @@ internal object VirtualScreenSession {
                             .put("selfPackage", context.packageName)
                             .put("surfaceToken", VirtualScreenHostSurfaces.token)
                             .put("idleTimeoutMinutes", settings.virtualScreenIdleTimeoutMinutes)
-                            // 虚拟屏自身的合成刷新率：按设备实际支持的最高档取（≤90Hz），
+                            // 虚拟屏自身的合成刷新率：按设备实际支持的最高档取，再被内存档位压住；
                             // 与出帧档位无关（档位只决定往 App 传图的频率）。
-                            .put("refreshRate", targetRefreshHz())
+                            .put("refreshRate", targetRefreshHz().coerceAtMost(tier.refreshHzCap))
                             .put("frameIntervalMs", READ_SCREEN_INTERVAL_MS)
                             .put("jpegQuality", READ_SCREEN_QUALITY)
                             .put("watchMode", watchProfile != null)
@@ -776,6 +895,7 @@ internal object VirtualScreenSession {
                 }
             }
             if (action !in setOf("observe", "probe")) {
+                current.lastActiveAtMs = SystemClock.elapsedRealtime()
                 current.viewer.update { it.copy(lastAction = action) }
                 publish(current)
             }

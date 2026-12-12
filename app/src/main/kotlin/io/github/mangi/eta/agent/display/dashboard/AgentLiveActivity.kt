@@ -7,7 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
@@ -195,7 +195,7 @@ internal object AgentLiveActivityBridge {
                 requestCode(spec, live),
                 Intent(app, AgentLiveActionReceiver::class.java)
                     .setAction(ACTION_ACTION)
-                    .setData(Uri.parse("$SCHEME://action/${spec.token}/${live.kind.name.lowercase()}"))
+                    .setData("$SCHEME://action/${spec.token}/${live.kind.name.lowercase()}".toUri())
                     .putExtra(EXTRA_TOKEN, spec.token)
                     .putExtra(EXTRA_KIND, live.kind.name)
                     .putExtra(EXTRA_RUN_ID, spec.runId)
@@ -246,7 +246,7 @@ internal object AgentLiveActivityBridge {
     private fun confirmIntent(app: Context, spec: AgentLiveSpec): Intent =
         Intent(app, AgentConfirmActivity::class.java)
             .setAction(ACTION_OPEN_CONFIRM)
-            .setData(Uri.parse("$SCHEME://confirm/${spec.token}"))
+            .setData("$SCHEME://confirm/${spec.token}".toUri())
             .putExtra(AgentConfirmActivity.EXTRA_TOKEN, spec.token)
             .putExtra(AgentConfirmActivity.EXTRA_TITLE, spec.confirm?.title ?: spec.title)
             .putExtra(AgentConfirmActivity.EXTRA_RISK, spec.confirm?.risk?.name.orEmpty())
@@ -257,7 +257,7 @@ internal object AgentLiveActivityBridge {
     private fun takeoverIntent(app: Context, spec: AgentLiveSpec): Intent =
         Intent(app, AgentLiveActionReceiver::class.java)
             .setAction(ACTION_TAKEOVER)
-            .setData(Uri.parse("$SCHEME://takeover/${spec.token}"))
+            .setData("$SCHEME://takeover/${spec.token}".toUri())
             .putExtra(EXTRA_TOKEN, spec.token)
             .putExtra(EXTRA_RUN_ID, spec.runId)
             .putExtra(EXTRA_CONVERSATION, spec.conversationKey)
@@ -269,7 +269,7 @@ internal object AgentLiveActivityBridge {
             requestCode(spec, LiveAction(LiveActionKind.STOP, "")),
             Intent(app, AgentLiveActionReceiver::class.java)
                 .setAction(ACTION_DISMISS)
-                .setData(Uri.parse("$SCHEME://dismiss/${spec.token}"))
+                .setData("$SCHEME://dismiss/${spec.token}".toUri())
                 .putExtra(EXTRA_TOKEN, spec.token)
                 .putExtra(EXTRA_RUN_ID, spec.runId)
                 .putExtra(EXTRA_REASON, "swipe"),

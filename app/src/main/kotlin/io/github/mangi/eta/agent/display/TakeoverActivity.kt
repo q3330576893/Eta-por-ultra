@@ -418,11 +418,9 @@ internal class TakeoverActivity : ComponentActivity() {
 
     /** 读取本机真实屏幕圆角（API 31+ 的 RoundedCorner），拿不到按 33dp 兜底。 */
     private fun screenCornerRadiusPx(): Float {
-        if (android.os.Build.VERSION.SDK_INT >= 31) {
-            runCatching {
-                display?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius
-            }.getOrNull()?.let { if (it > 0) return it.toFloat() }
-        }
+        runCatching {
+            display?.getRoundedCorner(android.view.RoundedCorner.POSITION_TOP_LEFT)?.radius
+        }.getOrNull()?.let { if (it > 0) return it.toFloat() }
         return 33f * resources.displayMetrics.density
     }
 
