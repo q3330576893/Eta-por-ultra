@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -190,7 +190,7 @@ internal class ReleaseIdentityActions(private val context: Context) {
     /** 与 SettingsScreen 关于页同款 ACTION_VIEW；无浏览器时由调用方 Toast 提示，不抛出。 */
     fun openReleasePage(onFailure: (String) -> Unit) {
         runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(PUBLIC_RELEASE_PAGE_URL)))
+            context.startActivity(Intent(Intent.ACTION_VIEW, PUBLIC_RELEASE_PAGE_URL.toUri()))
         }.onFailure { error -> onFailure(error.message ?: error.javaClass.simpleName) }
     }
 }

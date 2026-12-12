@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -178,7 +179,7 @@ internal fun LinuxEnvironmentScreen(
     }
     var capabilityChecking by remember(appContext, selectedDistribution, backend) { mutableStateOf(true) }
     var apkAnalysisProgress by remember { mutableStateOf<ApkAnalysisInstallProgress?>(null) }
-    var probeToken by remember { mutableStateOf(0) }
+    var probeToken by remember { mutableIntStateOf(0) }
     var uninstallTarget by remember { mutableStateOf<InstallTarget?>(null) }
     // profileReady / apkAnalysisReady 进 key：装完或卸完立刻重测，别让能力检测停在旧结果。
     LaunchedEffect(

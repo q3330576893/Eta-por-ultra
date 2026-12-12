@@ -370,12 +370,12 @@ private fun UserMessageBubble(
     assistantOverlay: Boolean,
     actionsEnabled: Boolean,
     isEditing: Boolean,
+    modifier: Modifier = Modifier,
     mutationActionsEnabled: Boolean = actionsEnabled,
     showMessageTime: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     onFork: (() -> Unit)? = null,
-    modifier: Modifier = Modifier,
 ) {
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current
@@ -778,6 +778,7 @@ private fun ContextCompactionMarker(
 @Composable
 private fun AgentMessageBlock(
     message: AgentMessageUi,
+    modifier: Modifier = Modifier,
     allowSpeech: Boolean = false,
     assistantOverlay: Boolean = false,
     retainedStreamingState: StreamingMarkdownState?,
@@ -795,7 +796,6 @@ private fun AgentMessageBlock(
     onSelectCandidate: (Int) -> Unit = {},
     onFork: (() -> Unit)? = null,
     showMessageTime: Boolean,
-    modifier: Modifier = Modifier,
 ) {
     @Suppress("DEPRECATION")
     val clipboardManager = LocalClipboardManager.current

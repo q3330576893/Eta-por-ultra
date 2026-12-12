@@ -6,7 +6,7 @@ import android.content.MutableContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Handler
 import android.os.Looper
 import android.util.Base64
@@ -1007,7 +1007,7 @@ internal object AgentBrowserSession {
             .take(160)
 
     private fun hostOf(url: String): String =
-        runCatching { Uri.parse(url).host.orEmpty() }.getOrDefault("")
+        runCatching { url.toUri().host.orEmpty() }.getOrDefault("")
 
     private fun setNavigationErrorOnMain(code: String, message: String) {
         navigationGeneration.incrementAndGet()

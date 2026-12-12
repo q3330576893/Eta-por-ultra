@@ -154,6 +154,7 @@ private val SpeedCapsuleMinWidth = 72.dp
 @Composable
 internal fun AgentChatInputBar(
     input: String,
+    modifier: Modifier = Modifier,
     /** 草稿键（会话 id）：未发送的输入按它单独存，切走再回来文字还在。 */
     draftKey: String? = null,
     modelPickerState: AgentModelPickerUiState,
@@ -216,7 +217,6 @@ internal fun AgentChatInputBar(
     toolAccess: ToolAccessUiState,
     onRefreshToolAccess: () -> Unit,
     onToggleTool: (ToolToggleItem, Boolean) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current

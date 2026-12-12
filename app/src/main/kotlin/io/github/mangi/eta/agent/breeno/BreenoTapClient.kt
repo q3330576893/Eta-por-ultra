@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.core.net.toUri
 import android.util.Log
 import io.github.mangi.eta.agent.runtime.AgentAppContext
 import kotlinx.coroutines.async
@@ -83,7 +84,7 @@ internal object BreenoTapClient {
         val launched = runCatching { context.startActivity(processText) }.isSuccess
         if (launched) return
         val deeplink = Intent(Intent.ACTION_VIEW).apply {
-            data = Uri.parse("$DEEPLINK_BASE?input_text=${Uri.encode(prompt)}")
+            data = "$DEEPLINK_BASE?input_text=${Uri.encode(prompt)}".toUri()
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         context.startActivity(deeplink)

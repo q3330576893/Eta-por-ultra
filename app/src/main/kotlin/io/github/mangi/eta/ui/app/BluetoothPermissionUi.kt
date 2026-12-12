@@ -5,7 +5,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -75,7 +75,7 @@ private fun hasBluetoothConnectionPermission(context: Context): Boolean =
 private fun openBluetoothPermissionSettings(context: Context) {
     try {
         context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
         )
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, R.string.permission_bluetooth_settings_unavailable, Toast.LENGTH_LONG).show()

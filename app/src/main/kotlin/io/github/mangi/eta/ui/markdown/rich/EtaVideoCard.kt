@@ -8,7 +8,7 @@ import android.media.AudioAttributes
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.PlaybackParams
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.MediaStore
 import android.view.Surface
 import android.view.TextureView
@@ -1342,14 +1342,14 @@ private fun configureMediaPlayerSource(
     when {
         trimmed.startsWith("/") -> player.setDataSource(trimmed)
         lower.startsWith("file://") || lower.startsWith("content://") -> {
-            player.setDataSource(context, Uri.parse(trimmed))
+            player.setDataSource(context, trimmed.toUri())
         }
         else -> {
             val headers = buildMap {
                 put("User-Agent", VIDEO_USER_AGENT)
                 if (!referer.isNullOrBlank()) put("Referer", referer)
             }
-            player.setDataSource(context, Uri.parse(trimmed), headers)
+            player.setDataSource(context, trimmed.toUri(), headers)
         }
     }
 }
@@ -1363,7 +1363,7 @@ private fun isLocalVideoSource(source: String): Boolean {
 private fun cleanLocalPath(raw: String): String {
     val trimmed = raw.trim()
     return if (trimmed.lowercase(Locale.ROOT).startsWith("file://")) {
-        Uri.parse(trimmed).path ?: trimmed.removePrefix("file://")
+        trimmed.toUri().path ?: trimmed.removePrefix("file://")
     } else {
         trimmed
     }
@@ -1469,7 +1469,7 @@ private fun openVideoExternally(
     val appContext = context.applicationContext
     val resolved = resolvedLocalSource ?: cleanLocalPath(target)
     val contentUri = if (resolved.lowercase(Locale.ROOT).startsWith("content://")) {
-        Uri.parse(resolved)
+        resolved.toUri()
     } else {
         val file = File(resolved)
         if (!file.isFile) return
@@ -1509,7 +1509,7 @@ private fun probeLocalVideoMetadata(context: Context, source: String): LocalVide
                 retriever.setDataSource(path)
             }
             trimmed.lowercase(Locale.ROOT).startsWith("content://") -> {
-                retriever.setDataSource(context, Uri.parse(trimmed))
+                retriever.setDataSource(context, trimmed.toUri())
             }
             else -> return null
         }

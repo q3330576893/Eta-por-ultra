@@ -3,7 +3,7 @@ package io.github.mangi.eta.agent.quickactions
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
@@ -571,7 +571,7 @@ internal object LifeActionExecutor {
         }
 
         override fun openNavigation(uri: String): Boolean = try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+            val intent = Intent(Intent.ACTION_VIEW, uri.toUri())
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             appContext.startActivity(intent)
             true

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,7 +68,7 @@ internal fun DiagnosticsPatrolScreen(onBack: () -> Unit) {
     var showKeepDialog by remember { mutableStateOf(false) }
     var keepInput by remember { mutableStateOf("") }
     var reports by remember { mutableStateOf<List<File>>(emptyList()) }
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     var viewingName by remember { mutableStateOf<String?>(null) }
     var viewingText by remember { mutableStateOf("") }
     var rules by remember { mutableStateOf<List<DiagnosticsPatrolRules.Rule>>(emptyList()) }

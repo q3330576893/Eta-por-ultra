@@ -1,7 +1,7 @@
 package io.github.mangi.eta.ui.screens.terminal
 
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Environment
 import android.provider.Settings
 import android.text.format.Formatter
@@ -158,7 +158,7 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     onClick = {
                         try {
                             accessLauncher.launch(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                                Uri.parse("package:${context.packageName}")))
+                                "package:${context.packageName}".toUri()))
                         } catch (_: android.content.ActivityNotFoundException) {
                             message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
                         }

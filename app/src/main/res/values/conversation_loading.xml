@@ -4,5 +4,4 @@
     <string name="conversation_load_failed">会话加载失败</string>
     <string name="conversation_retry_load">重试</string>
     <string name="conversation_retry_earlier_messages">加载失败，点击重试</string>
-    <string name="conversation_load_turn_start">请向上翻到这一轮的用户提问后再操作</string>
 </resources>

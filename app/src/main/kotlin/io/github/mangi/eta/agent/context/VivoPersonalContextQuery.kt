@@ -1,6 +1,6 @@
 package io.github.mangi.eta.agent.context
 
-import android.net.Uri
+import androidx.core.net.toUri
 import io.github.mangi.eta.agent.phone.PhoneOperation
 import io.github.mangi.eta.agent.phone.PhoneOperationFailure
 import io.github.mangi.eta.agent.phone.PhoneProviderAccess
@@ -53,7 +53,7 @@ internal class VivoPersonalContextQuery(
         val bounds = PersonalContextTimeUnit.MILLISECONDS.toBounds(start, end)
         bounds.startInclusive?.let { clauses += "${source.time} >= ?"; values += it.toString() }
         bounds.endExclusive?.let { clauses += "${source.time} < ?"; values += it.toString() }
-        val uri = Uri.parse("content://$userId@com.provider.notes/${source.resource}")
+        val uri = "content://$userId@com.provider.notes/${source.resource}".toUri()
         // 强制确认全部保护字段；缺列时不能去掉筛选条件重试。
         access.query(uri, source.required.toTypedArray(), "0", null, null)?.use { probe ->
             if (source.required.any { probe.getColumnIndex(it) < 0 })

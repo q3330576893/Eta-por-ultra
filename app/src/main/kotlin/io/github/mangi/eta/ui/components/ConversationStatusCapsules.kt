@@ -59,9 +59,9 @@ private val ProfileFullBudget = FullProfileCapsuleWidth
 internal fun ConversationStatusCapsules(
     model: AgentModelOptionUi?,
     onOpenWorkspace: () -> Unit,
+    modifier: Modifier = Modifier,
     workspaceActive: Boolean = false,
     onCloseWorkspace: () -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     BoxWithConstraints(modifier) {

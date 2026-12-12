@@ -80,11 +80,11 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 internal fun AgentWorkProcess(
     id: String,
     messages: List<AgentChatMessageUi>,
+    modifier: Modifier = Modifier,
     assistantOverlay: Boolean = false,
     onOpenBrowser: () -> Unit,
     currentBrowserMessageId: String?,
     retainedStreamingStates: Map<String, StreamingMarkdownState>,
-    modifier: Modifier = Modifier,
     active: Boolean = false,
     revealMessageId: String? = null,
 ) {

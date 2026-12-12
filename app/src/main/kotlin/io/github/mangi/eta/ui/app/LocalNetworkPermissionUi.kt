@@ -4,7 +4,7 @@ import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,7 +78,7 @@ internal fun rememberLocalNetworkPermissionRequest(onResult: () -> Unit): () -> 
 private fun openLocalNetworkPermissionSettings(context: Context) {
     try {
         context.startActivity(
-            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:${context.packageName}".toUri()),
         )
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, R.string.permission_local_network_settings_unavailable, Toast.LENGTH_LONG).show()

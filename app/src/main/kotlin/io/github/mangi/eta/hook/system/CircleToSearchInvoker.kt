@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.system
 
+import android.annotation.SuppressLint
 import io.github.mangi.eta.core.HookSupport
 import io.github.mangi.eta.core.ModuleConfig
 import io.github.mangi.eta.core.ModuleLogger
@@ -90,7 +91,11 @@ internal object CircleToSearchInvoker {
     private fun resolveGetServiceMethod(): Method? {
         getServiceMethod?.let { return it }
         return runCatching {
-            Class.forName("android.os.ServiceManager")
+            // 理由：圈搜服务的 binder 只能反射 ServiceManager.getService 取得，属于隐藏系统接口。
+            @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
+            val serviceManagerClass = Class.forName("android.os.ServiceManager")
+            @SuppressLint("DiscouragedPrivateApi")
+            serviceManagerClass
                 .getDeclaredMethod("getService", String::class.java)
                 .apply { isAccessible = true }
         }.getOrNull()?.also { getServiceMethod = it }
@@ -99,7 +104,10 @@ internal object CircleToSearchInvoker {
     private fun resolveAsInterfaceMethod(): Method? {
         asInterfaceMethod?.let { return it }
         return runCatching {
-            Class.forName("android.app.contextualsearch.IContextualSearchManager\$Stub")
+            // 理由：IContextualSearchManager.Stub 是隐藏 AIDL 桩，公开 SDK 没有 asInterface 入口。
+            @SuppressLint("PrivateApi")
+            val stubClass = Class.forName("android.app.contextualsearch.IContextualSearchManager\$Stub")
+            stubClass
                 .getDeclaredMethod("asInterface", IBinder::class.java)
                 .apply { isAccessible = true }
         }.getOrNull()?.also { asInterfaceMethod = it }
@@ -108,10 +116,13 @@ internal object CircleToSearchInvoker {
     private fun resolveStartContextualSearchMethod(): StartContextualSearchMethod? {
         startContextualSearchMethod?.let { return it }
         val serviceClass = runCatching {
+            // 理由：IContextualSearchManager 与 ContextualSearchConfig 都是隐藏系统类，启动圈搜只能反射其方法。
+            @SuppressLint("PrivateApi")
             Class.forName("android.app.contextualsearch.IContextualSearchManager")
         }.getOrNull() ?: return null
 
         val withConfig = runCatching {
+            @SuppressLint("PrivateApi")
             val configClass = Class.forName("android.app.contextualsearch.ContextualSearchConfig")
             serviceClass.getDeclaredMethod(
                 "startContextualSearch",

@@ -3,11 +3,12 @@ package io.github.mangi.eta.ui.screens.selfcheck
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import android.provider.Settings as AndroidSettings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -81,7 +82,7 @@ internal fun FeatureSelfCheckScreen(onBack: () -> Unit) {
     val context = LocalContext.current.applicationContext
     var report by remember { mutableStateOf<SelfCheckReport?>(null) }
     var textStoreItem by remember { mutableStateOf<SelfCheckItem?>(null) }
-    var round by remember { mutableStateOf(0) }
+    var round by remember { mutableIntStateOf(0) }
     // 两组各自可折叠；进页面就展开，避免看起来像「什么都没检测」。
     var showPermissions by remember { mutableStateOf(true) }
     var showStorage by remember { mutableStateOf(true) }
@@ -211,16 +212,16 @@ internal fun FeatureSelfCheckScreen(onBack: () -> Unit) {
 private fun openUri(context: Context, uri: String) {
     val intent = when {
         uri.startsWith("package:") ->
-            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse(uri))
+            Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, uri.toUri())
         uri == "accessibility:" -> Intent(AndroidSettings.ACTION_ACCESSIBILITY_SETTINGS)
         uri == "battery:" -> Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
         uri == "alarm:" ->
             Intent(
                 AndroidSettings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                Uri.parse("package:${context.packageName}"),
+                "package:${context.packageName}".toUri(),
             )
         uri == "listener:" -> Intent(AndroidSettings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-        else -> Intent(Intent.ACTION_VIEW, Uri.parse(uri))
+        else -> Intent(Intent.ACTION_VIEW, uri.toUri())
     }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { context.startActivity(intent) }.onFailure {
         android.widget.Toast.makeText(
@@ -337,11 +338,7 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
         for (name in names) {
             val mode = runCatching {
                 @Suppress("DEPRECATION")
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
-                    manager.unsafeCheckOpNoThrow(name, android.os.Process.myUid(), pkg)
-                } else {
-                    manager.checkOpNoThrow(name, android.os.Process.myUid(), pkg)
-                }
+                manager.unsafeCheckOpNoThrow(name, android.os.Process.myUid(), pkg)
             }.getOrNull() ?: continue
             if (mode != android.app.AppOpsManager.MODE_DEFAULT) return mode
         }
@@ -350,13 +347,9 @@ private suspend fun runSelfCheck(context: Context, probeRoot: Boolean): SelfChec
     // 实测：ColorOS 上这个 op 名是 android:background_start_activity；
     // android:start_activity_from_background 会报 Unknown operation，所以只留实测可用的那个。
     val popupMode = opMode("android:background_start_activity")
-    val exactAlarmOk = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-        runCatching {
-            context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true
-        }.getOrDefault(false)
-    } else {
-        true
-    }
+    val exactAlarmOk = runCatching {
+        context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == true
+    }.getOrDefault(false)
 
     val permissions = listOf(
         SelfCheckItem(

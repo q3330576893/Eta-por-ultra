@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.system
 
+import android.annotation.SuppressLint
 import io.github.mangi.eta.core.HookSupport
 import io.github.mangi.eta.core.HookInstallation
 import io.github.mangi.eta.core.HookRegistrar
@@ -209,7 +210,10 @@ internal object ContextualSearchHooks {
 
     private fun isContextualSearchServiceAlive(): Boolean =
         runCatching {
+            // 理由：判断圈搜服务是否存活只能反射 ServiceManager.getService 取 binder，隐藏系统接口。
+            @SuppressLint("PrivateApi", "DiscouragedPrivateApi")
             val serviceManager = Class.forName("android.os.ServiceManager")
+            @SuppressLint("DiscouragedPrivateApi")
             val getService = serviceManager.getDeclaredMethod("getService", String::class.java)
             val binder = getService.invoke(null, ModuleConfig.CONTEXTUAL_SEARCH_SERVICE) as? IBinder
             binder?.isBinderAlive == true

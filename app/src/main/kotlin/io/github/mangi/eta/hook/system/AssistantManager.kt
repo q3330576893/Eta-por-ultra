@@ -1,5 +1,6 @@
 package io.github.mangi.eta.hook.system
 
+import android.annotation.SuppressLint
 import io.github.mangi.eta.core.HookSupport
 import io.github.mangi.eta.core.AssistantContextFlags
 import io.github.mangi.eta.core.HookInstallation
@@ -749,8 +750,12 @@ internal object AssistantManager {
         source: String,
         logFailures: Boolean
     ): Any? {
+        // 理由：语音交互服务 binder 只能经 ServiceManager.getService 反射取得；
+        // IVoiceInteractionManagerService.Stub.asInterface 也是隐藏 AIDL 桩，公开 API 拿不到。
         val binder = runCatching {
+            @SuppressLint("PrivateApi")
             val serviceManagerClass = Class.forName("android.os.ServiceManager")
+            @SuppressLint("DiscouragedPrivateApi")
             val getServiceMethod = serviceManagerClass.getDeclaredMethod("getService", String::class.java)
             getServiceMethod.invoke(null, ModuleConfig.VOICE_INTERACTION_SERVICE) as? IBinder
         }.getOrNull()
@@ -764,7 +769,9 @@ internal object AssistantManager {
         }
 
         return runCatching {
+            @SuppressLint("PrivateApi")
             val stubClass = Class.forName("com.android.internal.app.IVoiceInteractionManagerService\$Stub")
+            @SuppressLint("DiscouragedPrivateApi")
             val asInterfaceMethod = stubClass.getDeclaredMethod("asInterface", IBinder::class.java)
             asInterfaceMethod.invoke(null, binder)
         }.getOrElse { throwable ->
@@ -1011,12 +1018,15 @@ internal object AssistantManager {
             ) == binding.componentName
     }
 
+    // 理由：按用户读写 Settings.Secure 只有隐藏的 getStringForUser / putStringForUser 方法，
+    // 公开 Settings API 不带 userId 参数；hook 需要改非当前用户的默认助理绑定。
     private fun getSecureStringForUser(
         resolver: ContentResolver,
         key: String,
         userId: Int
     ): String? =
         runCatching {
+            @SuppressLint("DiscouragedPrivateApi")
             val method = Settings.Secure::class.java.getDeclaredMethod(
                 "getStringForUser",
                 ContentResolver::class.java,
@@ -1033,6 +1043,7 @@ internal object AssistantManager {
         userId: Int
     ): Boolean =
         runCatching {
+            @SuppressLint("DiscouragedPrivateApi")
             val method = Settings.Secure::class.java.getDeclaredMethod(
                 "putStringForUser",
                 ContentResolver::class.java,

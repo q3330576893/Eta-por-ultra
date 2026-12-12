@@ -4,8 +4,6 @@
   <string name="memory_sheet_percent">%1$d%%</string>
   <string name="memory_sheet_quick_clean">Clean now</string>
   <string name="memory_sheet_quick_cleaning">Cleaning…</string>
-  <string name="memory_sheet_quick_clean_done">Reclaimed %1$s and stopped %2$d compiler daemons</string>
-  <string name="memory_sheet_quick_clean_failed">Cleanup failed: root access required</string>
   <string name="memory_sheet_pressure_high">Memory is running low</string>
   <string name="memory_sheet_pressure_note">Cleanup only stops compiler daemons and reclaims the page cache. Foreground apps are left running.</string>
   <string name="memory_sheet_build_title">Build and compiler processes</string>
@@ -19,5 +17,4 @@
   <string name="memory_sheet_clean_ok">Stopped %1$d compiler daemons and dropped %2$d MB of page cache</string>
   <string name="memory_sheet_clean_none">No compiler daemons to stop (no Gradle / Kotlin daemons are running)</string>
   <string name="memory_sheet_clean_partial">Stopped %1$d processes; %2$d others could not be stopped due to permissions or SELinux restrictions</string>
-  <string name="memory_sheet_clean_metric_hint">The “Used” figure accounts for reclaimable memory, so dropping the page cache does not lower it. To reduce it, use “Free” next to a specific app to stop that app.</string>
 </resources>

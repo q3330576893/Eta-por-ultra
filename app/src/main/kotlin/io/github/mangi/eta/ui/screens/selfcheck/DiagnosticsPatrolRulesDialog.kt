@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -44,7 +45,7 @@ internal fun DiagnosticsPatrolRulesDialog(
 ) {
     val context = LocalContext.current.applicationContext
     var draft by remember { mutableStateOf<DiagnosticsPatrolRules.Rule?>(null) }
-    var editIndex by remember { mutableStateOf(-1) }
+    var editIndex by remember { mutableIntStateOf(-1) }
     var nameInput by remember { mutableStateOf("") }
     var patternsInput by remember { mutableStateOf("") }
     var pathInput by remember { mutableStateOf("") }

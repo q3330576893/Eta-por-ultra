@@ -1,6 +1,6 @@
 package io.github.mangi.eta.hook.breeno
 
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -181,7 +181,7 @@ internal object BreenoModelTap {
         val context = AgentAppContext.resolve() ?: return false
         return runCatching {
             context.contentResolver.call(
-                Uri.parse("content://$authority/tap"),
+                "content://$authority/tap".toUri(),
                 METHOD_TAP,
                 null,
                 Bundle().apply {
