@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.runtime.AgentMemoryGate
 import io.github.mangi.eta.core.EtaTrace
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 重任务（编译 / 构建 / 解包 / 长命令）互斥闸门。
@@ -12,8 +13,9 @@ import java.util.concurrent.TimeUnit
  * 1. 重命令同一时间只跑一个；
  * 2. 内存紧张（剩余 <1200MB）时不让重命令开跑，避免在峰值上再叠一个峰值；
  * 3. 一开始等不到槽位就**当场**给出"已排队"提示，而不是拖到超时才报错；
- * 4. 槽位用信号量管理：正常结束、异常中断都在 finally 里释放；再加一层残留自检，
- *    持锁线程已死或持锁超过 10 分钟时强制释放，避免"锁残留"把后续任务全堵死。
+ * 4. 槽位用信号量 + 持有令牌管理：正常结束、异常中断、残留自检三条路径都只释放一次。
+ *    残留自检（持锁线程已死或持锁超过 10 分钟）必须先 CAS 抢到令牌才能释放，
+ *    抢不到说明原线程正在正常收尾，由它自己释放，避免 Semaphore(1) 被放成 permits=2。
  * 轻命令（ls、cat、grep 之类）完全不受影响。
  */
 internal object HeavyCommandGate {
@@ -45,11 +47,14 @@ internal object HeavyCommandGate {
     /** 用信号量而不是可重入锁：信号量允许任意线程释放，残留时才能被兜底回收。 */
     private val slot = Semaphore(1, true)
 
+    /** 持有令牌：0 表示空闲。每次成功获取槽位都会自增，释放时必须 CAS 回 0。 */
+    private val ownerToken = AtomicLong(0L)
+
     @Volatile
     private var ownerThread: Thread? = null
 
     @Volatile
-    private var acquiredAt = 0L
+    private var acquiredAt: Long = 0L
 
     fun isHeavy(command: String): Boolean {
         val text = command.lowercase()
@@ -59,10 +64,14 @@ internal object HeavyCommandGate {
     /** 残留自检：持锁线程已死或持锁过久，就强制把槽位放回去。 */
     private fun releaseIfStale() {
         if (slot.availablePermits() > 0) return
+        val token = ownerToken.get()
+        if (token == 0L) return
         val owner = ownerThread
         val ownerGone = owner != null && !owner.isAlive
         val heldTooLong = acquiredAt > 0L && System.currentTimeMillis() - acquiredAt > STALE_HOLD_MS
         if (!ownerGone && !heldTooLong) return
+        // 先抢占令牌：抢不到说明原持有者正在正常收尾，交给它的 finally 释放。
+        if (!ownerToken.compareAndSet(token, 0L)) return
         ownerThread = null
         acquiredAt = 0L
         slot.release()
@@ -70,6 +79,14 @@ internal object HeavyCommandGate {
             "heavy.stale-release",
             "检测到重任务槽位残留（owner=${owner?.name.orEmpty()} 已死=$ownerGone 超时=$heldTooLong），已强制释放",
         )
+    }
+
+    /** 只释放自己那一次持有；令牌已被残留自检回收时直接返回，绝不重复 release。 */
+    private fun release(token: Long) {
+        if (!ownerToken.compareAndSet(token, 0L)) return
+        ownerThread = null
+        acquiredAt = 0L
+        slot.release()
     }
 
     fun <T> guarded(
@@ -109,16 +126,16 @@ internal object HeavyCommandGate {
             }
             if (tight) Thread.sleep(POLL_MS)
         }
+        // 先占令牌再公布 owner：残留自检看到令牌却看不到 owner/时间时会直接放行。
+        val token = ownerToken.incrementAndGet()
         ownerThread = Thread.currentThread()
         acquiredAt = System.currentTimeMillis()
         EtaTrace.log("heavy.start", command.take(80))
         return try {
             block()
         } finally {
-            // 正常结束和异常中断都走这里；槽位绝不留给自己以外的下一次调用。
-            ownerThread = null
-            acquiredAt = 0L
-            slot.release()
+            // 正常结束、异常中断、协作取消都只走这一次释放。
+            release(token)
             EtaTrace.log("heavy.end", command.take(80))
         }
     }
