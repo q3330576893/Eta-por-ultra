@@ -6,6 +6,7 @@ import android.os.BatteryManager
 import android.os.Build
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.display.HelperExitLog
+import io.github.mangi.eta.agent.mcp.server.EtaMcpServerHost
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import java.io.ByteArrayOutputStream
@@ -35,6 +36,9 @@ internal object DiagnosticsBundle {
         entries["README.txt"] = README
         entries["state.txt"] = state(context, root)
         entries["helper-exit.txt"] = HelperExitLog.dump()
+        // 本地 MCP 服务：运行状态、失败原因与最近启停事件（不含令牌），排查「点开关没反应」用
+        entries["mcp-host.txt"] = runCatching { EtaMcpServerHost.diagnosticReport() }
+            .getOrElse { "MCP 本地服务状态读取失败：" + it.javaClass.simpleName }
         entries["build.txt"] = apkIdentity(context)
         CrashRecorder.records(context).forEach { file ->
             val text = runCatching { file.readText() }.getOrNull() ?: return@forEach

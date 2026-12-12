@@ -111,18 +111,24 @@ internal fun AppearanceSettingsScreen(onBack: () -> Unit) {
             }
             update { current ->
                 val switchingIntoImage = current.chatBackground.type != ChatBackgroundType.CUSTOM_IMAGE
+                val pickedSurface = current.chatBackground.userPickedSurface
                 current.copy(
                     chatBackground = current.chatBackground.copy(
                         type = ChatBackgroundType.CUSTOM_IMAGE,
                         customImagePath = imported,
                         blurDp = if (switchingIntoImage) 6f else current.chatBackground.blurDp,
                         dimAlpha = if (switchingIntoImage) 0.22f else current.chatBackground.dimAlpha,
-                        surfaceStyle = if (switchingIntoImage) {
-                            ChatMessageSurfaceStyle.TRANSLUCENT_CARD
-                        } else {
+                        // 主动选过材质就保留所选；从没选过才按壁纸给轻透明底板默认值。
+                        surfaceStyle = if (pickedSurface) {
                             current.chatBackground.surfaceStyle
+                        } else {
+                            ChatMessageSurfaceStyle.TRANSLUCENT_CARD
                         },
-                        cardAlpha = if (switchingIntoImage) 0.82f else current.chatBackground.cardAlpha,
+                        cardAlpha = if (pickedSurface) {
+                            current.chatBackground.cardAlpha
+                        } else {
+                            0.82f
+                        },
                     ),
                 )
             }

@@ -11,11 +11,16 @@ import android.provider.Settings
 import android.view.View
 import android.widget.Toast
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -41,7 +46,11 @@ import io.github.mangi.eta.agent.mcp.server.McpExposureTier
 import io.github.mangi.eta.agent.mcp.server.McpServerConfirmation
 import io.github.mangi.eta.agent.mcp.server.McpServerHostSettings
 import io.github.mangi.eta.agent.mcp.server.McpServerHostSettingsRepository
+import io.github.mangi.eta.agent.mcp.server.McpServerSelfCheck
+import io.github.mangi.eta.agent.mcp.server.McpServerTouchGuard
 import io.github.mangi.eta.agent.mcp.server.McpServerToolBridge
+import io.github.mangi.eta.core.AndroidAgentLogger
+import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.app.rememberLocalNetworkPermissionRequest
 import io.github.mangi.eta.ui.components.EtaArrowPreference
 import io.github.mangi.eta.ui.components.EtaPreferenceGroup
@@ -63,13 +72,12 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** MCP 设置页显示期间，由 MainActivity 丢弃无障碍服务注入的触摸（数据敏感标记只隐藏节点，拦不住坐标手势）。 */
 internal object McpHostTouchGuard {
-    // MotionEvent.FLAG_IS_ACCESSIBILITY_EVENT（@hide）：InputDispatcher 给无障碍服务注入的事件打上此标记
-    private const val FLAG_IS_ACCESSIBILITY_EVENT = 0x800
-
     /** 仅在主线程读写；用计数而非布尔，避免页面切换动画中新旧实例交替进出时误清除。 */
     var screens = 0
 
-    fun blocks(event: android.view.MotionEvent): Boolean = screens > 0 && event.flags and FLAG_IS_ACCESSIBILITY_EVENT != 0
+    /** 正常手指触摸不受影响；只有带「无障碍注入」标记的事件会被丢弃并计数，页面上会给出提示。 */
+    fun blocks(event: android.view.MotionEvent): Boolean =
+        screens > 0 && McpServerTouchGuard.onTouch(event)
 }
 
 /** 让外部 AI Agent 通过 MCP 调用 Eta 能力的设置页。 */
@@ -86,6 +94,7 @@ internal fun McpServerHostScreen(
         val sensitiveSupported = android.os.Build.VERSION.SDK_INT >= 34
         if (sensitiveSupported) view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_YES)
         McpHostTouchGuard.screens++
+        McpServerTouchGuard.reset()
         onDispose {
             if (--McpHostTouchGuard.screens == 0 && sensitiveSupported) view.setAccessibilityDataSensitive(View.ACCESSIBILITY_DATA_SENSITIVE_AUTO)
         }
@@ -93,7 +102,11 @@ internal fun McpServerHostScreen(
     val settings by McpServerHostSettingsRepository.settings.collectAsStateWithLifecycle()
     val status by EtaMcpServerHost.status.collectAsStateWithLifecycle()
     val calls by EtaMcpServerHost.recentCalls.collectAsStateWithLifecycle()
+    val blockedTouches by McpServerTouchGuard.blockedCount.collectAsStateWithLifecycle()
     var token by remember { mutableStateOf<String?>(null) }
+    var tokenUnavailable by remember { mutableStateOf(false) }
+    var selfCheckRunning by remember { mutableStateOf(false) }
+    var selfCheck by remember { mutableStateOf<McpServerSelfCheck.Report?>(null) }
     var localNetworkGranted by remember { mutableStateOf(localNetworkReady(context)) }
     var notificationsEnabled by remember { mutableStateOf(notificationsReady(context)) }
     var resumeCount by remember { mutableIntStateOf(0) }
@@ -109,9 +122,18 @@ internal fun McpServerHostScreen(
     // null 表示尚未计算完成，期间按可用显示，避免开关闪烁成灰色
     var availableTiers by remember { mutableStateOf<Set<McpExposureTier>?>(null) }
     LaunchedEffect(resumeCount, rootGranted, settings.allowRoot) {
-        availableTiers = withContext(Dispatchers.IO) {
-            McpServerToolBridge.availableFunctions(context, settings.allowRoot)
-                .mapNotNullTo(mutableSetOf(), McpServerToolBridge::tierOf)
+        availableTiers = try {
+            withContext(Dispatchers.IO) {
+                McpServerToolBridge.availableFunctions(context, settings.allowRoot)
+                    .mapNotNullTo(mutableSetOf(), McpServerToolBridge::tierOf)
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (failure: Throwable) {
+            // 算不出可用分级时保持「按可用显示」。这里必须兜住：页面里一个协程抛出未捕获的异常，
+            // 会连带取消本页其余协程，开关看起来就像点了没反应。
+            AndroidAgentLogger.warn("MCP host available tiers failed: type=${failure.safeLogType()}")
+            null
         }
     }
     var confirmTier by remember { mutableStateOf(false) }
@@ -124,16 +146,49 @@ internal fun McpServerHostScreen(
     var tokenDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        token = withContext(Dispatchers.IO) { runCatching { McpServerHostSettingsRepository.token(context) }.getOrNull() }
+        // 留痕：诊断包里能看到这个页面到底有没有被组合出来
+        EtaMcpServerHost.note("host screen composed")
     }
     val requestLocalNetwork = rememberLocalNetworkPermissionRequest { localNetworkGranted = localNetworkReady(context) }
 
-    fun update(transform: (McpServerHostSettings) -> McpServerHostSettings) {
+    // 令牌读取有超时：读不出来时页面照常可用，令牌入口给出原因，不再让整页等着
+    fun loadToken() {
         scope.launch(Dispatchers.IO) {
-            McpServerHostSettingsRepository.update(context, transform)
-            EtaMcpServerHost.applySettings(context)
+            // 页面里任何一个协程抛出未捕获的异常，都会连带取消本页其余协程（开关随之全部失灵），所以这里不往外抛
+            val loaded = try {
+                McpServerHostSettingsRepository.tokenOrNull(context)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (failure: Throwable) {
+                AndroidAgentLogger.warn("MCP host token load failed: type=${failure.safeLogType()}")
+                null
+            }
+            token = loaded
+            tokenUnavailable = loaded == null
         }
     }
+
+    fun update(transform: (McpServerHostSettings) -> McpServerHostSettings) {
+        // 设置的保存与服务启停放在应用级协程里：不随页面关闭而取消，也不受页面内其他协程出错的影响
+        EtaMcpServerHost.saveSettings(context, transform)
+    }
+
+    fun retryStart() {
+        EtaMcpServerHost.retryStart(context)
+    }
+
+    fun runSelfCheck() {
+        if (selfCheckRunning) return
+        selfCheckRunning = true
+        scope.launch(Dispatchers.IO) {
+            val report = runCatching { McpServerSelfCheck.run(context) }.getOrNull()
+            selfCheck = report ?: McpServerSelfCheck.Report(emptyList(), EtaMcpServerHost.recentEvents())
+            selfCheckRunning = false
+        }
+    }
+
+    // 进入页面就读取令牌（带超时）：令牌弹窗点开时通常已经有了
+    LaunchedEffect(Unit) { loadToken() }
 
     val port = status.port ?: settings.port
     // 开启局域网时客户端多在另一台设备上，地址与复制的配置都优先使用局域网地址
@@ -217,8 +272,15 @@ internal fun McpServerHostScreen(
                     onCancel = { confirmRegenerate = false },
                     onConfirm = {
                         confirmRegenerate = false
-                        scope.launch {
-                            token = withContext(Dispatchers.IO) { EtaMcpServerHost.regenerateToken(context) }
+                        scope.launch(Dispatchers.IO) {
+                            // 重新生成有超时：失败时旧令牌继续有效，这里只提示结果
+                            val regenerated = EtaMcpServerHost.regenerateToken(context)
+                            if (regenerated != null) {
+                                token = regenerated
+                                tokenUnavailable = false
+                            } else {
+                                Toast.makeText(context, R.string.mcp_host_token_regenerate_failed, Toast.LENGTH_LONG).show()
+                            }
                         }
                     },
                 )
@@ -267,6 +329,18 @@ internal fun McpServerHostScreen(
                 onDismissRequest = { tokenDialog = false },
             ) {
                 Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    if (tokenUnavailable) {
+                        Text(
+                            text = stringResource(R.string.mcp_host_token_unavailable),
+                            style = MiuixTheme.textStyles.body2,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                        EtaTextButton(
+                            text = stringResource(R.string.mcp_host_retry),
+                            onClick = { loadToken() },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     token?.let { bearer ->
                         EtaTextButton(
                             text = stringResource(R.string.mcp_host_copy_claude_code),
@@ -299,26 +373,89 @@ internal fun McpServerHostScreen(
                     )
                 }
             }
+            EtaWindowDialog(
+                show = selfCheck != null,
+                title = stringResource(R.string.mcp_host_self_check),
+                onDismissRequest = { selfCheck = null },
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    selfCheck?.steps?.forEach { step ->
+                        Text(
+                            text = stringResource(
+                                R.string.mcp_host_self_check_line,
+                                stringResource(selfCheckLabel(step.key)),
+                                stringResource(selfCheckVerdict(step.verdict)),
+                                step.durationMs,
+                            ),
+                            style = MiuixTheme.textStyles.body1,
+                        )
+                        Text(text = step.detail, style = MiuixTheme.textStyles.body2)
+                    }
+                    if (!selfCheck?.events.isNullOrEmpty()) {
+                        Text(text = stringResource(R.string.mcp_host_self_check_events), style = MiuixTheme.textStyles.body1)
+                        selfCheck?.events?.takeLast(SELF_CHECK_EVENT_LINES)?.forEach { event ->
+                            Text(text = event, style = MiuixTheme.textStyles.body2)
+                        }
+                    }
+                    EtaTextButton(
+                        text = stringResource(android.R.string.ok),
+                        onClick = { selfCheck = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+            }
         },
     ) {
         item(key = "switch") {
             EtaPreferenceGroup {
                 EtaSwitchPreference(
                     title = stringResource(R.string.mcp_host_enable),
-                    summary = when {
-                        status.error == EtaMcpServerHost.StatusError.FOREGROUND_REJECTED ->
-                            stringResource(R.string.mcp_host_status_foreground_rejected)
-                        status.error == EtaMcpServerHost.StatusError.BIND_FAILED ->
-                            stringResource(R.string.mcp_host_status_bind_failed)
-                        else -> stringResource(R.string.mcp_host_entry_summary)
-                    },
+                    summary = hostStatusSummary(status),
                     checked = settings.enabled,
                     onCheckedChange = { enabled -> update { it.copy(enabled = enabled) } },
+                    bottomAction = {
+                        when (status.error) {
+                            null -> Unit
+                            // 系统密钥库不可用：由用户主动选择降级，令牌改存应用私有目录
+                            EtaMcpServerHost.StatusError.TOKEN_STORE_FAILED -> {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (!settings.tokenCompatMode) {
+                                        EtaTextButton(
+                                            text = stringResource(R.string.mcp_host_token_compat_enable),
+                                            onClick = { update { it.copy(tokenCompatMode = true) } },
+                                        )
+                                    }
+                                    EtaTextButton(
+                                        text = stringResource(R.string.mcp_host_retry),
+                                        onClick = { retryStart() },
+                                    )
+                                }
+                            }
+                            else -> EtaTextButton(text = stringResource(R.string.mcp_host_retry), onClick = { retryStart() })
+                        }
+                    },
+                )
+                if (blockedTouches > 0) {
+                    EtaPreference(
+                        title = stringResource(R.string.mcp_host_touch_blocked_title),
+                        summary = stringResource(R.string.mcp_host_touch_blocked_summary, blockedTouches),
+                    )
+                }
+                EtaArrowPreference(
+                    title = stringResource(if (selfCheckRunning) R.string.mcp_host_self_check_running else R.string.mcp_host_self_check),
+                    summary = stringResource(R.string.mcp_host_self_check_summary),
+                    onClick = { selfCheck = null; runSelfCheck() },
                 )
             }
         }
-        // 关闭时服务完全不监听（包括本机地址），其余设置一并隐藏
-        if (!settings.enabled) return@MiuixScaffoldPage
+        // 关闭、启动中或启动失败时服务没有在监听：只保留开关与自检，连接信息等运行起来再显示
+        if (!settings.enabled || !status.running) return@MiuixScaffoldPage
 
         item(key = "connection") {
             EtaPreferenceGroupTitle(stringResource(R.string.mcp_host_group_connection))
@@ -333,6 +470,14 @@ internal fun McpServerHostScreen(
                     summary = stringResource(R.string.mcp_host_token_summary),
                     onClick = { tokenDialog = true },
                 )
+                if (settings.tokenCompatMode) {
+                    EtaSwitchPreference(
+                        title = stringResource(R.string.mcp_host_token_compat),
+                        summary = stringResource(R.string.mcp_host_token_compat_summary),
+                        checked = true,
+                        onCheckedChange = { update { it.copy(tokenCompatMode = false) } },
+                    )
+                }
                 EtaSwitchPreference(
                     title = stringResource(R.string.mcp_host_lan),
                     summary = stringResource(
@@ -432,6 +577,44 @@ internal fun McpServerHostScreen(
 
 private fun notificationsReady(context: Context): Boolean =
     context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+/** 开关下方那一行：启动中 / 运行中（带地址）/ 失败（写明原因，重试按钮在下方）。 */
+@Composable
+private fun hostStatusSummary(status: EtaMcpServerHost.Status): String = when {
+    status.starting -> stringResource(R.string.mcp_host_status_starting)
+    status.running -> stringResource(
+        R.string.mcp_host_status_running_with_url,
+        "http://127.0.0.1:${status.port ?: McpServerHostSettings.DEFAULT_PORT}/mcp",
+    )
+    status.error == EtaMcpServerHost.StatusError.FOREGROUND_REJECTED ->
+        stringResource(R.string.mcp_host_status_foreground_rejected)
+    status.error == EtaMcpServerHost.StatusError.BIND_FAILED ->
+        stringResource(R.string.mcp_host_status_bind_failed)
+    status.error == EtaMcpServerHost.StatusError.TOKEN_STORE_FAILED ->
+        stringResource(R.string.mcp_host_status_token_failed, status.errorDetail ?: "-")
+    status.error == EtaMcpServerHost.StatusError.START_TIMEOUT ->
+        stringResource(R.string.mcp_host_status_start_timeout)
+    status.error != null -> stringResource(R.string.mcp_host_status_internal_error, status.errorDetail ?: "-")
+    else -> stringResource(R.string.mcp_host_entry_summary)
+}
+
+private fun selfCheckLabel(key: McpServerSelfCheck.StepKey): Int = when (key) {
+    McpServerSelfCheck.StepKey.SETTINGS -> R.string.mcp_host_check_settings
+    McpServerSelfCheck.StepKey.TOKEN -> R.string.mcp_host_check_token
+    McpServerSelfCheck.StepKey.ADDRESS -> R.string.mcp_host_check_address
+    McpServerSelfCheck.StepKey.PORT -> R.string.mcp_host_check_port
+    McpServerSelfCheck.StepKey.FOREGROUND -> R.string.mcp_host_check_foreground
+    McpServerSelfCheck.StepKey.NOTIFICATION -> R.string.mcp_host_check_notification
+    McpServerSelfCheck.StepKey.TOUCH -> R.string.mcp_host_check_touch
+}
+
+private fun selfCheckVerdict(verdict: McpServerSelfCheck.Verdict): Int = when (verdict) {
+    McpServerSelfCheck.Verdict.PASS -> R.string.mcp_host_check_pass
+    McpServerSelfCheck.Verdict.FAIL -> R.string.mcp_host_check_fail
+    McpServerSelfCheck.Verdict.SKIPPED -> R.string.mcp_host_check_skipped
+}
+
+private const val SELF_CHECK_EVENT_LINES = 12
 
 private fun localNetworkReady(context: Context): Boolean =
     LocalNetworkPermission.accessState(context) != LocalNetworkPermission.AccessState.DENIED

@@ -34,17 +34,24 @@ internal class McpExternalSession(
     @Volatile private var lastGuiAtMs = 0L
     @Volatile private var usedVirtualDisplay = false
     private val rootAvailable = { allowRoot() && RootAccess.isGranted }
-    private val tools = AgentLocalTools(
-        context = appContext,
-        logger = AndroidAgentLogger,
-        browserRunId = runId,
-        memoryToolsEnabled = { false },
-        memoryWritable = false,
-        rootAvailable = rootAvailable,
-        beforeToolExecution = ::beforeToolExecution,
-        onVirtualTaskCancelled = { controller.cancel() },
-        isRunCancelled = { controller.isCancelled },
-    )
+    // AgentLocalTools 构造较重：服务启动不依赖它，第一次真正调用工具时（HTTP 工作线程）才创建。
+    private val lazyTools = lazy {
+        AgentLocalTools(
+            context = appContext,
+            logger = AndroidAgentLogger,
+            browserRunId = runId,
+            memoryToolsEnabled = { false },
+            memoryWritable = false,
+            rootAvailable = rootAvailable,
+            beforeToolExecution = ::beforeToolExecution,
+            onVirtualTaskCancelled = { controller.cancel() },
+            isRunCancelled = { controller.isCancelled },
+        )
+    }
+    private val tools get() = lazyTools.value
+
+    /** 仅供诊断与单测：工具执行器是否已经创建。 */
+    val toolsInitialized: Boolean get() = lazyTools.isInitialized()
 
     fun execute(name: String, arguments: JSONObject): AgentModelClient.ToolResult = lock.withLock {
         val call = AgentModelClient.ToolCall(
@@ -86,7 +93,7 @@ internal class McpExternalSession(
 
     override fun close() {
         controller.cancel()
-        runCatching { tools.close() }
+        if (lazyTools.isInitialized()) runCatching { tools.close() }
     }
 
     private fun beforeToolExecution(toolName: String): ToolExecutionDecision {

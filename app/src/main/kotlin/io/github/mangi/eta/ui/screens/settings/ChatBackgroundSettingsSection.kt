@@ -127,20 +127,21 @@ internal fun ChatBackgroundSettingsSection(
                             isDark = isDark,
                             onValueChange = { next -> onUpdate { it.copy(dimAlpha = next) } },
                         )
-
-                        SurfaceStyleSelector(settings = settings, isDark = isDark, onUpdate = onUpdate)
-
-                        if (settings.surfaceStyle == ChatMessageSurfaceStyle.TRANSLUCENT_CARD) {
-                            ValueSlider(
-                                label = stringResource(R.string.chat_bg_card_alpha_label),
-                                value = settings.cardAlpha,
-                                valueRange = 0.55f..0.96f,
-                                display = formatPercent(settings.cardAlpha),
-                                isDark = isDark,
-                                onValueChange = { next -> onUpdate { it.copy(cardAlpha = next) } },
-                            )
-                        }
                     }
+                }
+
+                // 消息材质常驻可见，不跟着背景类型收进折叠区；选完立刻能在聊天里看到效果。
+                SurfaceStyleSelector(settings = settings, isDark = isDark, onUpdate = onUpdate)
+
+                if (settings.surfaceStyle == ChatMessageSurfaceStyle.TRANSLUCENT_CARD) {
+                    ValueSlider(
+                        label = stringResource(R.string.chat_bg_card_alpha_label),
+                        value = settings.cardAlpha,
+                        valueRange = 0.55f..0.96f,
+                        display = formatPercent(settings.cardAlpha),
+                        isDark = isDark,
+                        onValueChange = { next -> onUpdate { it.copy(cardAlpha = next) } },
+                    )
                 }
             }
         }
@@ -319,10 +320,11 @@ private fun PresetSelector(
                             type = ChatBackgroundType.PRESET_GRADIENT,
                             presetId = preset.id,
                             dimAlpha = if (switchingIntoGradient) 0f else current.dimAlpha,
-                            surfaceStyle = if (switchingIntoGradient) {
-                                ChatMessageSurfaceStyle.TRANSPARENT
-                            } else {
+                            // 从没主动选过材质：渐变沿用通透；主动选过就保留所选材质，不被背景覆盖。
+                            surfaceStyle = if (current.userPickedSurface) {
                                 current.surfaceStyle
+                            } else {
+                                ChatMessageSurfaceStyle.TRANSPARENT
                             },
                         )
                     }
@@ -480,7 +482,9 @@ private fun SurfaceStyleSelector(
                                 Color.Transparent
                             },
                         )
-                        .clickable { onUpdate { it.copy(surfaceStyle = style) } }
+                        .clickable {
+                            onUpdate { it.copy(surfaceStyle = style, userPickedSurface = true) }
+                        }
                         .padding(vertical = 7.dp),
                     contentAlignment = Alignment.Center,
                 ) {

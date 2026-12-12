@@ -1,5 +1,39 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.6.1
+
+本区记录本地 MCP 服务「启用服务」开关点了没反应的修复、服务自检，以及聊天背景「消息材质」对真实消息不生效的修复；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.6.1:start -->
+### v3.6.1
+
+#### 修复
+
+- 本地 MCP 服务「启用服务」开关点了没反应：
+  - 访问令牌的读写不再占着设置的锁：系统密钥库的读写改在独立线程执行并带 3 秒超时；开关一点就先保存设置，不会排在密钥库后面。
+  - 打开页面和回到前台不再在主线程里同步启动服务，改为后台恢复。
+  - 开关下方按状态显示：启动中 → 运行中（带地址），或启动失败（写明原因并附「重试」）。启动有 8 秒看门狗，超时判为失败，迟到的结果直接丢弃；同一份配置连点只启动一次；旧的前台服务回调不会停掉刚启动的新服务。
+  - 页面里各开关的保存与服务启停改在应用级协程里执行：关掉页面不会丢掉刚点下的改动，页面里别的步骤出错也不再连带让开关失灵。后一种情况是写测试时复现出来的：页面进入后计算「可用工具分级」的那一步一旦抛异常，本页其余协程会被一并取消，所有开关都没有反应。
+  - 系统密钥库不可用时给出明确失败和「重试」，并提供由用户主动开启的「令牌兼容模式」（令牌明文存放在应用私有目录，安全性较低；默认关闭，不会自动降级）。
+  - 工具执行器改为第一次工具调用时才创建，启动服务时不再提前初始化。
+- 聊天背景「消息材质」对真实消息不生效：现在「无底板 / 纯色卡片 / 轻透明底板」三种材质会作用到真实的用户消息与助手消息（包括正在输出的一条），流式输出过程中保持一致；材质入口不再藏在折叠的高级选项里；选择渐变预设或自定义壁纸不再悄悄改掉材质。老用户升级后观感不变：只有主动选过材质才按所选显示，没选过时默认背景仍是无底板、自定义壁纸仍是轻透明底板。不做实时背景模糊。
+- 本页拦截到无障碍注入的触摸时，会显示一行提示并写明拦截次数。
+
+#### 新增
+
+- 本地 MCP 服务「服务自检」：逐步检查读取设置、访问令牌、监听地址、本机端口连通、前台服务、通知权限、页面触摸七项，每项显示结果与耗时。
+- 诊断包新增 `mcp-host.txt`：服务状态、失败原因与最近事件，不含令牌。
+
+#### 验证情况与已知限制
+
+- 没有真机，以下靠自动化测试保证：密钥库卡住时开关立即翻开并显示启动中；密钥库出错时显示失败原因与重试入口；启动超时与迟到结果丢弃；停止后立即重启的交错时序；服务自检七项判定；材质解析的组合与真实消息气泡的界面断言。
+- 需要真机复测：手机上点「启用服务」的实际表现（开关翻面、显示运行地址或失败原因）；三种材质在纯色、渐变、壁纸三种背景下的实际观感；兼容模式与重新生成令牌。
+- 真机上「点开关没反应」的直接原因没有得到真机证实，最吻合的怀疑是系统密钥库变慢；它和上面「页面里一步出错连带让开关失灵」都会表现为同一个现象，已一并处理。
+- 本页整页拦截无障碍注入的触摸是有意为之（否则外部 Agent 可以自己点开更高权限的分级并关掉确认）。通过无障碍模拟点击的悬浮球、辅助触控类工具在这个页面会点不动，遇到时请暂时关闭这类工具。
+
+- English: This patch fixes the local MCP server's "Enable service" switch doing nothing when tapped. Token reads and writes no longer hold the settings lock (they run on a dedicated thread with a 3-second timeout, so the switch saves the setting first instead of waiting behind the system Keystore); opening the page or returning to the foreground no longer starts the service synchronously on the main thread; and the row under the switch now shows Starting → Running (with the address) or a failure with its reason and a Retry button, backed by an 8-second start watchdog that discards late results, a single start per configuration, and stale foreground-service callbacks that cannot stop a newer service. Settings changes now run on an application-level coroutine, so leaving the page no longer drops a tap and an exception elsewhere on the page no longer disables every switch (this second failure was reproduced while writing the tests). An unavailable Keystore produces a visible failure with Retry and an opt-in token compatibility mode (plaintext in app-private storage, off by default, never enabled automatically). The chat background "message surface" setting now applies to real user and assistant messages, including the streaming one; the three surfaces remain visually unchanged for users who never picked one. New: a seven-step MCP service self-check (settings, token, listen address, local port, foreground service, notification permission, page touches) and an `mcp-host.txt` entry in the diagnostic bundle without the token. No real device was available: the switch behaviour under a hung or failing Keystore, the start-timeout and restart interleavings, the self-check verdicts and the message-surface rendering are covered by automated tests only and still need a check on a phone. Accessibility-injected taps remain blocked on this page by design, so floating-ball or assistive-touch tools that tap through accessibility will not work here.
+<!-- eta-release:3.6.1:end -->
+
 ## 本次发布摘要 — v3.6.0
 
 本区记录本地 MCP 服务、主循环预算护栏、工具渐进加载、灵屏内存分档与一批稳定性修复；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
