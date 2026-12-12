@@ -1,5 +1,44 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.6.0
+
+本区记录本地 MCP 服务、主循环预算护栏、工具渐进加载、灵屏内存分档与一批稳定性修复；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.6.0:start -->
+### v3.6.0
+
+#### 新功能
+
+- 本地 MCP 服务（默认关闭）：手机在局域网内开一个 MCP 服务，让电脑上的外部 AI Agent 调用手机工具。配对令牌为 32 字节随机值、`eta_` 前缀、存 Keystore；空令牌或错令牌一律返回 401，连续 10 次失败会限速。默认只绑 127.0.0.1；打开「局域网」开关后按实际的局域网网卡地址逐个绑定，蜂窝数据与 VPN 网卡不监听，网络切换时自动重新绑定。工具按 8 级风险分级；个人数据、验证码/密码、系统改删、终端与文件写入这几类需要在手机通知里确认，30 秒不处理自动拒绝，通知权限没开就直接拒绝执行，确认时可选同一分级 10 分钟内不再确认。「屏幕观察与操作」一档默认关闭，打开后点击、输入、按键不再逐次确认，但仍受应用内已有的高危操作确认保护，无障碍不可用时直接返回不可用。支持两代 MCP 协议：2026-07-28 无状态版与 2025-03-26～2025-11-25 会话制。入口在 MCP 页面，三套语言共 66 条文案。
+- 主循环预算护栏：四项上限分别为轮次 400、模型发起工具调用 300 次、单次运行 15 分钟、累计 30 万 token；用到 80% 提醒一次。到达上限不直接杀掉，而是暂停并弹出「继续 / 停止」，点继续后重新计数、可多次继续；界面显示「第 N 轮 · 模型发起工具调用 N 次」。整次运行另有 1200 轮的绝对上限。模型服务商不返回用量时，token 上限不生效，其余三项照常生效。
+- 工具渐进加载：新增「自动」档并设为默认，只常驻 13 个核心工具（ask_user、get_current_context、observe_screen、search_apps、launch_app、open_uri、web_search、fetch_url、read_file、list_directory、read_image、get_plan、update_plan），其余约 100 多个内置工具和 MCP 工具收进可检索目录，模型用新增的 `tool_search` 按中文关键词检索后再调用；可检索目录只收录本次运行有权使用的工具；翻译、总结、纯寒暄这类短句只给最少的只读工具；本地工具描述压成一行。保留 FULL（全部工具）调试档和 CHAT（纯聊天）档。工具 schema 体积目前只有单测断言（≤60000 字节），真实体积以集成测试跑完后的实测为准。
+- 灵屏多开按内存分档：总内存 ≤4GB 最多 1 屏、默认 720×1600、30Hz；4–8GB 最多 3 屏、1080×2400、60Hz；>8GB 最多 6 屏、1440×3168、90Hz；横屏设备默认宽高对调；屏数到上限与可用内存不足分别返回不同的错误。空闲屏默认 5 分钟回收（有屏在用时每分钟检查一次），回收时保留画面尺寸等会话信息，下次开屏沿用；应用内的运行状态不恢复。
+
+#### 修复与优化
+
+- 前台服务按启动序号（startId）停止，修复快速开关时 `startForeground` 超时崩溃（执行服务、朗读服务）。
+- 运行时服务销毁时清除遗留的「暂停」状态，避免之后屏幕操作一直被挂住。
+- 主界面切到后台时清除窗口常亮标志。
+- `press_key` 先校验按键名，非法按键名直接报参数错误，不再误报成无障碍未连接。
+- 灵屏 5 处资源泄漏修复：进程启动失败留下的孤儿进程、宿主面替换/移除时旧面不释放、SurfaceView 自建的宿主面不释放、TakeoverHostView 残留引用、图标采样位图在异常路径不回收。
+- 闹钟工具：不再按厂商白名单丢弃五个闹钟工具；接口不可用时返回明确的不可用结果，并回退到本地时钟数据读取；私有库读取不再把异常吞成空表。本仓不存在「删除闹钟误删全部」的问题。注意：闹钟的读写接口目前仍是 OPPO/ColorOS 的那一套，在其他机型上会得到明确的不可用结果，尚不能实际设置或查询闹钟。
+- 设置读取改走内存快照（AgentRuntimeService 里三处阻塞读取）。
+
+#### 内部重构
+
+- 无障碍服务拆出节点树收集、滚动启发式、截图捕获三个文件（非空行 2334 → 1423）；会话状态文件拆出纯函数支撑文件（非空行 4281 → 4213，另有 126 行支撑文件，拆分有限）。
+- Lint 基线从 655 条降到 213 条，没有达到 200 条以内的目标；PrivateApi、DiscouragedPrivateApi、ExportedContentProvider 三类清零。其中隐藏 API 是逐条语句定点抑制并写明理由，不是去掉了这些调用；正式包打开了 lint 检查。
+
+#### 已知限制
+
+- 灵屏多开没有真机压测；MCP 服务没有真机联调（逐网卡绑定、网络切换重绑、并发上限都只有单测覆盖）；工具 schema 体积未实测。
+- 闹钟没有整体移植 donglihu 的 MIUI AlarmProvider 直读直写通道，闹钟读写目前只在 OPPO/ColorOS 上可用。
+- 用户决定不做：浏览器跨会话 Cookie 隔离、平板大屏适配、MCP OAuth 2.1 与连接器目录、OpenClaw 远程消息。
+- 暂未做：项目分组与工作目录、子代理同构重构、能力胶囊、备份导入容错、备份体积闸门。
+
+- English: This release adds an opt-in local MCP server (off by default, pairing token stored in Keystore, 401 on empty/wrong token, rate limiting after 10 failures, loopback bind by default, and per-NIC binding on LAN interfaces with cellular and VPN interfaces left unlistened and automatic rebinding on network changes when LAN access is on; 8-level risk grading, with personal-data / credential / system-change / terminal-and-file-write calls confirmed via a phone notification with a 30-second auto-deny and an optional 10-minute same-tier grant, while the screen-operation tier is off by default and not confirmed per call; both 2026-07-28 stateless and 2025-03-26～2025-11-25 sessioned protocol generations supported). The main loop gains a budget guard (400 turns, 300 model-initiated tool calls, 15 minutes per run, 300k cumulative tokens with a 1200-turn absolute cap per run; an 80% reminder; at the cap it pauses with Continue/Stop instead of being killed, and Continue resets the counters, repeatable; the token cap does not apply when the provider reports no usage). Tools load progressively: the new AUTO default keeps 13 core tools resident, the rest go into a searchable directory limited to the tools the current run may use, retrieved through the new `tool_search` by Chinese keywords; FULL and CHAT profiles remain. Virtual-screen multi-opening is tiered by memory, with idle-screen reclaim every minute once screens are active. Fixes: foreground services stop by startId (fixing startForeground timeout crashes), stale pause state cleared on service destroy, the screen-on flag cleared when the main UI goes to background, press_key validates the key name first, five virtual-screen resource leaks fixed, alarm tools no longer dropped by the vendor whitelist and now reporting clearly when unsupported, and settings reads go through an in-memory snapshot. Accessibility and session-state files were split up, and the Lint baseline was reduced from 655 to 213 entries (target of 200 not met). Known limits: multi-screen has not been stress-tested on a real device, the MCP server has not been integration-tested on a device, the schema size is not measured yet, and alarm access still works only on OPPO/ColorOS; browser cross-session Cookie isolation, tablet large-screen adaptation, MCP OAuth 2.1 and connector catalog, and OpenClaw remote messaging were intentionally not done.
+<!-- eta-release:3.6.0:end -->
+
 ## 本次发布摘要 — v3.5.37
 
 本区记录崩溃自救页、搜图画廊与更新检查；实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
