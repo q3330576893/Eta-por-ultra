@@ -253,6 +253,7 @@ internal fun McpServersScreen(
         enabled = !working,
         onBack = onBack,
         onCustom = ::configureCustom,
+        onOpenHost = { onNavigate(AppRoute.McpServerHost) },
         onServer = { onNavigate(AppRoute.McpServerDetail(it.id)) },
         onConfigure = ::configure,
         onGuide = ::openGuide,

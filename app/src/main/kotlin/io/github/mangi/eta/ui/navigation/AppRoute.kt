@@ -181,6 +181,14 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data class McpServerDetail(val serverId: String) : AppRoute
 
+    /** 本机 MCP 服务（手机作为服务端，供局域网内外部 Agent 连接）。 */
+    @Serializable
+    data object McpServerHost : AppRoute
+
+    /** 本机 MCP 服务的最近调用记录。 */
+    @Serializable
+    data object McpServerCalls : AppRoute
+
     @Serializable
     data class ModelProviderDetail(val providerId: String) : AppRoute
 

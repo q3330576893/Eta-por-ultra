@@ -6,7 +6,7 @@ import android.content.ComponentName
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.net.Uri
+import androidx.core.net.toUri
 import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
@@ -118,6 +118,8 @@ import io.github.mangi.eta.ui.screens.enhance.SystemEnhanceScreen
 import io.github.mangi.eta.ui.screens.home.AgentHomeScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServerDetailScreen
 import io.github.mangi.eta.ui.screens.github.GitHubAccountScreen
+import io.github.mangi.eta.ui.screens.mcp.McpServerCallsScreen
+import io.github.mangi.eta.ui.screens.mcp.McpServerHostScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServersScreen
 import io.github.mangi.eta.ui.screens.memory.AgentMemoryScreen
 import io.github.mangi.eta.ui.screens.tasks.AgentTasksScreen
@@ -173,6 +175,8 @@ fun AgentAppRoot(
     onTerminalOpened: () -> Unit = {},
     openLinuxEnvironment: Boolean = false,
     onLinuxEnvironmentOpened: () -> Unit = {},
+    openMcpServerHost: Boolean = false,
+    onMcpServerHostOpened: () -> Unit = {},
     onSpeechSettingsOpened: () -> Unit = {},
     onAssistantConversationOpened: (Boolean) -> Unit = {},
 ) {
@@ -255,6 +259,12 @@ fun AgentAppRoot(
             // 从「安装进度」通知点进来时，直接落到 Linux 工具环境页，而不是停在首页。
             if (backStack.lastOrNull() != AppRoute.LinuxEnvironment) backStack.add(AppRoute.LinuxEnvironment)
             onLinuxEnvironmentOpened()
+        }
+    }
+    LaunchedEffect(openMcpServerHost) {
+        if (openMcpServerHost) {
+            if (backStack.lastOrNull() != AppRoute.McpServerHost) backStack.add(AppRoute.McpServerHost)
+            onMcpServerHostOpened()
         }
     }
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
@@ -1049,7 +1059,7 @@ fun AgentAppRoot(
                                             context.startActivity(
                                                 Intent(
                                                     Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                                                    Uri.parse("package:${context.packageName}")
+                                                    "package:${context.packageName}".toUri()
                                                 )
                                             )
                                         }
@@ -1076,7 +1086,7 @@ fun AgentAppRoot(
                                             context.startActivity(
                                                 Intent(
                                                     Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                    Uri.parse("package:${context.packageName}")
+                                                    "package:${context.packageName}".toUri()
                                                 )
                                             )
                                         }
@@ -1096,7 +1106,7 @@ fun AgentAppRoot(
                                                     context.startActivity(
                                                         Intent(
                                                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                            Uri.parse("package:${context.packageName}")
+                                                            "package:${context.packageName}".toUri()
                                                         )
                                                     )
                                                 }
@@ -1415,6 +1425,15 @@ fun AgentAppRoot(
                 }) {
                     McpServerDetailScreen(serverId = route.serverId, onBack = ::popRoute)
                 }
+            }
+            entry<AppRoute.McpServerHost>(swipeDismiss = swipeDismiss) {
+                McpServerHostScreen(
+                    onNavigate = { route -> pushRoute(route) },
+                    onBack = ::popRoute,
+                )
+            }
+            entry<AppRoute.McpServerCalls>(swipeDismiss = swipeDismiss) {
+                McpServerCallsScreen(onBack = ::popRoute)
             }
             entry<AppRoute.ModelProviderDetail>(swipeDismiss = swipeDismiss) { route ->
                 val destination = settingsNavigation.destinationFor(route)
