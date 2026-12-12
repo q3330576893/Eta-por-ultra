@@ -77,6 +77,9 @@ internal class WebHttpTransport(
         if (closed.get() || Thread.currentThread().isInterrupted) throw WebRequestException("WEB_CANCELLED", "网页请求已取消")
     }
 
+    /** 让上层在“先校验 URL、再发请求”时沿用同一套本地网络授权，避免校验阶段就误拒。 */
+    fun isPrivateNetworkAllowed(): Boolean = privateNetworkAllowed()
+
     fun get(rawUrl: String, maxBytes: Int = MAX_RESPONSE_BYTES): WebHttpResponse =
         request(rawUrl = rawUrl, method = "GET", maxBytes = maxBytes)
 
