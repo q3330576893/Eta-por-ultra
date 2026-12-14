@@ -1,4 +1,4 @@
-package io.github.mangi.eta.data.datastore
+﻿package io.github.mangi.eta.data.datastore
 
 import io.github.mangi.eta.EtaApp
 import kotlinx.coroutines.flow.first
@@ -15,52 +15,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(EtaRobolectricTestRunner::class)
 @Config(application = EtaApp::class, sdk = [36])
-class SettingsDataStoreBudgetAndTranslationTest {
-    @Test
-    fun budgetDefaultsOffAndPersistAcrossWrites() = runBlocking {
-        SettingsDataStore.init(RuntimeEnvironment.getApplication())
-        val before = SettingsDataStore.settings()
-        assertFalse(before.usageBudgetEnabled)
-        assertEquals(0, before.usageBudgetDailyTokens)
-
-        try {
-            SettingsDataStore.setUsageBudget(enabled = true, dailyTokens = 200_000)
-            val stored = SettingsDataStore.settings()
-            assertTrue(stored.usageBudgetEnabled)
-            assertEquals(200_000, stored.usageBudgetDailyTokens)
-            assertEquals(true, SettingsDataStore.usageBudgetEnabledFlow().first())
-            assertEquals(200_000, SettingsDataStore.usageBudgetDailyTokensFlow().first())
-
-            SettingsDataStore.setUsageBudget(enabled = false, dailyTokens = 0)
-            assertFalse(SettingsDataStore.settings().usageBudgetEnabled)
-        } finally {
-            SettingsDataStore.updateSettings {
-                it.copy(
-                    usageBudgetEnabled = before.usageBudgetEnabled,
-                    usageBudgetDailyTokens = before.usageBudgetDailyTokens,
-                )
-            }
-        }
-    }
-
-    @Test
-    fun negativeDailyTokensAreClampedToZeroOnWrite() = runBlocking {
-        SettingsDataStore.init(RuntimeEnvironment.getApplication())
-        val before = SettingsDataStore.settings()
-
-        try {
-            SettingsDataStore.setUsageBudget(enabled = true, dailyTokens = -50)
-            assertEquals(0, SettingsDataStore.settings().usageBudgetDailyTokens)
-        } finally {
-            SettingsDataStore.updateSettings {
-                it.copy(
-                    usageBudgetEnabled = before.usageBudgetEnabled,
-                    usageBudgetDailyTokens = before.usageBudgetDailyTokens,
-                )
-            }
-        }
-    }
-
+class SettingsDataStoreTranslationAndArchiveTest {
     @Test
     fun lastTranslationLanguagePersistsAndBlankClearsIt() = runBlocking {
         SettingsDataStore.init(RuntimeEnvironment.getApplication())

@@ -10,10 +10,6 @@ data class Settings(
     val memoryAutoCompactEnabled: Boolean = true,
     /** 聊天页显示思考过程；关闭后只保留工具活动与最终回答。 */
     val showReasoning: Boolean = true,
-    /** 每日 Token 预算提醒：开启后在「数据占用」里看今日用量与预算进度。 */
-    val usageBudgetEnabled: Boolean = false,
-    /** 每日预算（输入+输出+思考 Token 合计）；0 表示不限。 */
-    val usageBudgetDailyTokens: Int = 0,
     /** 上次 AI 翻译使用的目标语言（BCP-47 标签），下次翻译默认沿用。 */
     val lastTranslationLanguage: String? = null,
     /** 生成回复期间保持屏幕常亮，避免长回答中途熄屏。 */

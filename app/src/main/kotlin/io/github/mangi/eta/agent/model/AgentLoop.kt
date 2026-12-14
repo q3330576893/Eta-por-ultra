@@ -15,11 +15,6 @@ import kotlinx.coroutines.supervisorScope
 import org.json.JSONArray
 import org.json.JSONObject
 
-/**
- * 整次运行的绝对轮次保险：只兜住任务陷入循环、永远停不下来的情况；正常由模型自然结束、取消或错误终止。
- */
-private const val MAX_TOTAL_ROUNDS = 1_200
-
 /** 一次工具观察允许携带的图片总字节的默认上限，超出部分丢弃最早的图，避免请求被模型侧 413 拒掉。 */
 private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFAULT_BYTES
 
@@ -28,7 +23,7 @@ private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFA
  *
  * 一次 assistant 响应及其完整工具批次构成一个 turn；
  * steering 只在 turn 结束后注入，不能用取消网络或关闭工具资源来模拟。循环不限制模型思考的轮数，
- * 由模型自然结束、取消或错误终止；仅整次运行超过 [MAX_TOTAL_ROUNDS] 时兜底停止。
+ * 由模型自然结束、取消或错误终止。
  */
 internal class AgentLoop(
     private val config: AgentModelClient.ModelConfig,
@@ -135,10 +130,6 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
-            // 整次运行的绝对保险：累计超过 1200 轮才停止，兜住循环任务。
-            if (round > MAX_TOTAL_ROUNDS) {
-                error("工具调用已达到整次运行轮次上限（$MAX_TOTAL_ROUNDS 轮），本次运行自动停止；任务可能陷入了循环")
-            }
             if (purpose.allowsTools) appendPendingSteeringMessage()
             // Project before compaction and the parent provider: no image is sent to the primary route.
             visionRouter.projectImagesInPlace(messages, operationId, runController) { identity ->

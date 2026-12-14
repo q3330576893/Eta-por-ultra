@@ -1,4 +1,4 @@
-package io.github.mangi.eta.ui.screens.usage
+﻿package io.github.mangi.eta.ui.screens.usage
 
 import android.content.Context
 import androidx.compose.foundation.layout.Column
@@ -61,11 +61,9 @@ private data class DataUsageInfo(
     val tokenTotals: TokenUsageTotals? = null,
     val modelShares: List<TokenUsageModelShare> = emptyList(),
     val todayTotals: TokenUsageTotals? = null,
-    val budgetEnabled: Boolean = false,
-    val budgetDailyTokens: Int = 0,
 )
 
-private enum class DataUsageAction { ClearArchive, ClearTokenUsage, BudgetSettings }
+private enum class DataUsageAction { ClearArchive, ClearTokenUsage }
 
 /** 设置 → 数据占用：看数据库体积与条数，并做一次性清理。 */
 @Composable
@@ -84,7 +82,6 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
     val confirmText = when (pending) {
         DataUsageAction.ClearArchive -> stringResource(R.string.data_usage_clear_archive)
         DataUsageAction.ClearTokenUsage -> stringResource(R.string.data_usage_clear_tokens)
-        DataUsageAction.BudgetSettings -> ""
         null -> ""
     }
     val runAction: (DataUsageAction) -> Unit = { action ->
@@ -163,25 +160,6 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
                         summary = totals.cachedTokens.toString(),
                     )
                 }
-                val today = current?.todayTotals
-                val budget = current?.budgetEnabled == true && (current?.budgetDailyTokens ?: 0) > 0
-                if (budget) {
-                    val daily = current?.budgetDailyTokens ?: 0
-                    val used = (today?.inputTokens ?: 0) + (today?.outputTokens ?: 0) + (today?.reasoningTokens ?: 0)
-                    val ratio = used.toFloat() / daily
-                    EtaPreferenceDivider()
-                    EtaPreference(
-                        title = stringResource(R.string.data_usage_budget_today),
-                        summary = stringResource(R.string.data_usage_budget_progress_value, used, daily, (ratio * 100).toInt()),
-                    )
-                    if (ratio >= 1f) {
-                        EtaPreferenceDivider()
-                        EtaPreference(
-                            title = stringResource(R.string.data_usage_budget_over),
-                            summary = stringResource(R.string.data_usage_budget_over_value, used - daily),
-                        )
-                    }
-                }
                 current?.modelShares?.take(6).orEmpty().forEach { share ->
                         EtaPreferenceDivider()
                         EtaPreference(
@@ -193,16 +171,6 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
             }
         item(key = "data-usage-token-actions") {
             EtaPreferenceGroup {
-                EtaArrowPreference(
-                    title = stringResource(R.string.data_usage_budget_settings),
-                    summary = current?.let {
-                        stringResource(
-                            if (it.budgetEnabled && it.budgetDailyTokens > 0) R.string.data_usage_budget_on
-                            else R.string.data_usage_budget_off,
-                        )
-                    },
-                    onClick = { pending = DataUsageAction.BudgetSettings },
-                )
                 EtaArrowPreference(
                     title = stringResource(R.string.data_usage_clear_tokens),
                     enabled = !busy && (current?.tokenTotals?.requests ?: 0) > 0,
@@ -230,21 +198,7 @@ internal fun DataUsageScreen(onBack: () -> Unit) {
         }
     }
 
-    if (pending == DataUsageAction.BudgetSettings) {
-        BudgetSettingsDialog(
-            enabled = current?.budgetEnabled ?: false,
-            dailyTokens = current?.budgetDailyTokens ?: 0,
-            onDismiss = { if (!busy) pending = null },
-            onSave = { enabled, tokens ->
-                scope.launch {
-                    withContext(Dispatchers.IO) { SettingsDataStore.setUsageBudget(enabled, tokens) }
-                    busy = true
-                    pending = null
-                    refreshKey += 1
-                }
-            },
-        )
-    } else if (pending != null) {
+    if (pending != null) {
         EtaWindowDialog(
             show = true,
             title = stringResource(R.string.data_usage_confirm_title),
@@ -290,8 +244,6 @@ private suspend fun loadDataUsage(context: Context): DataUsageInfo {
         tokenTotals = totals,
         modelShares = shares,
         todayTotals = today,
-        budgetEnabled = settings?.usageBudgetEnabled ?: false,
-        budgetDailyTokens = settings?.usageBudgetDailyTokens ?: 0,
     )
 }
 
@@ -304,60 +256,9 @@ private suspend fun clearDataUsage(context: Context, action: DataUsageAction): I
             count
         }
         DataUsageAction.ClearTokenUsage -> database.tokenUsageDao().pruneBefore(0)
-        DataUsageAction.BudgetSettings -> 0
     }
 }
 
-@Composable
-private fun BudgetSettingsDialog(
-    enabled: Boolean,
-    dailyTokens: Int,
-    onDismiss: () -> Unit,
-    onSave: (Boolean, Int) -> Unit,
-) {
-    var inputEnabled by remember { mutableStateOf(enabled) }
-    var tokensInput by remember { mutableStateOf(if (dailyTokens > 0) dailyTokens.toString() else "") }
-    EtaWindowDialog(
-        show = true,
-        title = stringResource(R.string.data_usage_budget_settings),
-        summary = stringResource(R.string.data_usage_budget_settings_summary),
-        onDismissRequest = onDismiss,
-    ) {
-        Column {
-            EtaSwitchPreference(
-                title = stringResource(R.string.data_usage_budget_on),
-                summary = stringResource(R.string.data_usage_budget_toggle_summary),
-                checked = inputEnabled,
-                onCheckedChange = { inputEnabled = it },
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = stringResource(R.string.data_usage_budget_daily_label),
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurface,
-            )
-            BasicTextField(
-                value = tokensInput,
-                onValueChange = { value -> tokensInput = value.filter { it.isDigit() } },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                textStyle = TextStyle(color = MiuixTheme.colorScheme.onSurface, fontSize = 15.sp),
-                cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(16.dp))
-            Row(horizontalArrangement = Arrangement.End) {
-                EtaTextButton(text = stringResource(R.string.data_usage_done), onClick = onDismiss)
-                EtaTextButton(
-                    text = stringResource(R.string.data_usage_save),
-                    onClick = {
-                        onSave(inputEnabled, tokensInput.trim().toIntOrNull() ?: 0)
-                    },
-                )
-            }
-        }
-    }
-}
 
 private fun formatBytes(value: Long?): String {    if (value == null) return "-"
     return when {

@@ -80,8 +80,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  * 与上游的差异（均为本地架构限制，不是功能删减）：
  * - 上游 `ScaffoldPage` / `GlassDialog` / `GlassTextField` → 本地 [MiuixScaffoldPage]、
  *   [EtaWindowDialog]、`BasicTextField`。
- * - 上游日预算存在 `AppearanceSettings.dailyTokenBudget`；本地 AppearanceSettings 没有该字段，
- *   改为复用已有的 [SettingsDataStore.setUsageBudget]（与「数据用量」页同一个预算）。
+ * - 上游的日预算卡未移植：本仓按需求不保留任何预算/限额概念，只展示真实用量。
  * - 上游按 TTFT / 解码速度做 KPI；本地 [io.github.mangi.eta.ui.model.TokenUsageUi] 不含
  *   ttft/decode 字段，因此速度改用「输出 token ÷ 请求总耗时」推导，并明确标注为估算。
  * - 上游无成本字段；本地也没有模型定价表，成本由
@@ -98,10 +97,7 @@ internal fun TokenUsageScreen(onBack: () -> Unit) {
     var selectedDayIndex by remember { mutableIntStateOf(-1) }
     var loading by remember { mutableStateOf(true) }
     var backfilling by remember { mutableStateOf(false) }
-    var showBudgetDialog by remember { mutableStateOf(false) }
     var showClearDialog by remember { mutableStateOf(false) }
-    var budgetEnabled by remember { mutableStateOf(false) }
-    var budgetDailyTokens by remember { mutableIntStateOf(0) }
     var reloadNonce by remember { mutableIntStateOf(0) }
     var autoBackfilled by remember { mutableStateOf(false) }
 
@@ -159,10 +155,7 @@ internal fun TokenUsageScreen(onBack: () -> Unit) {
         val loaded = runCatching {
             withContext(Dispatchers.IO) { TokenUsageRepository.loadDashboardSnapshot(context, selectedRange) }
         }.getOrNull()
-        val settings = runCatching { SettingsDataStore.settingsFlow().first() }.getOrNull()
         snapshot = loaded
-        budgetEnabled = settings?.usageBudgetEnabled ?: false
-        budgetDailyTokens = settings?.usageBudgetDailyTokens ?: 0
         selectedDayIndex = loaded?.dailyPoints?.indexOfLast { it.totalTokens > 0L }?.takeIf { it >= 0 }
             ?: (loaded?.dailyPoints?.lastIndex ?: -1)
         loading = false
@@ -170,7 +163,6 @@ internal fun TokenUsageScreen(onBack: () -> Unit) {
 
     val current = snapshot
     val todayTokens = current?.todayTotalTokens ?: 0L
-    val dailyBudget = if (budgetEnabled) budgetDailyTokens.toLong() else 0L
 
     MiuixScaffoldPage(title = stringResource(R.string.token_usage_title), onBack = onBack) {
         item(key = "token-usage-range") {
@@ -182,13 +174,6 @@ internal fun TokenUsageScreen(onBack: () -> Unit) {
                         breakdownTab = 0
                     }
                 },
-            )
-        }
-        item(key = "token-usage-budget") {
-            DailyBudgetCard(
-                todayTokens = todayTokens,
-                dailyBudget = dailyBudget,
-                onEditBudget = { showBudgetDialog = true },
             )
         }
         if (loading) {
@@ -291,22 +276,6 @@ internal fun TokenUsageScreen(onBack: () -> Unit) {
         }
     }
 
-    if (showBudgetDialog) {
-        BudgetDialog(
-            enabled = budgetEnabled,
-            dailyTokens = budgetDailyTokens,
-            onDismiss = { showBudgetDialog = false },
-            onSave = { enabled, tokens ->
-                showBudgetDialog = false
-                scope.launch {
-                    withContext(Dispatchers.IO) { SettingsDataStore.setUsageBudget(enabled, tokens) }
-                    budgetEnabled = enabled
-                    budgetDailyTokens = tokens
-                }
-            },
-        )
-    }
-
     if (showClearDialog) {
         EtaWindowDialog(
             show = true,
@@ -373,66 +342,6 @@ private fun RangeSelectorRow(
                 )
             }
         }
-    }
-}
-
-// ─────────────────────────────────────────────────────────── 今日预算卡
-
-@Composable
-private fun DailyBudgetCard(
-    todayTokens: Long,
-    dailyBudget: Long,
-    onEditBudget: () -> Unit,
-) {
-    val limited = dailyBudget > 0L
-    val ratio = if (limited) (todayTokens.toFloat() / dailyBudget.toFloat()).coerceIn(0f, 1.5f) else 0f
-    val barColor = when {
-        !limited -> MiuixTheme.colorScheme.primary
-        ratio >= 1f -> StatusError
-        ratio >= 0.85f -> StatusWarning
-        else -> MiuixTheme.colorScheme.primary
-    }
-    EtaPreferenceGroup {
-        EtaPreference(
-            title = stringResource(R.string.token_usage_budget_title),
-            summary = if (limited) {
-                stringResource(
-                    R.string.token_usage_budget_progress,
-                    formatExactTokenCount(todayTokens),
-                    formatExactTokenCount(dailyBudget),
-                )
-            } else {
-                stringResource(R.string.token_usage_budget_unlimited, formatExactTokenCount(todayTokens))
-            },
-            endActions = {
-                EtaTextButton(
-                    text = stringResource(R.string.token_usage_budget_edit),
-                    onClick = onEditBudget,
-                    minHeight = 30.dp,
-                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                )
-            },
-            bottomAction = {
-                Column(modifier = Modifier.fillMaxWidth().padding(top = EtaDesign.Space.SM)) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .background(
-                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.08f),
-                                shape = RoundedCornerShape(3.dp),
-                            ),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(ratio.coerceAtMost(1f))
-                                .height(6.dp)
-                                .background(color = barColor, shape = RoundedCornerShape(3.dp)),
-                        )
-                    }
-                }
-            },
-        )
     }
 }
 
@@ -792,84 +701,6 @@ private fun ConversationCard(rows: List<ConversationTokenBreakdown>) {
                     },
                 )
             }
-        }
-    }
-}
-
-// ─────────────────────────────────────────────────────────── 预算弹窗
-
-@Composable
-private fun BudgetDialog(
-    enabled: Boolean,
-    dailyTokens: Int,
-    onDismiss: () -> Unit,
-    onSave: (Boolean, Int) -> Unit,
-) {
-    var switchOn by remember { mutableStateOf(enabled) }
-    var text by remember { mutableStateOf(if (dailyTokens > 0) dailyTokens.toString() else "") }
-    EtaWindowDialog(
-        show = true,
-        title = stringResource(R.string.token_usage_budget_dialog_title),
-        summary = stringResource(R.string.token_usage_budget_dialog_summary),
-        onDismissRequest = onDismiss,
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = EtaDesign.Space.SM),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.token_usage_budget_title),
-                    style = MiuixTheme.textStyles.body2,
-                    color = MiuixTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                )
-                Switch(
-                    checked = switchOn,
-                    onCheckedChange = { switchOn = it },
-                )
-            }
-            Spacer(modifier = Modifier.height(EtaDesign.Space.SM))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = MiuixTheme.colorScheme.surfaceContainerHigh,
-                        shape = RoundedCornerShape(EtaDesign.Radius.SM),
-                    )
-                    .padding(horizontal = EtaDesign.Space.MD, vertical = EtaDesign.Space.MD),
-            ) {
-                if (text.isEmpty()) {
-                    Text(
-                        text = stringResource(R.string.token_usage_budget_input_hint),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                }
-                BasicTextField(
-                    value = text,
-                    onValueChange = { input -> text = input.filter { it.isDigit() }.take(12) },
-                    singleLine = true,
-                    enabled = switchOn,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    textStyle = TextStyle(
-                        color = MiuixTheme.colorScheme.onSurface,
-                        fontSize = 15.sp,
-                    ),
-                    cursorBrush = SolidColor(MiuixTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-            Spacer(modifier = Modifier.height(EtaDesign.Space.LG))
-            MiuixDialogActions(
-                confirmText = stringResource(R.string.action_save),
-                cancelText = stringResource(R.string.action_cancel),
-                onCancel = onDismiss,
-                onConfirm = {
-                    val parsed = text.toLongOrNull()?.coerceAtLeast(0L)?.coerceAtMost(Int.MAX_VALUE.toLong()) ?: 0L
-                    onSave(switchOn && parsed > 0L, parsed.toInt())
-                },
-            )
         }
     }
 }

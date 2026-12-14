@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <!-- Token 用量監控面板專用文案（獨立檔案，避免與既有 strings.xml 產生 Duplicate resources）。 -->
 <resources>
     <string name="token_usage_title">Token 用量監控</string>
@@ -12,13 +12,6 @@
     <string name="token_usage_range_30d">30 天</string>
     <string name="token_usage_range_all">全部</string>
 
-    <string name="token_usage_budget_title">今日用量與預算</string>
-    <string name="token_usage_budget_progress">%1$s / %2$s tok</string>
-    <string name="token_usage_budget_unlimited">今日已用 %1$s tok（未設定每日上限）</string>
-    <string name="token_usage_budget_edit">設定預算</string>
-    <string name="token_usage_budget_dialog_title">每日 Token 預算</string>
-    <string name="token_usage_budget_dialog_summary">輸入每日 token 提醒上限，關閉開關或填 0 表示不限制。</string>
-    <string name="token_usage_budget_input_hint">例如 500000</string>
 
     <string name="token_usage_kpi_total">總 Token</string>
     <string name="token_usage_kpi_in_out">入 %1$s · 出 %2$s</string>

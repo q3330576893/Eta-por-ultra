@@ -67,23 +67,24 @@ class AgentSendDeliveryBarTest {
     }
 
     @Test
-    fun receivedAcknowledgementStillOffersOriginalReceiptQueryAndWithdrawal() {
-        val acknowledged = delivery(AgentSendDeliveryStatus.RECEIVED, "received-original-17")
-        val calls = mutableListOf<Pair<String, String>>()
+    fun informationalAcknowledgementsStaySilent() {
+        val statuses = listOf(
+            AgentSendDeliveryStatus.RECEIVED,
+            AgentSendDeliveryStatus.APPLIED,
+            AgentSendDeliveryStatus.PROMOTED_TO_NEW_RUN,
+            AgentSendDeliveryStatus.WITHDRAWN,
+        )
         SettingsComposeTestHost {
             AgentSendDeliveryBar(
-                listOf(acknowledged),
-                onQuery = { calls += "query" to it },
-                onWithdraw = { calls += "withdraw" to it },
-                onRestore = { calls += "restore" to it },
-                onDismiss = { calls += "dismiss" to it },
+                statuses.mapIndexed { index, status -> delivery(status, "silent-original-$index") },
+                onQuery = {},
+                onWithdraw = {},
+                onRestore = {},
+                onDismiss = {},
             )
         }.use { host ->
-            assertEquals(setOf("receipt_query_${acknowledged.messageId}", "receipt_withdraw_${acknowledged.messageId}"), actionTags(host))
-            assertTrue(hasText(host, string(R.string.eta_t17_receipt_received)))
-            host.performSemanticsClick(nodeWithTag(host, "receipt_query_${acknowledged.messageId}"))
-            host.performSemanticsClick(nodeWithTag(host, "receipt_withdraw_${acknowledged.messageId}"))
-            assertEquals(listOf("query" to acknowledged.messageId, "withdraw" to acknowledged.messageId), calls)
+            assertFalse(host.nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == "agent_send_receipts" })
+            assertTrue(actionTags(host).isEmpty())
         }
     }
 
@@ -113,30 +114,23 @@ class AgentSendDeliveryBarTest {
     }
 
     @Test
-    fun appliedLabelsContextAdmissionAndDismissesOnlyTheSelectedReceipt() {
+    fun appliedReceiptStaysSilentWhilePendingStillOffersActions() {
         val applied = delivery(AgentSendDeliveryStatus.APPLIED, "applied-original-17")
         val pending = delivery(AgentSendDeliveryStatus.UNCONFIRMED, "pending-original-23")
-        val visible = mutableStateOf(listOf(applied, pending))
-        val dismissed = mutableListOf<String>()
         SettingsComposeTestHost {
             AgentSendDeliveryBar(
-                deliveries = visible.value,
+                deliveries = listOf(applied, pending),
                 onQuery = {},
                 onWithdraw = {},
                 onRestore = {},
-                onDismiss = { messageId ->
-                    dismissed += messageId
-                    visible.value = visible.value.filterNot { it.messageId == messageId }
-                },
+                onDismiss = {},
             )
         }.use { host ->
-            assertTrue(hasText(host, string(R.string.eta_t17_receipt_applied)))
+            assertFalse(hasText(host, string(R.string.eta_t17_receipt_applied)))
             assertEquals(
-                setOf("receipt_dismiss_${applied.messageId}", "receipt_query_${pending.messageId}", "receipt_withdraw_${pending.messageId}"),
+                setOf("receipt_query_${pending.messageId}", "receipt_withdraw_${pending.messageId}"),
                 actionTags(host),
             )
-            host.performSemanticsClick(nodeWithTag(host, "receipt_dismiss_${applied.messageId}"))
-            assertEquals(listOf(applied.messageId), dismissed)
             assertFalse(host.nodes().any { it.config.getOrNull(SemanticsProperties.TestTag) == "agent_send_receipt_${applied.messageId}" })
             nodeWithTag(host, "agent_send_receipt_${pending.messageId}")
         }
@@ -294,11 +288,7 @@ class AgentSendDeliveryBarTest {
     private companion object {
         val Scenarios = listOf(
             StatusScenario(AgentSendDeliveryStatus.UNCONFIRMED, R.string.eta_t17_receipt_unconfirmed, listOf("query", "withdraw")),
-            StatusScenario(AgentSendDeliveryStatus.RECEIVED, R.string.eta_t17_receipt_received, listOf("query", "withdraw")),
             StatusScenario(AgentSendDeliveryStatus.FAILED, R.string.eta_t17_receipt_failed, listOf("restore", "dismiss")),
-            StatusScenario(AgentSendDeliveryStatus.APPLIED, R.string.eta_t17_receipt_applied, listOf("dismiss")),
-            StatusScenario(AgentSendDeliveryStatus.PROMOTED_TO_NEW_RUN, R.string.eta_t17_receipt_transferred, listOf("dismiss")),
-            StatusScenario(AgentSendDeliveryStatus.WITHDRAWN, R.string.eta_t17_receipt_withdrawn, listOf("dismiss")),
         )
     }
 }

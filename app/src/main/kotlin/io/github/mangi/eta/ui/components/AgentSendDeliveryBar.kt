@@ -28,10 +28,15 @@ internal fun AgentSendDeliveryBar(
     onRestore: (String) -> Unit,
     onDismiss: (String) -> Unit,
 ) {
-    if (deliveries.isEmpty()) return
+    // 只保留需要用户处理的状态：投递失败/状态待确认；其余回执全部静默，不再占用聊天界面。
+    val visible = deliveries.filter {
+        it.status == AgentSendDeliveryStatus.UNCONFIRMED ||
+            it.status == AgentSendDeliveryStatus.FAILED
+    }
+    if (visible.isEmpty()) return
     Column(Modifier.fillMaxWidth().heightIn(max = 164.dp).verticalScroll(rememberScrollState())
         .testTag("agent_send_receipts")) {
-        deliveries.forEach { delivery ->
+        visible.forEach { delivery ->
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
                 .testTag("agent_send_receipt_${delivery.messageId}")) {
                 Text(stringResource(when (delivery.status) {

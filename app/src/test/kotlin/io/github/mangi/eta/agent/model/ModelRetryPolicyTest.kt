@@ -19,10 +19,10 @@ import java.net.SocketTimeoutException
 class ModelRetryPolicyTest {
 
     @Test
-    fun defaultPolicyPreservesThreeRetriesInsteadOfUsingTheMaximum() {
+    fun defaultPolicyPreservesEightRetriesBelowTheMaximum() {
         val defaults = ModelRetryPolicy()
-        assertEquals(4, defaults.effectiveMaxAttempts)
-        assertEquals(3, defaults.maxRetries)
+        assertEquals(9, defaults.effectiveMaxAttempts)
+        assertEquals(8, defaults.maxRetries)
         assertTrue(defaults.maxAttempts < ModelRetryPolicy.MAX_ATTEMPTS)
     }
 

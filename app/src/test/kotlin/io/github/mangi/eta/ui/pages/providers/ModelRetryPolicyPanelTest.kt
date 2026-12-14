@@ -26,10 +26,10 @@ class ModelRetryPolicyPanelTest {
     @Test
     fun acceptsDefaultPolicyAndKeepsItUnchanged() {
         val policy = valid(
-            RetryRawInput(maxAttempts = "4", baseDelayMs = "2000", maxDelayMs = "8000", totalBudgetMs = "1214000"),
+            RetryRawInput(maxAttempts = "9", baseDelayMs = "2000", maxDelayMs = "8000", totalBudgetMs = "1214000"),
         )
         assertEquals(ModelRetryPolicy(), policy)
-        assertEquals(4, policy.maxAttempts)
+        assertEquals(9, policy.maxAttempts)
         assertEquals(2_000L, policy.baseDelayMs)
         assertEquals(8_000L, policy.maxDelayMs)
         assertEquals(1_214_000L, policy.totalBudgetMs)

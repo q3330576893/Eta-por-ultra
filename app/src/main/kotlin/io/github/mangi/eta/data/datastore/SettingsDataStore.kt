@@ -124,8 +124,6 @@ internal object SettingsDataStore {
     private val SHOW_REASONING = booleanPreferencesKey("show_reasoning")
     private val ARCHIVED_CONVERSATIONS = stringPreferencesKey("archived_conversation_ids")
     private val MESSAGE_RATINGS = stringPreferencesKey("message_ratings")
-    private val USAGE_BUDGET_ENABLED = booleanPreferencesKey("usage_budget_enabled")
-    private val USAGE_BUDGET_DAILY_TOKENS = intPreferencesKey("usage_budget_daily_tokens")
     private val LAST_TRANSLATION_LANGUAGE = stringPreferencesKey("last_translation_language")
     private val CHAT_KEEP_SCREEN_ON = booleanPreferencesKey("chat_keep_screen_on")
     private val AUTO_SKILLS_ENABLED = booleanPreferencesKey("auto_skills_enabled")
@@ -354,8 +352,6 @@ internal object SettingsDataStore {
             prefs[AUTO_MEMORY_ENABLED] = updated.autoMemoryEnabled
             prefs[MEMORY_AUTO_COMPACT_ENABLED] = updated.memoryAutoCompactEnabled
             prefs[SHOW_REASONING] = updated.showReasoning
-            prefs[USAGE_BUDGET_ENABLED] = updated.usageBudgetEnabled
-            prefs[USAGE_BUDGET_DAILY_TOKENS] = updated.usageBudgetDailyTokens.coerceAtLeast(0)
             prefs.putOrRemove(LAST_TRANSLATION_LANGUAGE, updated.lastTranslationLanguage?.takeIf { it.isNotBlank() })
             prefs[CHAT_KEEP_SCREEN_ON] = updated.chatKeepScreenOn
             prefs[AUTO_SKILLS_ENABLED] = updated.autoSkillsEnabled
@@ -472,12 +468,6 @@ internal object SettingsDataStore {
             .distinctUntilChanged()
     }
 
-    fun usageBudgetEnabledFlow(): Flow<Boolean> =
-        settingsFlow().map { it.usageBudgetEnabled }
-
-    fun usageBudgetDailyTokensFlow(): Flow<Int> =
-        settingsFlow().map { it.usageBudgetDailyTokens }
-
     fun lastTranslationLanguageFlow(): Flow<String?> =
         settingsFlow().map { it.lastTranslationLanguage }
 
@@ -559,10 +549,6 @@ internal object SettingsDataStore {
     suspend fun setArchivedConversationIds(ids: List<String>) {
         ensureInitialized()
         writePreferences { prefs -> prefs.putOrRemove(ARCHIVED_CONVERSATIONS, stringListJson(ids)) }
-    }
-
-    suspend fun setUsageBudget(enabled: Boolean, dailyTokens: Int) {
-        updateSettings { it.copy(usageBudgetEnabled = enabled, usageBudgetDailyTokens = dailyTokens.coerceAtLeast(0)) }
     }
 
     suspend fun setLastTranslationLanguage(tag: String?) {
@@ -658,8 +644,6 @@ internal object SettingsDataStore {
         autoMemoryEnabled = this[AUTO_MEMORY_ENABLED] ?: true,
         memoryAutoCompactEnabled = this[MEMORY_AUTO_COMPACT_ENABLED] ?: true,
         showReasoning = this[SHOW_REASONING] ?: true,
-        usageBudgetEnabled = this[USAGE_BUDGET_ENABLED] ?: false,
-        usageBudgetDailyTokens = (this[USAGE_BUDGET_DAILY_TOKENS] ?: 0).coerceAtLeast(0),
         lastTranslationLanguage = this[LAST_TRANSLATION_LANGUAGE]?.takeIf { it.isNotBlank() },
         chatKeepScreenOn = this[CHAT_KEEP_SCREEN_ON] ?: true,
         autoSkillsEnabled = this[AUTO_SKILLS_ENABLED] ?: true,
