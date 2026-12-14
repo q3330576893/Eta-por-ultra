@@ -122,11 +122,11 @@ class AgentModelRetryNoticeTest {
                 discardAttemptReasoning = {},
             )
         }
-        // 重试上限与退避算法不变：1 次首发 + 3 次重试。
-        assertEquals(4, calls)
+        // 默认策略：1 次首发 + 8 次重试。
+        assertEquals(9, calls)
         val message = failure.message.orEmpty()
         assertTrue("最终文案必须保留原因：$message", message.contains("超时"))
-        assertTrue("最终文案必须说明已重试次数：$message", message.contains("已重试 3 次"))
+        assertTrue("最终文案必须说明已重试次数：$message", message.contains("已重试 8 次"))
         assertFalse(failure.retryable)
     }
 

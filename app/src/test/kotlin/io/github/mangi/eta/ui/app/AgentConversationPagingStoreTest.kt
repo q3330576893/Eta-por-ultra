@@ -18,7 +18,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -280,14 +279,31 @@ class AgentConversationPagingStoreTest {
             check(queue.trySend(block).isSuccess)
         }
 
-        suspend fun runNext() = withTimeout(5_000) { queue.receive().run() }
+        /**
+         * AgentAppState 初始化会按生产路径把部分工作投到 [kotlinx.coroutines.Dispatchers.Main]
+         * （Robolectric 里即主 Looper）。这个测试只驱动自己的队列，若不同时排空主 Looper，
+         * 那些 Main 任务永远不执行、父 Job 永不完成，runUntil 就会假超时。
+         */
+        private fun drainMainLooper() {
+            org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle()
+        }
+
+        suspend fun runNext() = withTimeout(5_000) {
+            while (true) {
+                drainMainLooper()
+                val next = kotlinx.coroutines.withTimeoutOrNull(50) { queue.receive() }
+                if (next != null) {
+                    next.run()
+                    return@withTimeout
+                }
+            }
+        }
 
         suspend fun runUntil(job: Job) = withTimeout(5_000) {
             while (!job.isCompleted) {
-                select<Unit> {
-                    job.onJoin { }
-                    queue.onReceive { it.run() }
-                }
+                drainMainLooper()
+                val next = kotlinx.coroutines.withTimeoutOrNull(50) { queue.receive() }
+                next?.run()
             }
         }
     }

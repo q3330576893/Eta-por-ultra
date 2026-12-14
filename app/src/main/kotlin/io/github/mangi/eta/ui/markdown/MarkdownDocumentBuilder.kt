@@ -17,11 +17,11 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import org.intellij.markdown.parser.LinkMap
 
 /**
- * 鎶?GFM AST 杞垚 [MarkdownDocument]銆?
+ * 把 GFM AST 转成 [MarkdownDocument]。
  *
- * 鍚屼竴浼氳瘽鍐呰繛缁瀯寤烘椂锛屾簮鐮佸垏鐗囨湭鍙樼殑椤跺眰鍧楃洿鎺ュ鐢ㄤ笂涓€娆＄殑瀹炰緥锛氭祦寮忚緭鍑哄彧鏀瑰姩
- * 灏鹃儴鍧楋紝鍓嶉潰鐨勬钀姐€佽〃鏍间笌浠ｇ爜鍧楁棦涓嶉噸鏂扮敓鎴?AnnotatedString锛岀粍鍚堟湡涔熷洜瀹炰緥鐩稿悓
- * 鑰岃烦杩囥€傝鍐呮牱寮忔垨閾炬帴琛ㄥ彉鍖栵紙涓婚鍒囨崲銆佺粓鎬佽ˉ榻愬紩鐢ㄩ摼鎺ワ級鏃剁紦瀛樻暣浣撳け鏁堛€?
+ * 同一会话内连续构建时，源码切片未变的顶层块直接复用上一次的实例：流式输出只改动
+ * 尾部块，前面的段落、表格与代码块既不重新生成 AnnotatedString，组合期也因实例相同
+ * 而跳过。行内样式或链接表变化（主题切换、终态补齐引用链接）时缓存整体失效。
  */
 internal class MarkdownDocumentBuilder {
     private var cache = emptyMap<Int, CachedBlock>()
@@ -84,7 +84,7 @@ private class BlockConverter(
         MarkdownElementTypes.ORDERED_LIST -> list(node, ordered = true)
         GFMElementTypes.TABLE -> table(node)
         MarkdownTokenTypes.HORIZONTAL_RULE -> MarkdownRule(node.startOffset)
-        // 鏈敮鎸佺殑鍧楋紙HTML 鍧楃瓑锛夋寜鍘熸枃鏄剧ず锛氬畞鍙湶鍑烘爣璁帮紝涔熶笉鑳借鍐呭鍑┖娑堝け銆?
+        // 不支持的块（HTML 块等）按原文显示：宁可露出标记，也不能让内容凭空消失。
         else -> raw(node)
     }
 
@@ -101,8 +101,8 @@ private class BlockConverter(
                 isMath = true,
             )
         }
-        // 娈佃惤閲屽彧鏀剧嫭绔嬪浘鐗囷紙妯″瀷甯歌鐨?`![](url)` 杩炵画杈撳嚭锛夋椂鐩存帴鑱氬悎鎴愬浘闆嗗崱鐗囷紝
-        // 閬垮厤閫€鍖栨垚涓€寮犲紶鏁ｅ浘锛涜秴杩?4 寮犮€佹贩鏈夋枃瀛楁垨鏉ユ簮涓嶅彲娓叉煋鏃朵粛鎸夋櫘閫氭钀借蛋銆?
+        // 段落里只有独立图片（模型常见的 `![](url)` 连续输出）时直接聚合成图集卡片，
+        // 避免退化成一张张散图；超过 4 张、混有文字或来源不可渲染时仍按普通段落走。
         extractStandaloneImages(meaningful)?.let { grid ->
             return MarkdownImageGrid(node.startOffset, grid)
         }
@@ -111,8 +111,8 @@ private class BlockConverter(
     }
 
     /**
-     * 鍙帴鍙椼€屾暣娈甸兘鏄浘鐗囥€嶇殑鎯呭喌锛氫换鎰忎竴涓潪 IMAGE 鑺傜偣銆佽秴杩?4 寮犮€佹垨鏉ユ簮涓嶆槸鍙洿鎺ュ姞杞界殑
-     * 鍥剧墖鍦板潃锛堢浉瀵硅矾寰勩€侀潪娉?scheme銆佹祦寮忔湭闂悎鐨勫熬宸达級閮芥斁寮冭仛鍚堬紝浜ょ粰鏅€氭钀芥覆鏌撱€?
+     * 只接受「整段都是图片」的情况：任意一个非 IMAGE 节点、超过 4 张、或来源不是可直接加载的
+     * 图片地址（相对路径、非法 scheme、流式未闭合的尾巴）都放弃聚合，交给普通段落渲染。
      */
     private fun extractStandaloneImages(
         meaningful: List<ASTNode>,
@@ -121,7 +121,7 @@ private class BlockConverter(
         if (meaningful.any { it.type != MarkdownElementTypes.IMAGE }) return null
         val items = ArrayList<io.github.mangi.eta.ui.markdown.rich.ImageGridItemSpec>(meaningful.size)
         for (imageNode in meaningful) {
-            // 娴佸紡鏈粨鏉熸垨铏氭嫙闂悎灏鹃儴鐨勪笉瀹屾暣鍥剧墖璇硶鏆備笉鍙戣捣鍥剧墖鍔犺浇銆?
+            // 流式未结束或虚拟闭合尾部的不完整图片语法暂不发起图片加载。
             if (imageNode.endOffset > source.length) return null
             val inlineLink = imageNode.child(MarkdownElementTypes.INLINE_LINK)
             val fullRefLink = if (inlineLink == null) {
@@ -183,11 +183,11 @@ private class BlockConverter(
     }
 
     /**
-     * 鍥存爮鍐呭鐢?CODE_FENCE_CONTENT 涓?EOL 浜ゆ浛缁勬垚锛涘垪琛ㄦ垨寮曠敤閲岀殑缂╄繘鏄嫭绔嬬殑
-     * WHITE_SPACE 鑺傜偣锛屽睘浜庡灞傜粨鏋勶紝鎷兼帴鏃惰烦杩囥€?
+     * 围栏内容由 CODE_FENCE_CONTENT 与 EOL 交替组成；列表或引用里的缩进是独立的
+     * WHITE_SPACE 节点，属于外层结构，拼接时跳过。
      */
     private fun codeFence(node: ASTNode): MarkdownBlock {
-        // 淇濈暀瀹屾暣 info string锛歚markdown file=/path` 鐨勬枃浠跺崱鐗囧埢搴﹁闈犲畠锛涙樉绀烘椂鍐嶅彇棣栬瘝銆?
+        // 保留完整 info string：`markdown file=/path` 的文件卡片刻度要靠它；显示时再取首词。
         val language = node.child(MarkdownTokenTypes.FENCE_LANG)
             ?.text()?.trim()?.takeIf(String::isNotEmpty)
         val body = StringBuilder()
@@ -311,7 +311,7 @@ private class BlockConverter(
             .firstOrNull { it.type == GFMTokenTypes.TABLE_SEPARATOR && '-' in it.text() }
             ?.text()?.parseAlignments(columns)
             ?: List(columns) { MarkdownColumnAlign.Start }
-        // GFM锛氬浣欑殑鍗曞厓鏍间涪寮冿紝缂哄皯鐨勮ˉ绌猴紝鎵€鏈夎涓庤〃澶村垪鏁颁竴鑷淬€?
+        // GFM：多余的单元格丢弃，缺少的补空，所有行与表头列数一致。
         val rows = node.children.filter { it.type == GFMElementTypes.ROW }.map { row ->
             val cells = row.cells()
             List(columns) { column ->
@@ -341,8 +341,8 @@ private class BlockConverter(
     private fun ASTNode.text(): String = source.substring(startOffset, endOffset)
 
     /**
-     * 涓や釜杩炵画 EOL 鍗虫簮鐮佷腑鐨勭┖琛岋紱鍑虹幇鍦ㄥ垪琛ㄩ」涔嬮棿鎴栧垪琛ㄩ」鍐呴儴鏃讹紝璇ュ垪琛ㄤ负鏉炬暎鍒楄〃銆?
-     * 鏈熬鐨勭┖琛屽睘浜庡垪琛ㄤ箣鍚庣殑鍐呭锛屼笉璁″叆銆?
+     * 两个连续 EOL 即源码中的空行；出现在列表项之间或列表项内部时，该列表为松散列表。
+     * 末尾的空行属于列表之后的内容，不计入。
      */
     private fun ASTNode.hasBlankLine(): Boolean {
         val lastContent = children.indexOfLast { it.type != MarkdownTokenTypes.EOL }
@@ -394,7 +394,7 @@ internal fun List<MarkdownBlock>.revealKeys(): Set<RevealBlockKey> = buildSet {
     this@revealKeys.forEach(::collect)
 }
 
-/** 鍒楄〃椤?marker 鐨勬樉绀烘椂鏈猴細椤瑰唴鎸夋簮鐮侀『搴忕涓€涓湁鏂囧瓧鐨勫潡寮€濮嬫樉鐜版椂銆?*/
+/** 列表项 marker 的显示时机：项内按源码顺序第一个有文字的块开始显现时。 */
 private fun List<MarkdownBlock>.firstRevealKey(): RevealBlockKey? = asSequence()
     .mapNotNull { block ->
         when (block) {

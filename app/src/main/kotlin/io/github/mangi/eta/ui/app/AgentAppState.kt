@@ -509,14 +509,28 @@ internal class AgentAppState(
 
     init {
         refreshProjects()
+        // 设置仓库未初始化（例如预览/测试环境）时不能让整个 state 作用域一起失败：
+        // 子协程抛出会把父 Job 取消，后续分页、加载任务全部变成「已取消」而静默失效。
         scope.launch {
-            SettingsDataStore.archivedConversationIdsFlow().collect { ids ->
-                conversationArchived = ids.associateWith { true }
+            try {
+                SettingsDataStore.archivedConversationIdsFlow().collect { ids ->
+                    conversationArchived = ids.associateWith { true }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                AndroidAgentLogger.warn("Archived conversation flow unavailable: ${failure.safeLogType()}")
             }
         }
         scope.launch {
-            SettingsDataStore.messageRatingsFlow().collect { ratings ->
-                messageRatings = ratings
+            try {
+                SettingsDataStore.messageRatingsFlow().collect { ratings ->
+                    messageRatings = ratings
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                AndroidAgentLogger.warn("Message rating flow unavailable: ${failure.safeLogType()}")
             }
         }
     }
