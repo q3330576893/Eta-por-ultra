@@ -129,6 +129,8 @@ internal class AgentLocalTools(
     initialVirtualRouting: Boolean = VirtualScreenSession.isOwnedBy(virtualScreenOwner),
     private val modelConfig: AgentModelClient.ModelConfig? = null,
     private val virtualSessionAdmission: (String, String) -> Boolean = VirtualScreenSession::prepareForRun,
+    /** 本次运行由上层解析好的执行上下文（含项目工作目录）；为空时按当前设置现取。 */
+    private val terminalExecutionContextOverride: TerminalExecutionContext? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
 
     // Non-Runtime callers may omit browserRunId; never let such executors share one empty plan scope.
@@ -174,12 +176,7 @@ internal class AgentLocalTools(
         localNetworkAccess = { LocalNetworkPermission.accessState(context).name.lowercase(Locale.ROOT) },
         runtimeConfig = { runBlocking { WebToolsSettingsRepository.resolveRuntimeConfig(context) } },
     )
-    val terminalExecutionContext = LinuxEnvironmentSettingsRepository.current(context).terminalEnvironment.let { environment ->
-        TerminalExecutionContext(
-            linuxEnvironment = environment,
-            linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(context, checkNotNull(environment.linuxDistribution)).absolutePath,
-        )
-    }
+    val terminalExecutionContext = terminalExecutionContextOverride ?: TerminalExecutionContext.capture(context)
     private val terminalController = RootShellTerminalController(
         logger = logger,
         rootAvailable = rootAvailable,
@@ -400,6 +397,8 @@ internal class AgentLocalTools(
                     }
                 in AgentTaskTools.names -> AgentModelClient.ToolResult(AgentTaskTools(context).execute(toolCall.name, args), sensitive = true)
                 "ask_user" -> textResult(askUser(args))
+                io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog.TOOL_NAME ->
+                    io.github.mangi.eta.agent.question.UserQuestionToolExecutor.execute(args)
                 "tool_search" -> AgentToolSearchExecutor.execute(args)
                 "get_current_context" -> textResult(DeviceContextTool.current(context))
                 "search_apps" -> textResult(searchApps(args))

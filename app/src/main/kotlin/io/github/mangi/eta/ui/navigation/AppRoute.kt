@@ -64,6 +64,10 @@ sealed interface AppRoute : NavKey {
     @Serializable
     data object AppearanceSettings : AppRoute
 
+    /** 设置页「应用图标」入口：8 套内置自适应图标 + 自定义照片桌面快捷方式。 */
+    @Serializable
+    data object AppIconSettings : AppRoute
+
     @Serializable
     data object SpeechSettings : AppRoute
 
@@ -101,6 +105,10 @@ sealed interface AppRoute : NavKey {
     /** 诊断巡检：从设置页巡检入口进入，必须参与导航返回栈的保存与恢复。 */
     @Serializable
     data object DiagnosticsPatrol : AppRoute
+
+    /** 设置 → 诊断 → 自助排障与急救：一键脱敏体检 + 一键让 Eta 诊断（移植自 eta-flat v4.4.0）。 */
+    @Serializable
+    data object SelfHelpDoctor : AppRoute
 
     @Serializable
     data object MemoryDocument : AppRoute

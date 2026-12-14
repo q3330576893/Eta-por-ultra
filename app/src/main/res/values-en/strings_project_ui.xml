@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English locale – 项目模块移植专用字符串。键集与 values/strings_project_ui.xml 完全一致。 -->
+<resources>
+    <string name="project_ui_project_create">New project</string>
+    <string name="project_ui_project_edit">Edit project</string>
+    <string name="project_ui_project_save_failed">Could not save project</string>
+    <string name="project_ui_action_save">Save</string>
+    <string name="project_ui_action_cancel">Cancel</string>
+    <string name="project_ui_project_name_label">Project name</string>
+    <string name="project_ui_project_name_placeholder">Enter project name…</string>
+
+    <string name="project_ui_project_working_dir_label">Working directory</string>
+    <string name="project_ui_project_working_dir_add">Attach a folder (optional)</string>
+    <string name="project_ui_project_working_dir_hint">Bind a workspace or local folder so terminal, file tools, and AGENTS.md apply automatically</string>
+    <string name="project_ui_project_working_dir_new_workspace">New in workspace</string>
+    <string name="project_ui_project_working_dir_existing_workspace">Workspace</string>
+    <string name="project_ui_project_working_dir_android">Local path</string>
+    <string name="project_ui_project_working_dir_workspace_name_placeholder">Folder name under /workspace</string>
+    <string name="project_ui_project_working_dir_linux_preview">Linux · %1$s</string>
+    <string name="project_ui_project_working_dir_existing_list">Existing workspace folders</string>
+    <string name="project_ui_project_working_dir_android_placeholder">Enter local folder path</string>
+    <string name="project_ui_project_working_dir_android_example">Example: /storage/emulated/0/Projects/app</string>
+    <string name="project_ui_project_working_dir_shared_mounts">Shared folders</string>
+    <string name="project_ui_project_working_dir_clear">Remove folder</string>
+    <string name="project_ui_project_create_confirm">Create</string>
+
+    <string name="project_ui_project_hub_guide_detected">%1$s active</string>
+    <string name="project_ui_project_hub_open_files">Files</string>
+    <string name="project_ui_project_hub_open_terminal">Terminal</string>
+    <string name="project_ui_project_empty_topic_hint">Related conversations stay organized together here</string>
+
+    <string name="project_ui_empty_suggestions_refresh">Next batch</string>
+    <string name="project_ui_empty_suggestions_custom_empty_hint">No custom shortcuts yet. Tap here to configure.</string>
+</resources>

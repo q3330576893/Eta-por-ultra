@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Token 用量监控面板专用文案（独立文件，避免与既有 strings.xml 产生 Duplicate resources）。
+    键名前缀统一 token_usage_，三语键集必须完全一致：
+    values/（简体中文）、values-en/（英文）、values-zh-rTW/（繁体中文）。
+-->
+<resources>
+    <string name="token_usage_title">Token 用量监控</string>
+    <string name="token_usage_settings_title">Token 用量监控</string>
+    <string name="token_usage_settings_summary">全局用量、缓存命中率、成本估算与导出</string>
+    <string name="token_usage_loading">正在读取用量台账…</string>
+    <string name="token_usage_empty_hint">还没有用量记录。先去聊天，或点下方「回填历史会话」把已有的聊天记录导入统计。</string>
+
+    <string name="token_usage_range_today">今天</string>
+    <string name="token_usage_range_7d">7 天</string>
+    <string name="token_usage_range_30d">30 天</string>
+    <string name="token_usage_range_all">全部</string>
+
+    <string name="token_usage_budget_title">今日用量与预算</string>
+    <string name="token_usage_budget_progress">%1$s / %2$s tok</string>
+    <string name="token_usage_budget_unlimited">今日已用 %1$s tok（未设置每日上限）</string>
+    <string name="token_usage_budget_edit">设置预算</string>
+    <string name="token_usage_budget_dialog_title">每日 Token 预算</string>
+    <string name="token_usage_budget_dialog_summary">输入每日 token 提醒上限，关闭开关或填 0 表示不限制。</string>
+    <string name="token_usage_budget_input_hint">例如 500000</string>
+
+    <string name="token_usage_kpi_total">总 Token</string>
+    <string name="token_usage_kpi_in_out">入 %1$s · 出 %2$s</string>
+    <string name="token_usage_kpi_cache_hit">缓存命中率</string>
+    <string name="token_usage_kpi_cached_saved">命中缓存 %1$s tok</string>
+    <string name="token_usage_kpi_speed">平均速度</string>
+    <string name="token_usage_kpi_requests">%1$d 次请求</string>
+    <string name="token_usage_kpi_cost">估算成本</string>
+    <string name="token_usage_kpi_cost_sub">按公开价目估算，仅供参考</string>
+
+    <string name="token_usage_daily_trend">每日用量趋势</string>
+    <string name="token_usage_legend_input">未缓存输入</string>
+    <string name="token_usage_legend_cached">缓存命中</string>
+    <string name="token_usage_legend_output">输出</string>
+    <string name="token_usage_selected_day_detail">%1$s：合计 %2$s tok（入 %3$s / 缓存 %4$s / 出 %5$s · %6$d 次）</string>
+
+    <string name="token_usage_distribution_title">模型与供应商分布</string>
+    <string name="token_usage_tab_models">按模型</string>
+    <string name="token_usage_tab_providers">按供应商</string>
+    <string name="token_usage_no_records_range">当前时间范围内没有用量记录</string>
+    <string name="token_usage_row_meta">%1$s · %2$d 次 · %3$s</string>
+
+    <string name="token_usage_top_conversations">用量最高的会话</string>
+    <string name="token_usage_conv_meta">%1$d 次 · 缓存 %2$s tok</string>
+
+    <string name="token_usage_manage_section">数据管理</string>
+    <string name="token_usage_backfilling">正在回填历史…</string>
+    <string name="token_usage_backfill_title">回填历史会话</string>
+    <string name="token_usage_backfill_summary">扫描本地已有聊天记录补齐历史统计（幂等，不会重复计入）</string>
+    <string name="token_usage_backfill_done">已回填 %1$d 条历史记录</string>
+    <string name="token_usage_export_csv">导出用量为 CSV</string>
+    <string name="token_usage_export_json">导出用量为 JSON</string>
+    <string name="token_usage_export_success">用量报表已导出</string>
+    <string name="token_usage_export_failed">导出失败</string>
+    <string name="token_usage_clear_title">清空用量统计</string>
+    <string name="token_usage_clear_summary">只删除本地用量台账，不影响聊天记录</string>
+    <string name="token_usage_clear_confirm">确定清空本地全部 Token 用量台账？该操作不会删除你的会话。</string>
+    <string name="token_usage_cleared_toast">用量台账已清空</string>
+</resources>

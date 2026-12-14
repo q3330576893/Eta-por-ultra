@@ -60,7 +60,13 @@ internal class AgentTraceFormatter {
             "memory_write", "character_memory_write" -> summarizeMemoryWriteArguments(toolCall.argumentsJson)
             "get_plan" -> "读取任务计划"
             "update_plan" -> "更新任务计划"
-            "update_plan" -> "更新任务计划"
+            "ask_user_question" -> {
+                val spec = io.github.mangi.eta.agent.question.UserQuestionPromptSpec
+                    .fromArgumentsJson(toolCall.argumentsJson)
+                val header = spec?.title?.takeIf { it.isNotBlank() }
+                    ?: spec?.questions?.firstOrNull()?.question.orEmpty()
+                if (header.isBlank()) "询问用户方案" else "询问用户方案 · " + header.take(40)
+            }
             "skills_list" -> "查看技能列表"
             "skills_read" -> "读取技能"
             "skills_read_resource" -> "读取技能资源"
@@ -323,6 +329,10 @@ internal class AgentTraceFormatter {
             "memory_get", "memory_write", "character_memory_get", "character_memory_write" ->
                 json?.let { summarizeMemoryResult(toolName, it) } ?: "完成"
             "search_apps" -> json?.let(::summarizeSearchAppsResult) ?: "完成"
+            "ask_user_question" -> {
+                val count = json?.optInt("question_count", 0) ?: 0
+                if (count > 0) "等待用户选择（$count 题）" else "完成"
+            }
             "launch_app", "lingscreen_open_app" -> json?.let(::summarizeLaunchAppResult) ?: "已打开"
             "skills_list", "skills_list_curated", "skills_inspect_github", "skills_install_from_github" -> json?.let {
                 summarizeSkillResult(toolName, it) ?: summarizeGenericResult(it, result)

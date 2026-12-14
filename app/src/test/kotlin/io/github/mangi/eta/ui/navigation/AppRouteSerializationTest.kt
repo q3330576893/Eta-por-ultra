@@ -43,6 +43,7 @@ class AppRouteSerializationTest {
             is AppRoute.SystemEnhance -> Unit
             is AppRoute.Settings -> Unit
             is AppRoute.AppearanceSettings -> Unit
+            is AppRoute.AppIconSettings -> Unit
             is AppRoute.SpeechSettings -> Unit
             is AppRoute.SpeechRecognition -> Unit
             is AppRoute.SpeechSynthesis -> Unit
@@ -55,6 +56,7 @@ class AppRouteSerializationTest {
             is AppRoute.SelfCheck -> Unit
             is AppRoute.DiagnosticsCenter -> Unit
             is AppRoute.DiagnosticsPatrol -> Unit
+            is AppRoute.SelfHelpDoctor -> Unit
             is AppRoute.MemoryDocument -> Unit
             is AppRoute.PromptStudio -> Unit
             is AppRoute.PromptEditor -> Unit
@@ -109,6 +111,7 @@ class AppRouteSerializationTest {
         AppRoute.SystemEnhance,
         AppRoute.Settings,
         AppRoute.AppearanceSettings,
+        AppRoute.AppIconSettings,
         AppRoute.SpeechSettings,
         AppRoute.SpeechRecognition,
         AppRoute.SpeechSynthesis,
@@ -121,6 +124,7 @@ class AppRouteSerializationTest {
         AppRoute.SelfCheck,
         AppRoute.DiagnosticsCenter,
         AppRoute.DiagnosticsPatrol,
+        AppRoute.SelfHelpDoctor,
         AppRoute.MemoryDocument,
         AppRoute.PromptStudio,
         AppRoute.PromptEditor,

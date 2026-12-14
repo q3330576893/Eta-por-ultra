@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eta Flat v4.4.0 移植：项目编辑器 / 项目 Hub 补充字符串。 -->
+<resources>
+    <string name="project_create_confirm">创建</string>
+    <string name="project_empty_topic_hint">选择左侧主题开始，或新建主题</string>
+    <string name="project_hub_guide_detected">已检测到项目指引（AGENTS.md）</string>
+    <string name="project_hub_open_files">文件</string>
+    <string name="project_hub_open_terminal">终端</string>
+    <string name="project_name_placeholder">例如：Eta 主仓库</string>
+    <string name="project_working_dir_add">添加工作目录</string>
+    <string name="project_working_dir_android">Android 目录</string>
+    <string name="project_working_dir_android_example">例如 /storage/emulated/0/Android/data/io.github.mangi.eta/files/workspace</string>
+    <string name="project_working_dir_android_placeholder">选择或粘贴 Android 绝对路径</string>
+    <string name="project_working_dir_clear">移除工作目录</string>
+    <string name="project_working_dir_existing_list">已有工作区</string>
+    <string name="project_working_dir_existing_workspace">已有工作区</string>
+    <string name="project_working_dir_hint">不设置则使用纯主题（无目录）；也可在会话中临时指定。</string>
+    <string name="project_working_dir_label">工作目录（可选）</string>
+    <string name="project_working_dir_linux_preview">Linux 容器内将挂载为 %1$s</string>
+    <string name="project_working_dir_new_workspace">新建工作区</string>
+    <string name="project_working_dir_shared_mounts">共享挂载</string>
+    <string name="project_working_dir_workspace_name_placeholder">工作区相对名称，如 my-app</string>
+</resources>

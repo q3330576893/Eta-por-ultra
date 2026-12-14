@@ -62,7 +62,7 @@ internal interface ConversationDao : ChunkedTextDao {
      * 保存很频繁，以前每次都把全部会话的 roleplay / revisions 等 JSON 正文整列读出来却用不到。
      */
     @Query(
-        "SELECT id, created_at, pinned, category_id, parent_conversation_id, parent_message_id, branch_root_id " +
+        "SELECT id, created_at, pinned, category_id, parent_conversation_id, parent_message_id, branch_root_id, project_id " +
             "FROM conversations"
     )
     suspend fun conversationPersistenceRows(): List<ConversationPersistenceRow>
@@ -85,7 +85,7 @@ internal interface ConversationDao : ChunkedTextDao {
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
             "applied_runtime_run_ids_json, roleplay_json, revisions_json, " +
             "last_model_usage_json, created_at, updated_at, model_id, pinned, category_id, " +
-            "parent_conversation_id, parent_message_id, branch_root_id " +
+            "parent_conversation_id, parent_message_id, branch_root_id, project_id " +
             "FROM conversations WHERE id = :conversationId"
     )
     suspend fun conversationMetadataRow(conversationId: String): ConversationMetadata?
@@ -97,7 +97,7 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
             "applied_runtime_run_ids_json, roleplay_json, revisions_json, last_model_usage_json, created_at, updated_at, model_id, pinned, category_id, " +
-            "parent_conversation_id, parent_message_id, branch_root_id " +
+            "parent_conversation_id, parent_message_id, branch_root_id, project_id " +
             "FROM conversations ORDER BY pinned DESC, updated_at DESC"
     )
     suspend fun conversationMetadataRows(): List<ConversationMetadata>
@@ -160,7 +160,7 @@ internal interface ConversationDao : ChunkedTextDao {
     @Query(
         "SELECT id, title, thinking_enabled, reasoning_effort, " +
             "applied_runtime_run_ids_json, roleplay_json, revisions_json, last_model_usage_json, created_at, updated_at, model_id, pinned, category_id, " +
-            "parent_conversation_id, parent_message_id, branch_root_id " +
+            "parent_conversation_id, parent_message_id, branch_root_id, project_id " +
             "FROM conversations ORDER BY pinned DESC, updated_at DESC LIMIT :limit OFFSET :offset"
     )
     suspend fun conversationMetadataPage(limit: Int, offset: Int): List<ConversationMetadata>
@@ -444,6 +444,22 @@ internal interface ConversationDao : ChunkedTextDao {
 
     @Query("UPDATE conversations SET category_id = :categoryId WHERE id = :conversationId")
     suspend fun setConversationCategory(conversationId: String, categoryId: String?)
+
+    /** 项目分组：只取有归属的会话，独立对话不进内存表。 */
+    @Query("SELECT id, project_id FROM conversations WHERE project_id IS NOT NULL AND project_id != ''")
+    suspend fun conversationProjectAssignments(): List<ConversationProjectAssignment>
+
+    @Query("SELECT COUNT(*) FROM conversations WHERE project_id = :projectId")
+    suspend fun conversationCountForProject(projectId: String): Int
+
+    @Query("SELECT id FROM conversations WHERE project_id = :projectId")
+    suspend fun conversationIdsForProject(projectId: String): List<String>
+
+    @Query("UPDATE conversations SET project_id = :projectId, updated_at = :updatedAt WHERE id = :conversationId")
+    suspend fun setConversationProject(conversationId: String, projectId: String?, updatedAt: Long)
+
+    @Query("UPDATE conversations SET project_id = :projectId, updated_at = :updatedAt WHERE id IN (:conversationIds)")
+    suspend fun setConversationsProject(conversationIds: List<String>, projectId: String?, updatedAt: Long)
 
     @Query("DELETE FROM conversations WHERE id = :conversationId")
     suspend fun deleteConversation(conversationId: String)

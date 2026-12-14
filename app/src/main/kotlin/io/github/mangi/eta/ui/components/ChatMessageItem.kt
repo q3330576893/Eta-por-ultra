@@ -102,6 +102,9 @@ import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentSkillCommandPromptCodec
 import io.github.mangi.eta.agent.overlay.toolDisplayName
+import io.github.mangi.eta.ui.components.chat.CompactionSummarySheet
+import io.github.mangi.eta.ui.components.chat.MessageSourcesPill
+import io.github.mangi.eta.ui.components.chat.extractCitationSources
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardBorder
 import io.github.mangi.eta.ui.components.chat.shell.resolveChatMessageCardSurface
 import io.github.mangi.eta.ui.markdown.MarkdownTone
@@ -746,6 +749,15 @@ private fun ContextCompactionMarker(
     modifier: Modifier = Modifier,
 ) {
     val pulseAlpha = rememberActivePulse(active = message.running, label = "compaction_pulse")
+    val summary = message.summaryText?.takeIf(String::isNotBlank)
+    var showSummary by rememberSaveable(message.id) { mutableStateOf(false) }
+    if (summary != null) {
+        CompactionSummarySheet(
+            show = showSummary,
+            summaryText = summary,
+            onDismiss = { showSummary = false },
+        )
+    }
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -760,6 +772,13 @@ private fun ContextCompactionMarker(
                     0.5.dp,
                     MiuixTheme.colorScheme.outline.copy(alpha = 0.5f),
                     RoundedCornerShape(percent = 50),
+                )
+                .then(
+                    if (summary != null) {
+                        Modifier.clickable { showSummary = true }
+                    } else {
+                        Modifier
+                    },
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -844,8 +863,12 @@ private fun AgentMessageBlock(
     } else {
         null
     }
+    // 正文不插引用角标：`[[n]](url)` 在这里摘掉，改由底部「参考来源」胶囊承接。
+    val citationParse = remember(message.content) { extractCitationSources(message.content) }
+    val displayContent = citationParse.text
+    val messageSources = citationParse.sources
     val completedDocument = (streamingState ?: retainedStreamingState)
-        ?.snapshot?.completedDocumentFor(message.content)
+        ?.snapshot?.completedDocumentFor(displayContent)
     val revealComplete = streamingRevealComplete && !message.isStreaming &&
         (streamingState == null || completedDocument != null)
     LaunchedEffect(retainedStreamingState, revealComplete, message.content) {
@@ -897,7 +920,7 @@ private fun AgentMessageBlock(
                 CompositionLocalProvider(LocalMarkdownMessageId provides message.id) {
                     StreamingMarkdown(
                         state = streamingState,
-                        content = message.content,
+                        content = displayContent,
                         isStreaming = message.isStreaming,
                         tone = MarkdownTone.Answer,
                         onRevealCompleteChange = { streamingRevealComplete = it },
@@ -909,7 +932,7 @@ private fun AgentMessageBlock(
                 SelectionContainer {
                     CompositionLocalProvider(LocalMarkdownMessageId provides message.id) {
                         StaticMarkdown(
-                            content = message.content,
+                            content = displayContent,
                             tone = MarkdownTone.Answer,
                             parsed = completedDocument,
                             highlight = speechHighlight,
@@ -926,9 +949,9 @@ private fun AgentMessageBlock(
                     val highlightColor = remember {
                         colorScheme.primary.copy(alpha = 0.18f)
                     }
-                    val plainTextAnnotated = remember(message.content, speechHighlight) {
+                    val plainTextAnnotated = remember(displayContent, speechHighlight) {
                         androidx.compose.ui.text.buildAnnotatedString {
-                            append(message.content)
+                            append(displayContent)
                             speechHighlight?.let { range ->
                                 val start = range.first.coerceIn(0, length)
                                 val end = (range.last + 1).coerceIn(start, length)
@@ -946,9 +969,17 @@ private fun AgentMessageBlock(
             }
         }
 
+        if (messageSources.isNotEmpty() && !message.isStreaming) {
+            MessageSourcesPill(
+                messageId = message.id,
+                sources = messageSources,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
+
         if (showSelectionCopy) {
             SelectionCopyDialog(
-                text = message.content,
+                text = displayContent,
                 onDismiss = { showSelectionCopy = false },
             )
         }
@@ -988,7 +1019,7 @@ private fun AgentMessageBlock(
                     ),
                     onClick = {
                         @Suppress("DEPRECATION")
-                        clipboardManager.setText(AnnotatedString(message.content))
+                        clipboardManager.setText(AnnotatedString(displayContent))
                         haptic.performHapticFeedback(HapticFeedbackType.Confirm)
                         copied = true
                     },

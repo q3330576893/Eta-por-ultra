@@ -8,6 +8,12 @@ internal data class TerminalExecutionContext(
     val linuxEnvironment: TerminalEnvironment,
     val linuxRootfsPath: String?,
     val userWorkspacePath: String = TerminalRuntime.userWorkspacePath,
+    /** 项目绑定的 Android 侧工作目录；为空时回落到默认工作区。 */
+    val projectAndroidCwd: String? = null,
+    /** 项目绑定的 Linux 侧工作目录；为空时回落到 Linux 默认工作区。 */
+    val projectLinuxCwd: String? = null,
+    /** 本次运行可见的共享文件夹挂载，用于把 Android 绝对路径映射成 Linux 路径。 */
+    val sharedMounts: List<SharedFolderMount> = emptyList(),
 ) {
     init {
         require(linuxEnvironment.isLinux)
@@ -15,6 +21,14 @@ internal data class TerminalExecutionContext(
 
     val androidWorkspacePath: String
         get() = userWorkspacePath
+
+    /** 本次运行实际生效的 Android 默认目录（项目目录优先）。 */
+    val effectiveAndroidCwd: String
+        get() = projectAndroidCwd?.takeIf { it.isNotBlank() } ?: androidWorkspacePath
+
+    /** 本次运行实际生效的 Linux 默认目录（项目目录优先）。 */
+    val effectiveLinuxCwd: String
+        get() = projectLinuxCwd?.takeIf { it.isNotBlank() } ?: linuxWorkspacePath
 
     val linuxBackend: LinuxExecutionBackend
         get() = LinuxEnvironmentPaths.backendOf(linuxRootfsPath)
@@ -54,8 +68,13 @@ internal data class TerminalExecutionContext(
     fun description(rootAvailable: Boolean): String = buildString {
         append("本次运行的命令和文件工具共用默认执行上下文：environment=android，identity=")
         append(identityFor(TerminalEnvironment.ANDROID, rootAvailable))
-        append("，工作区=")
-        append(JSONObject.quote(androidWorkspacePath))
+        append("，默认工作目录=")
+        append(JSONObject.quote(effectiveAndroidCwd))
+        if (effectiveAndroidCwd != androidWorkspacePath) {
+            append("（项目目录，默认工作区=")
+            append(JSONObject.quote(androidWorkspacePath))
+            append("）")
+        }
         append("。已授权 Root 时直接使用 Root，未确认授权时使用 App 身份。identity=user 可显式选择普通身份；工作目录不因身份变化而移动。\n")
         append("environment=linux 使用已选择的 ")
         append(linuxEnvironment.wireName)
@@ -71,12 +90,32 @@ internal data class TerminalExecutionContext(
         append(linuxInstalledProfiles.ifEmpty { listOf("none") }.joinToString("/"))
         append("。Linux 工作区 ")
         append(JSONObject.quote(linuxWorkspacePath))
+        if (effectiveLinuxCwd != linuxWorkspacePath) {
+            append("（本次项目默认 cwd=")
+            append(JSONObject.quote(effectiveLinuxCwd))
+            append("）")
+        }
         append(" 映射宿主目录 ")
         append(JSONObject.quote(linuxHostWorkspacePath))
         append("；只有宿主目录相同时才与默认 Android 工作区共享文件。Linux 路径按 Linux 环境解释。")
     }
 
-    private companion object {
-        const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+    companion object {
+        private const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+
+        /** 按当前设置快照构造一次运行的执行上下文，避免各处重复拼装。 */
+        fun capture(context: android.content.Context): TerminalExecutionContext {
+            val appContext = context.applicationContext
+            val environment = io.github.mangi.eta.data.repository.LinuxEnvironmentSettingsRepository
+                .current(appContext).terminalEnvironment
+            return TerminalExecutionContext(
+                linuxEnvironment = environment,
+                linuxRootfsPath = LinuxEnvironmentPaths.rootfsDir(
+                    appContext,
+                    checkNotNull(environment.linuxDistribution),
+                ).absolutePath,
+                sharedMounts = SharedFolderMounts.current(),
+            )
+        }
     }
 }

@@ -122,7 +122,8 @@ internal data class ModelRetryPolicy(
     }
 
     companion object {
-        const val DEFAULT_MAX_ATTEMPTS = 4
+        /** 默认总尝试次数：首次请求 + 8 次自动重试（与上游 4.0.1 的重试上限对齐）。 */
+        const val DEFAULT_MAX_ATTEMPTS = 9
         const val MAX_ATTEMPTS = 11
         const val DEFAULT_TOTAL_BUDGET_MS = 1_214_000L
 

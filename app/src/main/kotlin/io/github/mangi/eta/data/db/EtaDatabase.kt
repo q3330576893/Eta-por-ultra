@@ -10,7 +10,7 @@ import io.github.mangi.eta.core.EtaTrace
 import java.io.File
 
 /** 结构版本的唯一来源：@Database 与自检页共用，文案里不再写字面量。 */
-internal const val ETA_DB_SCHEMA_VERSION = 39
+internal const val ETA_DB_SCHEMA_VERSION = 40
 
 /** 库版本不兼容时的保留记录：旧库没有被删除，只是改名留在原目录。 */
 internal data class DbRecovery(
@@ -42,6 +42,7 @@ internal data class DbRecovery(
         AgentTaskEntity::class,
         AgentTaskRunEntity::class,
         TokenUsageRecordEntity::class,
+        ProjectEntity::class,
     ],
     version = ETA_DB_SCHEMA_VERSION,
     // schema JSON 进仓库：CI 与人工都能看到每次结构变更，迁移漏注册在 review 阶段就暴露。
@@ -56,6 +57,8 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun characterDao(): CharacterDao
     abstract fun agentTaskDao(): AgentTaskDao
     abstract fun tokenUsageDao(): TokenUsageDao
+    abstract fun tokenUsageLedgerDao(): TokenUsageLedgerDao
+    abstract fun projectDao(): ProjectDao
 
     companion object {
         @Volatile
@@ -136,6 +139,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
                         MIGRATION_36_37,
                         MIGRATION_37_38,
                         MIGRATION_38_39,
+                        MIGRATION_39_40,
                     )
                     .addCallback(object : Callback() {
                         override fun onCreate(db: androidx.sqlite.db.SupportSQLiteDatabase) { createTextChunkCleanup(db) }
@@ -357,6 +361,25 @@ internal abstract class EtaDatabase : RoomDatabase() {
         internal val MIGRATION_38_39 = Migration(38, 39) { database ->
             database.execSQL("CREATE TABLE IF NOT EXISTS token_usage_records (id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, conversation_id TEXT, model_id TEXT NOT NULL, created_at INTEGER NOT NULL, kind TEXT NOT NULL, context_tokens INTEGER NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL, reasoning_tokens INTEGER NOT NULL, cached_tokens INTEGER NOT NULL, duration_ms INTEGER NOT NULL)")
             database.execSQL("CREATE INDEX IF NOT EXISTS index_token_usage_records_created_at ON token_usage_records (created_at)")
+        }
+
+        /** 40：侧边栏项目分组——项目表 + 会话归属列（上游 eta-flat v4.4.0 移植，本地版本链 39→40）。 */
+        internal val MIGRATION_39_40 = Migration(39, 40) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS projects (" +
+                    "id TEXT NOT NULL, " +
+                    "name TEXT NOT NULL, " +
+                    "instructions TEXT NOT NULL, " +
+                    "working_dir_kind TEXT NOT NULL DEFAULT 'none', " +
+                    "working_dir_path TEXT, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "updated_at INTEGER NOT NULL, " +
+                    "PRIMARY KEY(id))"
+            )
+            database.execSQL("ALTER TABLE conversations ADD COLUMN project_id TEXT")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_conversations_project_id ON conversations (project_id)"
+            )
         }
 
         private fun createTextChunkCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {

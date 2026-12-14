@@ -11,7 +11,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 @Entity(
     tableName = "conversations",
-    indices = [Index("branch_root_id")],
+    indices = [Index("branch_root_id"), Index("project_id")],
 )
 internal data class ConversationEntity(
     @PrimaryKey val id: String,
@@ -38,6 +38,8 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "parent_message_id") val parentMessageId: String? = null,
     /** 整棵分支树共享的根会话 id；根会话自身填自己的 id，老数据由迁移回填。 */
     @ColumnInfo(name = "branch_root_id") val branchRootId: String? = null,
+    /** 所属项目；null 表示不属于任何项目，项目被删除后回落到无项目。 */
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 internal data class ConversationMetadata(
@@ -58,6 +60,7 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String? = null,
     @ColumnInfo(name = "parent_message_id") val parentMessageId: String? = null,
     @ColumnInfo(name = "branch_root_id") val branchRootId: String? = null,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -87,6 +90,13 @@ internal data class ConversationPersistenceRow(
     @ColumnInfo(name = "parent_conversation_id") val parentConversationId: String?,
     @ColumnInfo(name = "parent_message_id") val parentMessageId: String?,
     @ColumnInfo(name = "branch_root_id") val branchRootId: String?,
+    @ColumnInfo(name = "project_id") val projectId: String? = null,
+)
+
+/** 侧边栏项目分组只需 id 与归属，避免把会话正文整列读出来。 */
+internal data class ConversationProjectAssignment(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "project_id") val projectId: String?,
 )
 
 internal data class ConversationIdentity(

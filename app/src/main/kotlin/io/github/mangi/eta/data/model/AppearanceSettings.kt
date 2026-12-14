@@ -69,6 +69,29 @@ enum class ChatChromeStyle(val persistedValue: String) {
     }
 }
 
+/** 空态建议卡来源：智能推荐 / 自定义快捷提示词 / 隐藏。 */
+@Serializable
+enum class EmptyStateSuggestionMode(val persistedValue: String) {
+    SMART("smart"),
+    CUSTOM("custom"),
+    HIDDEN("hidden"),
+    ;
+
+    companion object {
+        fun fromPersistedValue(value: String?): EmptyStateSuggestionMode =
+            entries.firstOrNull { it.persistedValue == value } ?: SMART
+    }
+}
+
+/** 用户自定义的空态快捷提示词，最多保留 6 条。 */
+@Serializable
+data class CustomQuickPrompt(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val sendImmediately: Boolean = false,
+)
+
 @Serializable
 data class AppearanceSettings(
     val themeMode: AppearanceThemeMode = AppearanceThemeMode.SYSTEM,
@@ -89,9 +112,25 @@ data class AppearanceSettings(
     val chatChromeStyle: ChatChromeStyle = ChatChromeStyle.FLAT_MINIMAL,
     /** 聊天区背景与消息底板。 */
     val chatBackground: ChatBackgroundSettings = ChatBackgroundSettings(),
+    /**
+     * 桌面图标样式 id（对应 ui/icon/AppIconCatalog 的 preset.id，"default" 即主图标）。
+     * 这里只记录用户选择；实际生效靠启用对应的 launcher activity-alias。
+     */
+    val appIconId: String = "default",
+    /** 空态建议卡来源与自定义条目。 */
+    val emptyStateSuggestionMode: EmptyStateSuggestionMode = EmptyStateSuggestionMode.SMART,
+    val hideEmptyStateGreeting: Boolean = false,
+    val customQuickPrompts: List<CustomQuickPrompt> = emptyList(),
+    /** 每日 token 预算，0 表示不限制；用于用量面板告警。 */
+    val dailyTokenBudget: Long = 0L,
 ) {
     fun normalized(): AppearanceSettings = copy(
+        appIconId = appIconId.ifBlank { "default" },
         interfaceScale = normalizeInterfaceScale(interfaceScale),
+        customQuickPrompts = customQuickPrompts
+            .filter { it.title.isNotBlank() && it.prompt.isNotBlank() }
+            .take(6),
+        dailyTokenBudget = dailyTokenBudget.coerceAtLeast(0L),
         chatBackground = chatBackground.copy(
             blurDp = normalizeChatBackgroundBlurDp(chatBackground.blurDp),
             dimAlpha = normalizeChatBackgroundDimAlpha(chatBackground.dimAlpha),

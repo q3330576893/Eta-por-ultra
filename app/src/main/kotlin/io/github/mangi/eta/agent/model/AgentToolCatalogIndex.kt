@@ -56,6 +56,7 @@ internal object AgentToolCatalogIndex {
     private val ENTRIES: List<Entry> = listOf(
         // —— 核心（常驻）——
         Entry("ask_user", GROUP_BASIC, "向用户提一个带选项的问题，本轮暂停等待选择。", "用户提问 选择 确认 拍板 ask user", core = true),
+        Entry("ask_user_question", GROUP_BASIC, "弹出原生交互式选择框（多题、多选、推荐项），用户提交后继续。", "用户提问 选择框 澄清 偏好 方案分歧 ask user question", core = true),
         Entry("get_current_context", GROUP_BASIC, "获取当前时间、时区和最近位置。", "时间 今天 明天 位置 地点 context", core = true),
         Entry("observe_screen", GROUP_BASIC, "观察当前屏幕，返回 UI 树与节点，必要时附截图。", "屏幕 截图 界面 观察 节点 observe screen", core = true),
         Entry("search_apps", GROUP_BASIC, "搜索本机已安装应用，返回名称和包名。", "应用 安装 包名 搜索 apps", core = true),

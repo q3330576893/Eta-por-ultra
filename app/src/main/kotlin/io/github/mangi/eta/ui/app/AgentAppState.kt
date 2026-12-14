@@ -32,7 +32,6 @@ import io.github.mangi.eta.agent.model.MAX_TRANSLATION_CHARS
 import io.github.mangi.eta.agent.model.translationSystemPrompt
 import io.github.mangi.eta.agent.tool.AgentVisionPreflight
 import io.github.mangi.eta.ui.components.AgentInputDrafts
-import io.github.mangi.eta.ui.components.BudgetGuardUiState
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
 import io.github.mangi.eta.agent.quickactions.DailyIntent
 import io.github.mangi.eta.ui.model.localDailyIntent
@@ -65,11 +64,14 @@ import io.github.mangi.eta.data.db.ConversationCategoryEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.TokenUsageRecordEntity
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
+import io.github.mangi.eta.data.model.Project
+import io.github.mangi.eta.data.model.ProjectWorkingDirKind
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.model.enabledModel
 import io.github.mangi.eta.data.repository.EtaBackupRepository
 import io.github.mangi.eta.data.repository.EtaBackupSummary
+import io.github.mangi.eta.data.repository.ProjectRepository
 import io.github.mangi.eta.data.repository.ProviderRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.app.AgentCommands
@@ -506,6 +508,7 @@ internal class AgentAppState(
         private set
 
     init {
+        refreshProjects()
         scope.launch {
             SettingsDataStore.archivedConversationIdsFlow().collect { ids ->
                 conversationArchived = ids.associateWith { true }
@@ -524,6 +527,18 @@ internal class AgentAppState(
 
     /** 会话归属分类（id → categoryId）。 */
     var conversationCategoryIds by mutableStateOf(startupSnapshot.categoryIds)
+        private set
+
+    /** 项目列表：侧栏按项目收纳会话（移植自 eta-flat v4.4.0 的项目分组）。 */
+    var conversationProjects by mutableStateOf<List<Project>>(emptyList())
+        private set
+
+    /** 会话归属项目（id → projectId）；未归属的会话不在表内。 */
+    var conversationProjectIds by mutableStateOf<Map<String, String>>(emptyMap())
+        private set
+
+    /** 侧栏当前的项目筛选；null 表示「全部会话」。 */
+    var selectedProjectFilter by mutableStateOf<String?>(null)
         private set
 
     var homeState by mutableStateOf(
@@ -2164,7 +2179,6 @@ internal class AgentAppState(
             isStreaming = false,
             searchJump = null,
             resumableRun = null,
-            budgetGuard = null,
             commandConfirm = null,
             commandResult = null,
             // 角色卡的修订链按消息 id 记录；分支重写了 id，一律不带过去（角色设定本身保留）。
@@ -2452,7 +2466,133 @@ internal class AgentAppState(
     }
 
 
-    /** 分配新会话 id；若此前指定了分类，就在这里把归属写进库。 */
+    /** 侧栏项目筛选；传 null 回到全部会话。 */
+    fun selectProjectFilter(projectId: String?) {
+        val normalized = projectId?.takeIf { candidate -> conversationProjects.any { it.id == candidate } }
+        if (selectedProjectFilter == normalized) return
+        selectedProjectFilter = normalized
+        refreshConversationSummaries()
+    }
+
+    fun projectOf(conversationId: String): String? = conversationProjectIds[conversationId]
+
+    /** 重读项目表与会话归属：迁移后、编辑后、批量移动后统一走这里。 */
+    fun refreshProjects() {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val projects = ProjectRepository.projects(appContext)
+                val assignments = ProjectRepository.assignment(appContext)
+                withContext(Dispatchers.Main) {
+                    conversationProjects = projects
+                    conversationProjectIds = assignments
+                    if (selectedProjectFilter != null && projects.none { it.id == selectedProjectFilter }) {
+                        selectedProjectFilter = null
+                    }
+                    refreshConversationSummaries()
+                }
+            }.onFailure { error -> AndroidAgentLogger.warn("Project refresh failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 新建项目并立刻切到该项目筛选，创建完即可把会话拖进去。 */
+    fun createProject(
+        name: String,
+        instructions: String = "",
+        workingDirKind: ProjectWorkingDirKind = ProjectWorkingDirKind.NONE,
+        workingDirPath: String? = null,
+    ) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val project = ProjectRepository.create(appContext, trimmed, instructions, workingDirKind, workingDirPath)
+                withContext(Dispatchers.Main) {
+                    conversationProjects = conversationProjects + project
+                    selectedProjectFilter = project.id
+                    refreshConversationSummaries()
+                }
+            }.onFailure { error -> AndroidAgentLogger.warn("Project create failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 编辑项目（名称/指令/绑定目录）；改名后侧栏标签同步刷新。 */
+    fun updateProject(project: Project) {
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val updated = ProjectRepository.update(appContext, project)
+                withContext(Dispatchers.Main) {
+                    conversationProjects = conversationProjects.map { if (it.id == updated.id) updated else it }
+                    refreshConversationSummaries()
+                }
+            }.onFailure { error -> AndroidAgentLogger.warn("Project update failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 删除项目：只解除会话归属，会话与绑定目录都保留。 */
+    fun deleteProject(projectId: String) {
+        if (conversationProjects.none { it.id == projectId }) return
+        conversationProjects = conversationProjects.filterNot { it.id == projectId }
+        conversationProjectIds = conversationProjectIds.filterValues { it != projectId }
+        if (selectedProjectFilter == projectId) selectedProjectFilter = null
+        refreshConversationSummaries()
+        scope.launch {
+            runCatching { ProjectRepository.delete(appContext, projectId) }
+                .onFailure { error -> AndroidAgentLogger.warn("Project delete failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 单个会话归入项目；projectId 为 null 表示移回独立对话。 */
+    fun moveConversationToProject(conversationId: String, projectId: String?) {
+        val normalized = projectId?.takeIf { candidate -> conversationProjects.any { it.id == candidate } }
+        if (conversationProjectIds[conversationId] == normalized) return
+        conversationProjectIds = if (normalized == null) {
+            conversationProjectIds - conversationId
+        } else {
+            conversationProjectIds + (conversationId to normalized)
+        }
+        refreshConversationSummaries()
+        scope.launch {
+            runCatching { ProjectRepository.moveConversation(appContext, conversationId, normalized) }
+                .onFailure { error -> AndroidAgentLogger.warn("Project assign failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 批量归入项目：一次事务写库，侧栏只刷新一次。 */
+    fun moveConversationsToProject(conversationIds: Collection<String>, projectId: String?) {
+        val normalized = projectId?.takeIf { candidate -> conversationProjects.any { it.id == candidate } }
+        val ids = conversationIds.filter { it.isNotBlank() }.distinct()
+        if (ids.isEmpty()) return
+        conversationProjectIds = if (normalized == null) {
+            conversationProjectIds - ids.toSet()
+        } else {
+            conversationProjectIds + ids.associateWith { normalized }
+        }
+        refreshConversationSummaries()
+        scope.launch {
+            runCatching { ProjectRepository.moveConversations(appContext, ids, normalized) }
+                .onFailure { error -> AndroidAgentLogger.warn("Project batch assign failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 分配新会话 id；若此前指定了分类或项目，就在这里把归属写进内存映射。 */
+    /** 新建项目并把指定会话立刻归入，用于「移动到项目 → 新建」。 */
+    fun createProjectForConversation(name: String, conversationId: String) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val project = ProjectRepository.create(appContext, trimmed)
+                withContext(Dispatchers.Main) {
+                    conversationProjects = conversationProjects + project
+                    conversationProjectIds = conversationProjectIds + (conversationId to project.id)
+                    refreshConversationSummaries()
+                }
+                ProjectRepository.moveConversation(appContext, conversationId, project.id)
+            }.onFailure { error -> AndroidAgentLogger.warn("Project create+assign failed: type=${error.safeLogType()}") }
+        }
+    }
+
+    /** 分配新会话 id；若此前指定了分类或项目，就在这里把归属写进内存映射。 */
     private fun allocateConversationId(): String {
         val id = newConversationId()
         // #002：此刻库里还没有这一行，直写 `UPDATE conversations SET category_id` 会打在 0 行上，
@@ -3711,8 +3851,6 @@ internal class AgentAppState(
     /** 停止指定 run；非当前会话的 run 也能停。 */
     private fun stopRun(runId: String) {
         if (!stopRequestedRunIds.add(runId)) return
-        // 用户在护栏面板上点停止：先把面板清掉，取消结果回来后不会再挂回。
-        setBudgetGuard(conversationIdForRun(runId), null)
         scope.launch(Dispatchers.IO) {
             AgentRuntimeClient(appContext, AndroidAgentLogger).cancelRun(runId)
         }
@@ -3740,8 +3878,6 @@ internal class AgentAppState(
             // 服务端可能已经没有这个 run，本地标记照样要清。
             io.github.mangi.eta.agent.runtime.RunControl.setPaused(runId, false, "ui.resume")
         }
-        // 点继续后运行时已重新计数，护栏面板收回。
-        setBudgetGuard(selectedConversationId, null)
     }
 
     private fun isReplyRewrite(runId: String): Boolean =
@@ -3831,8 +3967,6 @@ internal class AgentAppState(
         when (event) {
             is AgentEvent.RunStarted -> {
                 historyTrimNotice = null
-                // 新一轮开始：上一段预算残留的护栏面板清掉。
-                setBudgetGuard(conversationIdForRun(runId), null)
             }
             is AgentEvent.HistoryTrimmed -> historyTrimNotice = event.omittedUserRounds to event.omittedMessages
             else -> Unit
@@ -3882,31 +4016,6 @@ internal class AgentAppState(
                     )) }
                 }
                 updateRunTrace(runId) { messages -> runMessageProjector.applyEvent(runId, event, messages) }
-            }
-            is AgentEvent.BudgetExhausted -> {
-                // 触顶暂停：挂护栏面板，等用户选继续 / 停止。轮次、工具次数来自运行时真实计数。
-                setBudgetGuard(
-                    conversationIdForRun(runId),
-                    BudgetGuardUiState(
-                        round = event.round,
-                        toolCalls = event.toolCalls,
-                        dimension = event.dimension,
-                        exhausted = true,
-                        ratio = 0f,
-                    ),
-                )
-            }
-            is AgentEvent.BudgetApproaching -> {
-                // 临近提醒：只在消息流里留一条居中提示，同一段预算内运行时只发一次，不打断运行。
-                val notice = SystemNoticeMessageUi(
-                    id = "budget-approach-" + UUID.randomUUID(),
-                    code = SystemNoticeCode.CommandNote,
-                    detail = appContext.getString(
-                        R.string.budget_guard_approaching_message,
-                        (event.ratio * 100).toInt(),
-                    ),
-                )
-                updateMessages(runId, updateTimestamp = false) { messages -> messages + notice }
             }
             else -> updateRunTrace(runId) { messages -> runMessageProjector.applyEvent(runId, event, messages) }
         }
@@ -3979,8 +4088,6 @@ internal class AgentAppState(
             }
         }
         setConversationStreaming(runId, false)
-        // 运行结束（完成 / 取消 / 出错）：清掉遗留的预算护栏面板，不残留旧提示。
-        setBudgetGuard(conversationIdForRun(runId), null)
         conversationIdForRun(runId)?.let { id -> conversationsById[id]?.let {
             updateConversation(id, RoleplayConversationReducer.linkRun(it, runId))
         } }
@@ -4155,13 +4262,6 @@ internal class AgentAppState(
         updateConversation(conversationId, state.copy(isStreaming = isStreaming, isCompacting = state.isCompacting && isStreaming))
     }
 
-    /** 挂起 / 清除某会话的预算护栏面板；null 表示不显示。纯运行期状态，不落盘。 */
-    private fun setBudgetGuard(conversationId: String?, guard: BudgetGuardUiState?) {
-        val id = conversationId ?: return
-        val state = conversationsById[id] ?: return
-        updateConversation(id, state.copy(budgetGuard = guard), updateTimestamp = false)
-    }
-
     private fun conversationIdForRun(runId: String): String? = runConversationIds[runId]
 
     private fun conversationStateForRun(runId: String): AgentChatHomeUiState {
@@ -4246,6 +4346,8 @@ internal class AgentAppState(
                     isArchived = conversationArchived[id] == true,
                     categoryId = conversationCategoryIds[id],
                     categoryName = conversationCategoryIds[id]?.let { cid -> conversationCategories.firstOrNull { it.id == cid }?.name },
+                    projectId = conversationProjectIds[id],
+                    projectName = conversationProjectIds[id]?.let { pid -> conversationProjects.firstOrNull { it.id == pid }?.name },
                     isActiveRun = state.isStreaming,
                 )
             }
@@ -4258,15 +4360,23 @@ internal class AgentAppState(
             summaryProjection.retainOnly(conversationsById.keys)
         }
         val query = conversationPaneState.searchQuery.trim()
+        val projectFilter = selectedProjectFilter.takeIf { id -> conversationProjects.any { it.id == id } }
+        val visible = if (projectFilter == null) {
+            summaries
+        } else {
+            summaries.filter { conversationProjectIds[it.id] == projectFilter }
+        }
         conversationPaneState = conversationPaneState.copy(
             recentOpenedIds = recentOpenedIds,
             selectedConversationId = selectedConversationId,
             categories = conversationCategories.sortedWith(compareBy({ it.sortOrder }, { it.createdAt })).map { it.id to it.name },
+            projects = conversationProjects.map { it.id to it.name },
+            selectedProjectId = projectFilter,
             conversations = if (query.isBlank()) {
-                summaries
+                visible
             } else {
                 contentMatchCache.keys.retainAll(conversationsById.keys)
-                summaries.filter { summary ->
+                visible.filter { summary ->
                     summary.title.contains(query, ignoreCase = true) ||
                         summary.preview.contains(query, ignoreCase = true) ||
                         conversationContentMatches(summary.id, query) ||

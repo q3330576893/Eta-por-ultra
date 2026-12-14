@@ -16,8 +16,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * 整次运行的绝对轮次保险（跨段累计）：取单段软预算上限（400）的 3 倍，只兜住用户反复继续仍停不下来的
- * 死循环。单段 400 轮由软预算暂停 + 继续/停止处理，这里不与单段上限同值，不会把“继续”后的下一段直接打死。
+ * 整次运行的绝对轮次保险：只兜住任务陷入循环、永远停不下来的情况；正常由模型自然结束、取消或错误终止。
  */
 private const val MAX_TOTAL_ROUNDS = 1_200
 
@@ -29,7 +28,7 @@ private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFA
  *
  * 一次 assistant 响应及其完整工具批次构成一个 turn；
  * steering 只在 turn 结束后注入，不能用取消网络或关闭工具资源来模拟。循环不限制模型思考的轮数，
- * 由模型自然结束、取消或错误终止；单段轮次由软预算暂停并可继续，仅整次运行超过 [MAX_TOTAL_ROUNDS] 时兜底停止。
+ * 由模型自然结束、取消或错误终止；仅整次运行超过 [MAX_TOTAL_ROUNDS] 时兜底停止。
  */
 internal class AgentLoop(
     private val config: AgentModelClient.ModelConfig,
@@ -54,7 +53,6 @@ internal class AgentLoop(
     private val roleplayContext: RoleplayRunContext? = null,
     initialSupplementIndex: Int = 0,
     private val visionRouter: AgentVisionRouter = AgentVisionRouter(operationId, config),
-    private val budget: AgentRunBudget = AgentRunBudget(),
     /** 本轮运行内已通过 tool_search 解锁的延迟工具；跨轮保持，运行结束清空。 */
     private val unlockState: AgentToolUnlockState = AgentToolUnlockState(),
 ) {
@@ -137,8 +135,7 @@ internal class AgentLoop(
 
         while (true) {
             runController.throwIfCancelled()
-            checkBudget(round)
-            // 整次运行的绝对保险：跨段累计超过 1200 轮才停止，远高于单段软预算；单段超限走软预算暂停 + 继续。
+            // 整次运行的绝对保险：累计超过 1200 轮才停止，兜住循环任务。
             if (round > MAX_TOTAL_ROUNDS) {
                 error("工具调用已达到整次运行轮次上限（$MAX_TOTAL_ROUNDS 轮），本次运行自动停止；任务可能陷入了循环")
             }
@@ -187,7 +184,6 @@ internal class AgentLoop(
                         }
                         if (forwarded is AgentEvent.UsageReceived) {
                             synchronized(usageByRound) { usageByRound[forwarded.round] = forwarded.usage }
-                            budget.setTokens((forwarded.usage.inputTokens ?: 0) + (forwarded.usage.outputTokens ?: 0))
                         }
                         onEvent(forwarded)
                     },
@@ -257,7 +253,6 @@ internal class AgentLoop(
             if (toolCalls.isNotEmpty()) {
                 val batchStartedAt = SystemClock.elapsedRealtime()
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
-                budget.recordToolCalls(toolCalls.size)
                 publishToolDuration(round, (SystemClock.elapsedRealtime() - batchStartedAt).coerceAtLeast(0))
                 outcomes.forEach { outcome ->
                     appendMessage(AgentConversationCodec.toolResultMessage(outcome.call, outcome.result))
@@ -265,6 +260,26 @@ internal class AgentLoop(
                 publishTranscript()
                 appendToolImages(round, outcomes)
                 publishTranscript()
+                // 交互式方案询问：本轮干净收尾，等用户点选后再由下一轮继续。
+                val awaitingQuestion = outcomes.firstOrNull { outcome ->
+                    outcome.call.name == io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog.TOOL_NAME &&
+                        !outcome.result.command.isNullOrBlank()
+                }
+                if (awaitingQuestion != null) {
+                    if (purpose.allowsTools) context.compact(final = true)
+                    val summary = assistantMessage.optString("content").trim().ifBlank {
+                        io.github.mangi.eta.agent.question.UserQuestionToolExecutor.awaitingSelectionFallbackText(
+                            awaitingQuestion.result.command!!,
+                        )
+                    }
+                    onEvent(AgentEvent.RunFinished(round = round, contentChars = summary.length))
+                    unlockState.clear()
+                    return Result(
+                        content = summary,
+                        reasoningContent = reasoningSnapshot(),
+                        sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
+                    )
+                }
                 round += 1
                 continue
             }
@@ -292,45 +307,6 @@ internal class AgentLoop(
                 reasoningContent = reasoningSnapshot(),
                 sensitiveToolCallIds = sensitiveToolCallIds.toSet(),
             )
-        }
-    }
-
-    /**
-     * 预算检查：超限不直接杀掉，发事件并暂停，等用户选「继续 / 停止」；
-     * 点继续后清零计数、复位提醒，进入下一段预算，可多次继续。
-     */
-    private fun checkBudget(round: Int) {
-        budget.recordRound()
-        budget.tickDuration()
-        when (val evaluation = budget.evaluate()) {
-            is BudgetEvaluation.Exhausted -> {
-                onEvent(
-                    AgentEvent.BudgetExhausted(
-                        round = round,
-                        toolCalls = budget.toolCalls,
-                        durationMs = budget.durationMs,
-                        tokens = budget.tokens,
-                        dimension = evaluation.dimension.name,
-                    ),
-                )
-                runController.pause()
-                runController.throwIfCancelled()
-                // 用户选继续：重新计数后接着跑，预算内部会清掉本段起点重新计时。
-                budget.reset()
-            }
-
-            is BudgetEvaluation.Approaching -> onEvent(
-                AgentEvent.BudgetApproaching(
-                    round = round,
-                    toolCalls = budget.toolCalls,
-                    durationMs = budget.durationMs,
-                    tokens = budget.tokens,
-                    dimension = evaluation.dimension.name,
-                    ratio = evaluation.ratio,
-                ),
-            )
-
-            is BudgetEvaluation.Within -> Unit
         }
     }
 

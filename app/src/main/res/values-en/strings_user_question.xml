@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_question_preparing">Preparing choices…</string>
+    <string name="user_question_multi_select_hint">Multiple options can be selected</string>
+    <string name="user_question_single_select_hint">Choose one option</string>
+    <string name="user_question_counter">Question %1$d of %2$d</string>
+    <string name="user_question_option_label">%1$s. %2$s</string>
+    <string name="user_question_custom_option_title">%1$s. Other (custom input)</string>
+    <string name="user_question_custom_option_desc">Enter your own preference or details</string>
+    <string name="user_question_custom_placeholder">Type your custom answer…</string>
+    <string name="user_question_recommended_badge">Recommended</string>
+    <string name="user_question_prev_action">Back</string>
+    <string name="user_question_next_action">Next</string>
+    <string name="user_question_confirm_action">Confirm</string>
+    <string name="user_question_card_asking_count">Asked %1$d questions</string>
+    <string name="user_question_dialog_default_title">Choose an approach</string>
+    <string name="user_question_answered_fallback">Answered</string>
+    <string name="user_question_reedit_action">Change</string>
+</resources>

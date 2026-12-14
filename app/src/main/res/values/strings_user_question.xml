@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_question_preparing">正在准备选项…</string>
+    <string name="user_question_multi_select_hint">本题支持多选</string>
+    <string name="user_question_single_select_hint">本题单选</string>
+    <string name="user_question_counter">第 %1$d / %2$d 题</string>
+    <string name="user_question_option_label">%1$s. %2$s</string>
+    <string name="user_question_custom_option_title">%1$s. 其他（自己填写）</string>
+    <string name="user_question_custom_option_desc">填写你自己的想法或补充要求</string>
+    <string name="user_question_custom_placeholder">请输入你的自定义方案或说明…</string>
+    <string name="user_question_recommended_badge">推荐</string>
+    <string name="user_question_prev_action">上一题</string>
+    <string name="user_question_next_action">下一题</string>
+    <string name="user_question_confirm_action">确认发送</string>
+    <string name="user_question_card_asking_count">询问了 %1$d 个问题</string>
+    <string name="user_question_dialog_default_title">请选择方案</string>
+    <string name="user_question_answered_fallback">已作答</string>
+    <string name="user_question_reedit_action">重新选择</string>
+</resources>

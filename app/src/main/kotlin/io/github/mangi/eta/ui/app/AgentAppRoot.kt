@@ -129,6 +129,8 @@ import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
 import io.github.mangi.eta.ui.screens.plugins.AgentPluginsScreen
 import io.github.mangi.eta.ui.screens.plugins.PluginDetailScreen
 import io.github.mangi.eta.ui.screens.plugins.PluginPanelScreen
+import io.github.mangi.eta.ui.screens.settings.AppIconSettingsScreen
+import io.github.mangi.eta.ui.screens.settings.SelfHelpDoctorScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxEnvironmentScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxFilesScreen
@@ -365,6 +367,7 @@ fun AgentAppRoot(
     }
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var categoryMoveTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
+    var projectMoveTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     // 工作区里点的 Markdown：路径 to 内容。宿主放在页面层，避免在工作区 sheet 里再套一层弹层。
     var workspaceMarkdown by remember { mutableStateOf<Pair<String, String>?>(null) }
     val workspaceStore = remember { io.github.mangi.eta.ui.app.WorkspaceFileStore(context) }
@@ -615,6 +618,8 @@ fun AgentAppRoot(
             onDropConversationToCategory = { conversation, categoryId ->
                 agentState.setConversationCategory(conversation.id, categoryId)
             },
+            onSelectProjectFilter = { projectId -> agentState.selectProjectFilter(projectId) },
+            onMoveToProject = { conversation -> projectMoveTarget = conversation },
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -1304,6 +1309,23 @@ fun AgentAppRoot(
             entry<AppRoute.AppearanceSettings>(swipeDismiss = swipeDismiss) {
                 EtaSettingsTheme { AppearanceSettingsScreen(onBack = ::popRoute) }
             }
+            entry<AppRoute.AppIconSettings>(swipeDismiss = swipeDismiss) {
+                EtaSettingsTheme { AppIconSettingsScreen(onBack = ::popRoute) }
+            }
+            entry<AppRoute.SelfHelpDoctor>(swipeDismiss = swipeDismiss) {
+                EtaSettingsTheme {
+                    SelfHelpDoctorScreen(
+                        onStartDoctorDiagnosis = { prompt ->
+                            // 已有当前会话就复用，避免每次点「一键诊断」都新开一条空会话。
+                            if (agentState.homeConversationId == null) createConversation()
+                            requestExecutionNotifications()
+                            agentState.sendCurrentMessage(prompt)
+                            navigator.popToHome()
+                        },
+                        onBack = ::popRoute,
+                    )
+                }
+            }
             entry<AppRoute.WeatherSettings>(swipeDismiss = swipeDismiss) {
                 WeatherSettingsScreen(onBack = ::popRoute)
             }
@@ -1521,6 +1543,23 @@ fun AgentAppRoot(
             }
         },
         onDismiss = { categoryMoveTarget = null },
+    )
+
+    // 项目归属弹层：与分类弹层同一位置、同一显隐约定。
+    io.github.mangi.eta.ui.components.ConversationMoveProjectSheet(
+        conversationTitle = projectMoveTarget?.title,
+        projects = agentState.conversationProjects,
+        currentProjectId = projectMoveTarget?.let { agentState.projectOf(it.id) },
+        onPick = { projectId ->
+            projectMoveTarget?.let { target -> agentState.moveConversationToProject(target.id, projectId) }
+            projectMoveTarget = null
+        },
+        onCreateAndPick = { name ->
+            val target = projectMoveTarget
+            projectMoveTarget = null
+            target?.let { conversation -> agentState.createProjectForConversation(name, conversation.id) }
+        },
+        onDismiss = { projectMoveTarget = null },
     )
 
     if (conversationModelsOpen) {

@@ -127,6 +127,10 @@ internal fun AgentAppShell(
     onConversationPin: (ConversationSummaryUi) -> Unit,
     onConversationArchive: (ConversationSummaryUi) -> Unit,
     onBatchDelete: (List<ConversationSummaryUi>) -> Unit,
+    /** 侧栏项目筛选：null 回到「全部」。 */
+    onSelectProjectFilter: (String?) -> Unit = {},
+    /** 会话菜单「移动到项目」。 */
+    onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
     onOpenCharacters: () -> Unit,
@@ -270,6 +274,8 @@ internal fun AgentAppShell(
                 onConversationPin = onConversationPin,
                 onConversationArchive = onConversationArchive,
                 onBatchDelete = onBatchDelete,
+                onSelectProjectFilter = onSelectProjectFilter,
+                onMoveToProject = onMoveToProject,
                 onOpenSettings = onOpenSettings,
                 onOpenRootSettings = onOpenRootSettings,
                 onOpenAccessibilitySettings = onOpenAccessibilitySettings,
@@ -600,6 +606,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SelfCheck -> "功能自检"
     is AppRoute.DiagnosticsPatrol -> stringResource(R.string.diag_patrol_title)
     is AppRoute.DiagnosticsCenter -> "诊断与日志"
+    is AppRoute.SelfHelpDoctor -> stringResource(R.string.self_help_doctor_title)
     is AppRoute.MemoryDocument -> "MEMORY.md"
     is AppRoute.PromptStudio -> stringResource(R.string.prompt_studio_title)
     is AppRoute.PromptEditor -> stringResource(R.string.prompt_studio_editor_title)
@@ -618,6 +625,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.SpeechSynthesis -> stringResource(R.string.speech_synthesis_title)
     is AppRoute.SpeechOss -> stringResource(R.string.speech_oss_title)
     is AppRoute.AppearanceSettings -> stringResource(R.string.appearance_title)
+    is AppRoute.AppIconSettings -> stringResource(R.string.app_icon_settings_title)
     is AppRoute.WeatherSettings -> stringResource(R.string.weather_settings_title)
     is AppRoute.DataBackup -> stringResource(R.string.data_backup_title)
     is AppRoute.Memory -> stringResource(R.string.route_memory)

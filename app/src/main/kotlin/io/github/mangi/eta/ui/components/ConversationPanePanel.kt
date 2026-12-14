@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.outlined.MoreHoriz
@@ -161,6 +162,10 @@ internal fun ConversationPanePanel(
     onConversationSelected: (String) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onMoveToCategory: (ConversationSummaryUi) -> Unit,
+    /** 项目筛选：null 表示「全部会话」；项目分组移植自 eta-flat v4.4.0。 */
+    onSelectProjectFilter: (String?) -> Unit = {},
+    /** 把会话归入项目；null 表示移回独立对话。 */
+    onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     /** 拖放落点：第二个参数是目标分组 id，null 表示移出分组。未提供时回落到旧的弹窗选组。 */
     onDropConversationToCategory: ((ConversationSummaryUi, String?) -> Unit)? = null,
     onConversationExport: (ConversationSummaryUi) -> Unit,
@@ -343,6 +348,11 @@ internal fun ConversationPanePanel(
                         }
                     }
                     Spacer(Modifier.height(ConversationPanelMetrics.AfterActionBar))
+                    ProjectFilterRow(
+                        projects = state.projects,
+                        selectedProjectId = state.selectedProjectId,
+                        onSelect = onSelectProjectFilter,
+                    )
                 }
             }
             LazyColumn(
@@ -490,6 +500,7 @@ internal fun ConversationPanePanel(
                                 onPin = { onConversationPin(conversation) },
                                 onArchive = { onConversationArchive(conversation) },
                                 onMoveToCategory = { onMoveToCategory(conversation) },
+                                onMoveToProject = { onMoveToProject(conversation) },
                                 dragging = draggingConversation?.id == conversation.id,
                                 menuOpen = menuConversationId == conversation.id,
                                 onRequestMenu = { menuConversationId = conversation.id },
@@ -708,6 +719,55 @@ private fun PaneModeBadge(label: String, onClick: () -> Unit, active: Boolean = 
     )
 }
 
+/**
+ * 项目筛选条：第一格固定是「全部」，其余按项目顺序横向排列。
+ * 只在存在项目时出现，避免空状态多占一行高度。
+ */
+@Composable
+private fun ProjectFilterRow(
+    projects: List<Pair<String, String>>,
+    selectedProjectId: String?,
+    onSelect: (String?) -> Unit,
+) {
+    if (projects.isEmpty()) return
+    FlowRow(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        PaneFilterChip(
+            label = stringResource(R.string.project_filter_all),
+            selected = selectedProjectId == null,
+            onClick = { onSelect(null) },
+        )
+        projects.forEach { (id, name) ->
+            PaneFilterChip(
+                label = name,
+                selected = selectedProjectId == id,
+                onClick = { onSelect(id) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun PaneFilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
+    val color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
+    Text(
+        text = label,
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(color.copy(alpha = if (selected) 0.16f else 0.08f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        color = color,
+        style = MiuixTheme.textStyles.footnote1,
+        fontSize = 12.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
 @Composable
 private fun ConversationSectionHeader(
     group: ConversationDrawerGroup,
@@ -908,6 +968,7 @@ private fun ConversationTextRow(
     onPin: () -> Unit,
     onArchive: () -> Unit,
     onMoveToCategory: () -> Unit,
+    onMoveToProject: () -> Unit = {},
     dragging: Boolean = false,
     menuOpen: Boolean = false,
     onRequestMenu: () -> Unit = {},
@@ -1108,6 +1169,19 @@ private fun ConversationTextRow(
                     },
                 )
             }
+            val projectText = stringResource(R.string.project_move_short)
+            val projectItem = remember(projectText) {
+                DropdownItem(
+                    text = projectText,
+                    icon = { modifier ->
+                        Icon(
+                            imageVector = Icons.Rounded.Folder,
+                            contentDescription = null,
+                            modifier = modifier.size(ConversationPanelMetrics.ActionIconSize),
+                        )
+                    },
+                )
+            }
             val deleteColors = DropdownDefaults.dropdownColors(
                 contentColor = MiuixTheme.colorScheme.error,
                 selectedContentColor = MiuixTheme.colorScheme.error,
@@ -1116,7 +1190,7 @@ private fun ConversationTextRow(
             ListPopupColumn {
                 DropdownImpl(
                     item = moveItem,
-                    optionSize = 5,
+                    optionSize = 7,
                     isSelected = false,
                     index = 0,
                     onSelectedIndexChange = {
@@ -1126,7 +1200,7 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = pinItem,
-                    optionSize = 5,
+                    optionSize = 7,
                     isSelected = false,
                     index = 1,
                     onSelectedIndexChange = {
@@ -1136,7 +1210,7 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = renameItem,
-                    optionSize = 5,
+                    optionSize = 7,
                     isSelected = false,
                     index = 2,
                     onSelectedIndexChange = {
@@ -1146,7 +1220,7 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = exportItem,
-                    optionSize = 5,
+                    optionSize = 7,
                     isSelected = false,
                     index = 3,
                     onSelectedIndexChange = {
@@ -1156,7 +1230,7 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = deleteItem,
-                    optionSize = 6,
+                    optionSize = 7,
                     isSelected = false,
                     index = 4,
                     dropdownColors = deleteColors,
@@ -1167,12 +1241,22 @@ private fun ConversationTextRow(
                 )
                 DropdownImpl(
                     item = archiveItem,
-                    optionSize = 6,
+                    optionSize = 7,
                     isSelected = false,
                     index = 5,
                     onSelectedIndexChange = {
                         onDismissMenu()
                         onArchive()
+                    },
+                )
+                DropdownImpl(
+                    item = projectItem,
+                    optionSize = 7,
+                    isSelected = false,
+                    index = 6,
+                    onSelectedIndexChange = {
+                        onDismissMenu()
+                        onMoveToProject()
                     },
                 )
             }

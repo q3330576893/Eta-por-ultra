@@ -132,6 +132,7 @@ internal object AgentModelClient {
         roleplayContext: RoleplayRunContext? = null,
         rewriteReply: Boolean = false,
         assistantScreenContext: String = "",
+        extraSystemContext: String = "",
         toolFilter: ((JSONArray) -> JSONArray)? = null,
         onContextSnapshot: (AgentContextSnapshot) -> Unit = {},
         onTranscript: (List<ConversationMessage>) -> Unit = {},
@@ -162,6 +163,7 @@ internal object AgentModelClient {
             virtualScreenFallbackEnabled = initialCapabilities.virtualScreenFallbackEnabled,
             customization = customization,
             localProfile = runProfile,
+            extraSystemContext = extraSystemContext,
         )
         // 会话级 Instruct 模板：作为一条额外 system 消息插在 system 区块末尾（history 之前）。
         // 不修改 AgentPromptBuilder；四个 provider 的 Request 构造都会收集 system 消息，因此自动生效。
@@ -195,6 +197,7 @@ internal object AgentModelClient {
         val systemCount = AgentPromptBuilder.buildSystemMessages(
             config, skillContext, memoryContext, initialCapabilities.rootAvailable, roleplayContext, executionContext, initialCapabilities.virtualScreenEnabled, initialCapabilities.virtualScreenFallbackEnabled, customization,
             localProfile = runProfile,
+            extraSystemContext = extraSystemContext,
         ).length() + (if (instruct.isNotEmpty()) 1 else 0)
         // MCP 工具只在 run 开始时压一次：每轮重复解析这 190KB JSON 纯属浪费。
         val remoteToolNames = (0 until additionalTools.length()).mapNotNull { index ->
@@ -265,6 +268,7 @@ internal object AgentModelClient {
                 val systemMessages = AgentPromptBuilder.buildSystemMessages(
                     config, skillContext, memoryContext, capabilities.rootAvailable, roleplayContext, executionContext, capabilities.virtualScreenEnabled, capabilities.virtualScreenFallbackEnabled, customization,
                     localProfile = runProfile,
+                    extraSystemContext = extraSystemContext,
                 )
                 for (index in 0 until systemMessages.length()) {
                     messages.put(index, systemMessages.getJSONObject(index))
@@ -444,7 +448,7 @@ internal object AgentModelClient {
         val visionSupport: Boolean? = null,
         val visionCapabilitySource: ModelSource? = null,
         /** 总尝试次数含首次请求；0/1 均不做自动重试。运行期间不重新读取设置。 */
-        val retryMaxAttempts: Int = 4,
+        val retryMaxAttempts: Int = 9,
         val retryBaseDelayMs: Long = 2_000L,
         val retryMaxDelayMs: Long = 8_000L,
         /** 旧策略的名义上限：4 × 300 秒请求 + 2/4/8 秒退避。 */

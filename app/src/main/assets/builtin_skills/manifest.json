@@ -49,6 +49,16 @@
       "hasReferences": false,
       "hasAssets": false,
       "hasEvals": false
+    },
+    {
+      "id": "eta-ultra-doctor",
+      "name": "eta-ultra-doctor",
+      "description": "Eta Ultra 官方自助诊断与疑难杂症排障专家。当用户询问 Eta Ultra 闪退、权限失效、无障碍被杀、悬浮窗不显示/遮挡、灵屏与终端异常、模型请求报错、更新拉取失败，或传入 $eta-ultra-doctor 诊断包时调用。",
+      "assetPath": "builtin_skills/eta-ultra-doctor",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
     }
   ]
 }

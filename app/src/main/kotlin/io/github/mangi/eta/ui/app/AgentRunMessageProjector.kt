@@ -56,9 +56,11 @@ internal class AgentRunMessageProjector(
         is AgentEvent.HostedToolFinished -> finishHostedTool(runId, event, messages)
         is AgentEvent.ContextCompaction -> {
             val id = "assistant-$runId-compaction-${event.operationId}"
+            val previous = messages.firstOrNull { it.id == id } as? SystemNoticeMessageUi
             messages.filterNot { it.id == id } + SystemNoticeMessageUi(
                 id = id, code = SystemNoticeCode.ContextCompaction, detail = event.displayMessage,
                 contextTokens = event.tokensAfter,
+                summaryText = event.summaryText ?: previous?.summaryText,
                 running = event.phase == AgentEvent.ContextCompaction.PHASE_STARTED,
             )
         }
@@ -74,9 +76,6 @@ internal class AgentRunMessageProjector(
         is AgentEvent.ProviderResponseStarted,
         is AgentEvent.ToolImagesAttached,
         is AgentEvent.RoundStarted,
-        // 预算提醒由会话状态层转成提示胶囊，预算用尽只挂暂停面板，都不在消息流里投影。
-        is AgentEvent.BudgetApproaching,
-        is AgentEvent.BudgetExhausted,
         -> messages
     }
 

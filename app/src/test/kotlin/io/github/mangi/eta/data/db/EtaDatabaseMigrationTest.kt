@@ -371,6 +371,7 @@ class EtaDatabaseMigrationTest {
                     EtaDatabase.MIGRATION_36_37,
                     EtaDatabase.MIGRATION_37_38,
                     EtaDatabase.MIGRATION_38_39,
+                    EtaDatabase.MIGRATION_39_40,
                 )
                 .build()
             try {
@@ -425,7 +426,7 @@ class EtaDatabaseMigrationTest {
         try {
             FrameworkSQLiteOpenHelperFactory().create(version36).use { it.writableDatabase }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_36_37, EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39)
+                .addMigrations(EtaDatabase.MIGRATION_36_37, EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39, EtaDatabase.MIGRATION_39_40)
                 .build()
             try {
                 runBlocking(Dispatchers.IO) {
@@ -491,7 +492,7 @@ class EtaDatabaseMigrationTest {
                     .use { assertFalse("38 版本不应存在用量表", it.moveToFirst()) }
             }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_38_39)
+                .addMigrations(EtaDatabase.MIGRATION_38_39, EtaDatabase.MIGRATION_39_40)
                 .build()
             try {
                 val inserted = runBlocking(Dispatchers.IO) {
@@ -560,7 +561,7 @@ class EtaDatabaseMigrationTest {
                 }
             }
             val database = Room.databaseBuilder(context, EtaDatabase::class.java, databaseName)
-                .addMigrations(EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39)
+                .addMigrations(EtaDatabase.MIGRATION_37_38, EtaDatabase.MIGRATION_38_39, EtaDatabase.MIGRATION_39_40)
                 .build()
             try {
                 runBlocking(Dispatchers.IO) {
@@ -731,6 +732,7 @@ class EtaDatabaseMigrationTest {
             EtaDatabase.MIGRATION_36_37,
             EtaDatabase.MIGRATION_37_38,
             EtaDatabase.MIGRATION_38_39,
+            EtaDatabase.MIGRATION_39_40,
         )
 
         /** 32→33 删表、38→39 重建：全量升级到当前版本后用量表必须存在且列齐全。 */

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Eta Flat v4.4.0 port: project editor / project hub strings. -->
+<resources>
+    <string name="project_create_confirm">Create</string>
+    <string name="project_empty_topic_hint">Pick a topic on the left to start, or create a new one</string>
+    <string name="project_hub_guide_detected">Project guide detected (AGENTS.md)</string>
+    <string name="project_hub_open_files">Files</string>
+    <string name="project_hub_open_terminal">Terminal</string>
+    <string name="project_name_placeholder">e.g. Eta main repo</string>
+    <string name="project_working_dir_add">Add a working directory</string>
+    <string name="project_working_dir_android">Android dir</string>
+    <string name="project_working_dir_android_example">e.g. /storage/emulated/0/Android/data/io.github.mangi.eta/files/workspace</string>
+    <string name="project_working_dir_android_placeholder">Pick or paste an Android absolute path</string>
+    <string name="project_working_dir_clear">Remove working directory</string>
+    <string name="project_working_dir_existing_list">Existing workspaces</string>
+    <string name="project_working_dir_existing_workspace">Existing workspace</string>
+    <string name="project_working_dir_hint">Leave unset for a pure theme (no directory); you can also specify one ad-hoc in a conversation.</string>
+    <string name="project_working_dir_label">Working directory (optional)</string>
+    <string name="project_working_dir_linux_preview">Mounted inside the Linux container as %1$s</string>
+    <string name="project_working_dir_new_workspace">New workspace</string>
+    <string name="project_working_dir_shared_mounts">Shared mounts</string>
+    <string name="project_working_dir_workspace_name_placeholder">Relative workspace name, e.g. my-app</string>
+</resources>

@@ -22,6 +22,8 @@ import io.github.mangi.eta.agent.mcp.prepareMcpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpToolExecutor
 import io.github.mangi.eta.agent.mcp.RoutingToolExecutor
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
+import io.github.mangi.eta.agent.project.ProjectRunContext
+import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.skill.SkillCompatibilityChecker
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.skill.SkillRuntime
@@ -125,6 +127,13 @@ internal class AgentRuntimeRunExecutor(
                 runBlocking { RoleplayRunContext.resolve(appContext, id, contextWindow, memoryEnabled) }
             }
             roleplayRun = roleplayContext != null
+            // 本会话归属的项目：工作目录与 AGENTS.md 在 run 开始时解析一次，整个 run 视为稳定前缀。
+            val baseTerminalContext = TerminalExecutionContext.capture(appContext)
+            val projectRunContext = conversationId?.let { id ->
+                runBlocking { ProjectRunContext.resolve(appContext, id, baseTerminalContext) }
+            }
+            val effectiveTerminalContext =
+                projectRunContext?.applyTo(baseTerminalContext) ?: baseTerminalContext
             if (request.operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
                 require(roleplayContext != null) { "只有角色会话可以改写角色回复" }
                 val target = request.rewriteTargetMessageId?.takeIf { it.isNotBlank() && it.length <= 256 }
@@ -186,6 +195,7 @@ internal class AgentRuntimeRunExecutor(
                 modelConfig = request.config,
                 virtualScreenOwner = request.virtualScreenOwner,
                 isRunCancelled = { runController.isCancelled },
+                terminalExecutionContextOverride = effectiveTerminalContext,
                 browserToolsEnabled = {
                     request.config.browserTools && currentPermissions().browserTools
                 },
@@ -403,6 +413,7 @@ internal class AgentRuntimeRunExecutor(
                 capabilitiesProvider = { executor.capabilitiesForRun(AgentToolCapabilities.capture(appContext)) },
                 prompt = request.prompt,
                 assistantScreenContext = request.assistantScreenContext,
+                extraSystemContext = projectRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() }.orEmpty(),
                 toolExecutor = runToolExecutor,
                 images = request.images,
                 history = request.history,

@@ -96,10 +96,8 @@
             android:launchMode="singleTask"
             android:theme="@style/Theme.Eta"
             android:windowSoftInputMode="adjustResize">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
+            <!-- 桌面入口统一由下方 LauncherIcon* activity-alias 提供（每个 alias 换一套图标），
+                 这里不再保留 MAIN/LAUNCHER，否则切换图标后桌面会出现两个 Eta 图标。 -->
             <!-- Text-only shares open a local preview; image/file shares retain their original attachment types. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -118,6 +116,124 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+
+        <!--
+            桌面图标样式 alias（来源：eta-flat v4.4.0）。
+            - 8 个 alias 都指向 .ui.MainActivity，只有 LauncherIconDefault 默认启用（= 原来的主图标），
+              其余 7 个默认 android:enabled="false"，由 设置 → 应用图标 在运行时逐个启用/禁用。
+            - 名称必须与 io.github.mangi.eta.ui.icon.AppIconCatalog 里的 aliasClassName 完全一致。
+        -->
+        <activity-alias
+            android:name=".ui.LauncherIconDefault"
+            android:enabled="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconObsidian"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_obsidian"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_obsidian"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconLiquidGlass"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_liquid_glass"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_liquid_glass"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconAurora"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_aurora"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_aurora"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconSunset"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_sunset"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_sunset"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconMint"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_mint"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_mint"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconTerminal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_terminal"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_terminal"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".ui.LauncherIconMinimal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher_minimal"
+            android:label="${applicationLabel}"
+            android:roundIcon="@mipmap/ic_launcher_minimal"
+            android:targetActivity=".ui.MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- 崩溃自救反馈页/悬浮窗：独立 :crash 进程，主进程被杀后仍能展示诊断与复制/分享/重启。 -->
         <activity

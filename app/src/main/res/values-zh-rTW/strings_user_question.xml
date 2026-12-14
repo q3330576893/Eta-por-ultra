@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="user_question_preparing">正在準備選項…</string>
+    <string name="user_question_multi_select_hint">本題支援多選</string>
+    <string name="user_question_single_select_hint">本題單選</string>
+    <string name="user_question_counter">第 %1$d / %2$d 題</string>
+    <string name="user_question_option_label">%1$s. %2$s</string>
+    <string name="user_question_custom_option_title">%1$s. 其他（自行填寫）</string>
+    <string name="user_question_custom_option_desc">填寫你自己的想法或補充要求</string>
+    <string name="user_question_custom_placeholder">請輸入你的自訂方案或說明…</string>
+    <string name="user_question_recommended_badge">推薦</string>
+    <string name="user_question_prev_action">上一題</string>
+    <string name="user_question_next_action">下一題</string>
+    <string name="user_question_confirm_action">確認傳送</string>
+    <string name="user_question_card_asking_count">詢問了 %1$d 個問題</string>
+    <string name="user_question_dialog_default_title">請選擇方案</string>
+    <string name="user_question_answered_fallback">已作答</string>
+    <string name="user_question_reedit_action">重新選擇</string>
+</resources>

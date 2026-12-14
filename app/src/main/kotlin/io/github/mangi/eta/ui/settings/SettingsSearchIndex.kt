@@ -134,6 +134,8 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         "身份 发布 發布 核验 核驗 签名 簽章 版本 安装包 安裝包 identity release verify signature apk", AppRoute.DiagnosticsCenter),
     page("diagnostics.patrol", SettingsSection.DIAGNOSTICS, R.string.diag_patrol_title,
         "巡检 巡檢 自动排查 自動排查 patrol", AppRoute.DiagnosticsPatrol),
+    page("diagnostics.self_help_doctor", SettingsSection.DIAGNOSTICS, R.string.self_help_doctor_title,
+        "自助 排障 急救 体检 體檢 脱敏 脫敏 一键诊断 一鍵診斷 崩溃 崩潰 无障碍 無障礙 悬浮窗 懸浮窗 电池 電池 doctor self help troubleshoot snapshot", AppRoute.SelfHelpDoctor),
     inline("diagnostics.privacy", SettingsSection.DIAGNOSTICS, R.string.settings_test_privacy_title,
         "测试 測試 隐私 隱私 同意 撤回 privacy consent"),
     inline("about.identity", SettingsSection.ABOUT_DOWNLOADS, R.string.eta_about_identity_title,

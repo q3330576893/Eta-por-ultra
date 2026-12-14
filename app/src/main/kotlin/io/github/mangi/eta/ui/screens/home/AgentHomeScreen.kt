@@ -15,7 +15,6 @@ import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.app.AgentCommands
 import io.github.mangi.eta.ui.components.AgentChatBody
-import io.github.mangi.eta.ui.components.BudgetGuardPanel
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.chatConversationCompositionKey
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
@@ -129,11 +128,6 @@ internal fun AgentHomeScreen(
     key(chatConversationCompositionKey(conversationKey)) {
         CompositionLocalProvider(LocalRoleplayChat provides state.roleplayChatUi()) {
         Column(modifier = modifier) {
-        BudgetGuardPanel(
-            state = state.budgetGuard,
-            onContinue = onResume,
-            onStop = onStop,
-        )
         AgentChatBody(
             messages = state.messages,
             showReasoning = showReasoning,

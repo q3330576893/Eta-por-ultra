@@ -193,6 +193,7 @@ internal object SettingsDataStore {
         stringPreferencesKey("appearance_chat_chrome_style")
     private val APPEARANCE_CHAT_BACKGROUND_JSON =
         stringPreferencesKey("appearance_chat_background_json")
+    private val APPEARANCE_APP_ICON_ID = stringPreferencesKey("appearance_app_icon_id")
     private const val SELECTED_MODEL_BY_PROVIDER_PREFIX = "selected_model_id_by_provider."
 
     private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = STORE_NAME)
@@ -727,6 +728,7 @@ internal object SettingsDataStore {
             chatBackground = this[APPEARANCE_CHAT_BACKGROUND_JSON]?.let { raw ->
                 runCatching { speechJson.decodeFromString<ChatBackgroundSettings>(raw) }.getOrNull()
             } ?: ChatBackgroundSettings(),
+            appIconId = this[APPEARANCE_APP_ICON_ID]?.takeIf { it.isNotBlank() } ?: "default",
         ).normalized(),
     )
 
@@ -746,5 +748,6 @@ internal object SettingsDataStore {
         this[APPEARANCE_ENTER_TO_SEND_ENABLED] = normalized.enterToSendEnabled
         this[APPEARANCE_CHAT_CHROME_STYLE] = normalized.chatChromeStyle.persistedValue
         this[APPEARANCE_CHAT_BACKGROUND_JSON] = speechJson.encodeToString(normalized.chatBackground)
+        this[APPEARANCE_APP_ICON_ID] = normalized.appIconId
     }
 }

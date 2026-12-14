@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.prompt.PromptCustomization
 import io.github.mangi.eta.agent.prompt.PromptCustomizationMode
@@ -35,8 +36,9 @@ internal object AgentPromptBuilder {
         virtualScreenFallbackEnabled: Boolean = false,
         customization: PromptCustomization = PromptCustomization(),
         localProfile: LocalToolProfile? = null,
+        extraSystemContext: String = "",
     ): JSONArray {
-        val messages = buildSystemMessages(config, skillContext, memoryContext, rootAvailable, roleplayContext, executionContext, virtualScreenEnabled, virtualScreenFallbackEnabled, customization, localProfile)
+        val messages = buildSystemMessages(config, skillContext, memoryContext, rootAvailable, roleplayContext, executionContext, virtualScreenEnabled, virtualScreenFallbackEnabled, customization, localProfile, extraSystemContext)
         val activeProfile = localProfile ?: LocalToolProfileStore.current(config.providerId, config.model)
         val chatOnly = activeProfile == LocalToolProfile.CHAT
         SensitiveHistoryProjection.forModel(history).forEach { item ->
@@ -65,6 +67,7 @@ internal object AgentPromptBuilder {
         virtualScreenFallbackEnabled: Boolean = false,
         customization: PromptCustomization = PromptCustomization(),
         localProfile: LocalToolProfile? = null,
+        extraSystemContext: String = "",
     ): JSONArray {
         val messages = JSONArray()
         val activeProfile = localProfile ?: LocalToolProfileStore.current(config.providerId, config.model)
@@ -103,6 +106,7 @@ internal object AgentPromptBuilder {
                     "当前配置的模型：${JSONObject.quote(config.model)}。询问所用模型时按当前配置的模型回答。" +
                     "模型名称可能是服务商别名，不据此推断未确认的部署版本、知识截止日期或能力；历史消息中的模型身份不代表当前配置。\n" +
                     "你可以回答日常问题，也可以操作当前 Android 手机。不需要设备上下文的问答直接回答。" +
+                    "当前设备：${AgentDeviceProfile.current().formatSummary()}。" +
                     "涉及现实中的当前时间、相对时间或所在位置时先调用 get_current_context；虚构剧情中的时间和地点以剧情设定为准。" +
                     "用户要求执行任务时，主动推进到完成。只要用户目标会因手机中的真实上下文而明显受益，" +
                     "就主动调用当前已公开的只读工具获取证据，不要先凭常识猜测、给出模板答案、要求用户逐项指定数据源或重复询问授权；" +
@@ -142,7 +146,9 @@ internal object AgentPromptBuilder {
                             "2) 多图展示可用 `eta-gallery` 代码块（JSON：`{\"title\":\"...\",\"subtitle\":\"...\",\"badge\":\"...\",\"layout\":\"stack|grid\",\"items\":[{\"url\":\"...\",\"fallback_url\":\"...\",\"referer\":\"...\",\"title\":\"...\",\"author\":\"...\",\"meta\":\"...\",\"caption\":\"...\"}]}`；搜图或推荐插画建议设 `layout:\"stack\"` 呈现扇形层叠画廊，`url` 支持公开 `https://` 链接和手机本地图片路径）；" +
                             "3) 数据可视化可用 `eta-chart`（`type`: `bar`/`line`/`donut`、`labels`、`series:[{\"name\",\"values\":[]}]`、`slices:[{\"label\",\"value\"}]`），数值必须来自真实数据，不得编造；" +
                             "4) 视频播放可用 `eta-video`（JSON：`{\"url\":\"公开视频直链(.mp4/.webm/.m3u8)或手机本地视频路径\",\"title\":\"...\",\"subtitle\":\"...\",\"poster\":\"...\",\"duration\":120}`，支持聊天内直接播放与全屏预览，禁止编造不存在的视频链接）；" +
-                            "5) 流程图、时序图、甘特图等可用 `mermaid` 代码块，客户端离线渲染，不发起网络请求。"
+                            "5) 流程图、时序图、甘特图等可用 `mermaid` 代码块，客户端离线渲染，不发起网络请求；" +
+                            "6) 执行包含 3 步及以上的复杂多步骤工具任务时，先调用 `update_plan` 建立待办清单并在关键节点更新步骤状态，让用户能在聊天内实时看到进度；" +
+                            "7) 当遇到多个可行方案分歧或需用户澄清偏好才能拍板时，调用 `ask_user_question` 弹出交互式选择框（客户端会自动附带 A/B/C 编号与「其他」手填项，请勿自填字母前缀或「其他」项；简单是非可直接文字回复；调用后停止本轮工具循环等待用户提交）。"
                     } else {
                         ""
                     }) +
@@ -276,6 +282,9 @@ internal object AgentPromptBuilder {
             buildSkillSystemMessage(skillContext)?.let(messages::put)
         }
         custom?.let { value -> customInstructionsMessage(value) }?.let(messages::put)
+        if (extraSystemContext.isNotBlank()) {
+            messages.put(systemMessage(extraSystemContext))
+        }
         return messages
     }
 

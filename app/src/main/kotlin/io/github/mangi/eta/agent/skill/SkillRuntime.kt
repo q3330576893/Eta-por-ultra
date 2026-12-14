@@ -589,6 +589,9 @@ private class BuiltinSkillAssetStore(
             val targetDir = File(skillsRoot, builtin.id)
             if (!isSafeBuiltinSkillInstallation(targetDir)) {
                 installBuiltinInternal(builtin)
+            } else {
+                // 已存在的内置 Skill 也要跟着 App 资源更新，否则 references/ 之类的新文件永远进不来。
+                syncBuiltinSkillDirectoryIfChanged(context.assets, builtin.assetPath, targetDir)
             }
             if (entry?.source == BUILTIN_SOURCE && entry.installState == INSTALL_STATE_INSTALLED) {
                 return@forEach
@@ -622,6 +625,35 @@ private class BuiltinSkillAssetStore(
             }
         }
         copyAssetRecursively(context.assets, builtin.assetPath, targetDir)
+    }
+
+    /**
+     * 把内置 Skill 的 asset 目录与本地安装目录做增量同步：只重写内容不同的文件，
+     * 这样 references/ 里新增的文档也能随 App 更新落到磁盘。
+     */
+    private fun syncBuiltinSkillDirectoryIfChanged(
+        assetManager: AssetManager,
+        assetPath: String,
+        target: File,
+    ) {
+        val children = runCatching { assetManager.list(assetPath).orEmpty() }.getOrNull().orEmpty()
+        if (children.isEmpty()) {
+            val assetBytes = runCatching {
+                assetManager.open(assetPath).use { it.readBytes() }
+            }.getOrNull() ?: return
+            if (Files.isSymbolicLink(target.toPath())) return
+            val localBytes = runCatching { target.readBytes() }.getOrNull()
+            if (localBytes == null || !localBytes.contentEquals(assetBytes)) {
+                target.parentFile?.mkdirs()
+                target.writeBytes(assetBytes)
+            }
+            return
+        }
+        if (Files.isSymbolicLink(target.toPath())) return
+        if (!target.exists()) target.mkdirs()
+        children.forEach { child ->
+            syncBuiltinSkillDirectoryIfChanged(assetManager, "$assetPath/$child", File(target, child))
+        }
     }
 
     private fun copyAssetRecursively(assetManager: AssetManager, assetPath: String, target: File) {

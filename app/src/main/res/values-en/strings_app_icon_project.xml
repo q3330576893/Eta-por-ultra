@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_icon_settings_title">App icon</string>
+    <string name="app_icon_entry_summary">Launcher icon style and custom images</string>
+    <string name="app_icon_presets_section">Presets</string>
+    <string name="app_icon_presets_hint">Presets switch instantly. Your choice is kept across restarts.</string>
+    <string name="app_icon_custom_section">Custom</string>
+    <string name="app_icon_pick_from_gallery">Pick from gallery</string>
+    <string name="app_icon_custom_pick_title">Choose an image</string>
+    <string name="app_icon_custom_pick_summary">Square images work best; the icon is masked to a rounded shape.</string>
+    <string name="app_icon_custom_name_hint">Icon name (optional)</string>
+    <string name="app_icon_custom_pin_action">Pin as launcher shortcut</string>
+    <string name="app_icon_custom_pin_sent">Shortcut request sent. Confirm it on your launcher.</string>
+    <string name="app_icon_custom_pin_unsupported">This launcher does not support pinned shortcuts.</string>
+    <string name="app_icon_custom_load_failed">Could not load that image</string>
+    <string name="app_icon_pick_fallback">The system picker is unavailable; choose a file instead.</string>
+    <string name="app_icon_switched_toast">Icon switched to %1$s</string>
+    <string name="app_icon_switch_failed_toast">Could not switch icon</string>
+    <string name="app_icon_default">Default</string>
+    <string name="app_icon_liquid_glass">Liquid glass</string>
+    <string name="app_icon_minimal">Minimal</string>
+    <string name="app_icon_terminal">Terminal</string>
+    <string name="app_icon_aurora">Aurora</string>
+    <string name="app_icon_mint">Mint</string>
+    <string name="app_icon_sunset">Sunset</string>
+    <string name="app_icon_obsidian">Obsidian</string>
+
+    <string name="project_filter_all">All chats</string>
+    <string name="project_move_short">Project</string>
+    <string name="project_move_title">Move to project</string>
+    <string name="project_move_none">Ungrouped</string>
+    <string name="project_name_label">Project name</string>
+    <string name="project_new_title">New project</string>
+</resources>

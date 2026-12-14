@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
@@ -441,6 +442,19 @@ private fun SettingsPageContent(
                                 )
                             },
                             onClick = { onNavigate(AppRoute.AppearanceSettings) },
+                        )
+
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = stringResource(R.string.app_icon_settings_title),
+                            summary = stringResource(R.string.app_icon_entry_summary),
+                            startAction = {
+                                EtaPreferenceIcon(
+                                    icon = Icons.Rounded.Apps,
+                                    tint = EtaPreferenceColors.Yellow,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.AppIconSettings) },
                         )
 
                         EtaPreferenceDivider()
@@ -1056,6 +1070,18 @@ private fun SettingsPageContent(
                                 )
                             },
                             onClick = { onNavigate(AppRoute.DiagnosticsPatrol) },
+                        )
+                        EtaPreferenceDivider()
+                        EtaArrowPreference(
+                            title = stringResource(R.string.self_help_doctor_title),
+                            summary = stringResource(R.string.self_help_doctor_summary),
+                            startAction = {
+                                EtaPreferenceIcon(
+                                    icon = Icons.Rounded.SupportAgent,
+                                    tint = EtaPreferenceColors.Green,
+                                )
+                            },
+                            onClick = { onNavigate(AppRoute.SelfHelpDoctor) },
                         )
                     }
                 }

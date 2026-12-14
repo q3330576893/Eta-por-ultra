@@ -10,6 +10,10 @@ data class ConversationPaneUiState(
     val categories: List<Pair<String, String>> = emptyList(),
     /** 最近打开过的会话 id（最新在前）：侧栏最上面一栏用它，最多显示 3 条。 */
     val recentOpenedIds: List<String> = emptyList(),
+    /** 项目列表（id → 名称），侧栏顶部按项目筛选会话。 */
+    val projects: List<Pair<String, String>> = emptyList(),
+    /** 当前选中的项目筛选；null 表示「全部」。 */
+    val selectedProjectId: String? = null,
 )
 
 @Immutable
@@ -29,6 +33,9 @@ data class ConversationSummaryUi(
     /** 所属会话分类；null 表示未分类。 */
     val categoryId: String? = null,
     val categoryName: String? = null,
+    /** 所属项目；null 表示独立对话。 */
+    val projectId: String? = null,
+    val projectName: String? = null,
     val messageCount: Int = 0,
 )
 

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+  <!-- 懸浮膠囊自由拖曳 + 貼邊半隱停靠：鍵集須與 values / values-en 完全一致。 -->
+  <string name="overlay_dock_capsule_toggle">膠囊：%1$s，輕點展開，長按復位</string>
+  <string name="overlay_dock_tab_toggle">半隱小耳：%1$s，輕點還原，長按復位</string>
+  <string name="overlay_dock_edge_left">左</string>
+  <string name="overlay_dock_edge_right">右</string>
+  <string name="overlay_dock_docked_state">已停靠在%1$s邊緣</string>
+  <string name="overlay_dock_action_undock">還原膠囊</string>
+  <string name="overlay_dock_action_reset">復位位置</string>
+  <string name="overlay_dock_action_supplement">補充</string>
+  <string name="overlay_dock_reset_done">已復位到頂部置中</string>
+</resources>

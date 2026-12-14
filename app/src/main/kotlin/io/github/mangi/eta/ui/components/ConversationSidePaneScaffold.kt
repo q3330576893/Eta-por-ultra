@@ -91,6 +91,10 @@ fun ConversationSidePaneScaffold(
     onConversationPin: (ConversationSummaryUi) -> Unit,
     onConversationArchive: (ConversationSummaryUi) -> Unit,
     onBatchDelete: (List<ConversationSummaryUi>) -> Unit,
+    /** 项目筛选：null 表示「全部」。 */
+    onSelectProjectFilter: (String?) -> Unit = {},
+    /** 会话右键菜单「移动到项目」。 */
+    onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenRootSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
@@ -288,6 +292,8 @@ fun ConversationSidePaneScaffold(
                         onConversationRename = onConversationRename,
                         onMoveToCategory = onMoveToCategory,
                         onDropConversationToCategory = onDropConversationToCategory,
+                        onSelectProjectFilter = onSelectProjectFilter,
+                        onMoveToProject = onMoveToProject,
                         onConversationExport = onConversationExport,
                         onConversationDelete = onConversationDelete,
                         onConversationPin = onConversationPin,

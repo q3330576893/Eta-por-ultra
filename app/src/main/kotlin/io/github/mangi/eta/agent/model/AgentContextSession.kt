@@ -100,7 +100,8 @@ internal class AgentContextSession(
             while (messages.length() > 0) messages.remove(messages.length() - 1)
             for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
             inputTokens = null
-            onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_COMPLETED, before))
+            onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_COMPLETED, before,
+                summaryText = summaryTextOf(candidate)))
         } catch (failure: Exception) {
             runController.throwIfCancelled()
             onEvent(AgentEvent.ContextCompaction(operation, "failed", before,
@@ -109,6 +110,22 @@ internal class AgentContextSession(
             // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
             committedSnapshot = createSnapshot(messages)
         }
+    }
+
+    /**
+     * 从压缩结果里取出摘要正文：去掉「[Eta 上下文摘要…]」机器头，只留可读摘要。
+     * 摘要只在本次 run 的完成事件里带出，供界面点开胶囊回看。
+     */
+    private fun summaryTextOf(candidate: JSONArray): String? {
+        for (index in 0 until candidate.length()) {
+            val message = candidate.optJSONObject(index) ?: continue
+            if (!message.optBoolean("_eta_context_summary")) continue
+            val content = message.optString("content")
+            if (content.isBlank()) continue
+            val body = content.substringAfter('\n', content).trim()
+            if (body.isNotBlank()) return body
+        }
+        return null
     }
 
     private fun durableHistory(source: JSONArray): List<AgentModelClient.ConversationMessage> {
