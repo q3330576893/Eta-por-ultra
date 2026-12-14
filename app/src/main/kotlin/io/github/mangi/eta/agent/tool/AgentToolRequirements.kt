@@ -96,6 +96,33 @@ internal object AgentToolRequirements {
         listOf("search_system_memories", "search_saved_places", "search_personal_orders").forEach { name ->
             put(name, getValue(name).copy(lsposedRequirement = LsposedRequirement.OPTIONAL))
         }
+        // 领域归并工具的能力要求统一从子动作派生，不手工重复维护。
+        AgentConsolidatedTools.specs.forEach { spec ->
+            val memberReqs = spec.members.map { getValue(it.legacyName) }
+            val rootReq = when {
+                memberReqs.all { it.rootRequirement == RootRequirement.NONE } -> RootRequirement.NONE
+                memberReqs.all { it.rootRequirement == RootRequirement.REQUIRED } -> RootRequirement.REQUIRED
+                else -> RootRequirement.PARTIAL
+            }
+            val lsposed = when {
+                memberReqs.all { it.lsposedRequirement == LsposedRequirement.REQUIRED } -> LsposedRequirement.REQUIRED
+                memberReqs.any { it.lsposedRequirement == LsposedRequirement.OPTIONAL } -> LsposedRequirement.OPTIONAL
+                else -> LsposedRequirement.NONE
+            }
+            val distinctAccess = memberReqs.map { it.systemAccess }.toSet()
+            check(
+                put(
+                    spec.name,
+                    LocalToolRequirement(
+                        rootRequirement = rootReq,
+                        lsposedRequirement = lsposed,
+                        accessibility = memberReqs.all { it.accessibility },
+                        systemAccess = distinctAccess.singleOrNull() ?: ToolSystemAccess.NONE,
+                        colorOs = memberReqs.all { it.colorOs },
+                    ),
+                ) == null,
+            ) { "Duplicate tool: ${spec.name}" }
+        }
     }
 
     val toolNames: Set<String> get() = definitions.keys
@@ -109,6 +136,13 @@ internal object AgentToolRequirements {
 
     fun rootDenied(name: String, arguments: JSONObject, rootAvailable: Boolean): Boolean {
         if (rootAvailable) return false
+        if (AgentConsolidatedTools.find(name) != null) {
+            return when (val resolved = AgentConsolidatedTools.resolve(name, arguments)) {
+                is AgentConsolidatedTools.Resolution.Matched ->
+                    rootDenied(resolved.legacyName, resolved.legacyArgs, false)
+                is AgentConsolidatedTools.Resolution.InvalidSelector -> false
+            }
+        }
         if (rootRequirement(name) == RootRequirement.REQUIRED) return true
         return when (name) {
             "press_key" -> arguments.optString("button").equals("PASTE", ignoreCase = true)
@@ -133,7 +167,13 @@ internal object AgentToolRequirements {
                 result.put(original)
                 continue
             }
-            val tool = JSONObject(original.toString())
+            val tool = if (AgentConsolidatedTools.find(name) != null) {
+                AgentConsolidatedTools.filterTool(original) { member ->
+                    rootRequirement(member.legacyName) != RootRequirement.REQUIRED
+                } ?: continue
+            } else {
+                JSONObject(original.toString())
+            }
             projectUnprivileged(tool.getJSONObject("function"))
             result.put(tool)
         }

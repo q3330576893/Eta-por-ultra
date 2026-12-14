@@ -111,6 +111,9 @@ internal object AgentToolCatalogIndex {
         Entry("terminal_daemon", GROUP_TERMINAL, "常驻后台终端服务。", "终端 常驻服务 daemon"),
 
         // —— 设备控制与状态读取 ——
+        Entry("device_info", GROUP_DEVICE, "读取设备状态、网络、应用详情、显示/声音/开关状态、内存与存储排行、系统设置与日志。", "设备状态 电量 电池 网络 应用信息 显示 亮度 声音 音量 开关 热点 内存 存储 排行 设置 日志 status network device info"),
+        Entry("device_control", GROUP_DEVICE, "调节音量、媒体播放、手电筒、亮度、息屏、铃声、勿扰、热点、系统开关与设置、应用状态。", "音量 媒体 播放 手电筒 亮度 息屏 铃声 静音 震动 勿扰 热点 开关 设置 应用状态 停止 冻结 volume media flashlight brightness dnd hotspot control"),
+        Entry("read_credentials", GROUP_DEVICE, "提取最近短信验证码或读取已保存的 Wi-Fi 密码。", "验证码 短信验证码 无线 密码 wifi credentials otp"),
         Entry("inspect_app", GROUP_DEVICE, "读取应用版本、UID、安装来源与权限。", "应用信息 查看应用 inspect app"),
         Entry("set_alarm", GROUP_DEVICE, "直接创建系统闹钟。", "闹钟 新建闹钟 alarm"),
         Entry("set_timer", GROUP_DEVICE, "直接创建系统计时器。", "计时器 定时器 倒计时 timer"),
@@ -151,6 +154,10 @@ internal object AgentToolCatalogIndex {
         Entry("search_wechat_chat_images", GROUP_DEVICE, "检索微信聊天图片缓存。", "聊天图片 微信"),
 
         // —— 日程、便签与系统开关 ——
+        Entry("calendar", GROUP_PHONE, "列出日历、检索与读取日程，创建、批量创建、修改或删除日程。", "日历 日程 行程 新建日程 修改日程 删除日程 calendar"),
+        Entry("alarm", GROUP_PHONE, "查看闹钟与计时器，新建闹钟或倒计时，改时间、开关或删除闹钟。", "闹钟 计时器 倒计时 闹钟列表 alarm timer"),
+        Entry("note", GROUP_PHONE, "检索、读取、创建与回收系统便签。", "便签 备忘录 新建便签 note"),
+        Entry("personal_activity", GROUP_PHONE, "读取应用使用统计、最近应用、健康摘要、最近位置与设备环境。", "应用使用 使用时长 最近应用 健康 步数 位置 设备环境 activity usage health"),
         Entry("get_flashlight", GROUP_PHONE, "查询手电筒状态。", "手电筒 闪光灯 flashlight"),
         Entry("set_flashlight", GROUP_PHONE, "开/关手电筒。", "手电筒 闪光灯 flashlight"),
         Entry("get_device_state", GROUP_PHONE, "查询指定系统开关状态。", "系统开关 设备状态"),
@@ -184,6 +191,7 @@ internal object AgentToolCatalogIndex {
         Entry("search_flights", GROUP_PERSONAL, "按航班/机场/时间检索行程。", "航班 机票 flights"),
         Entry("search_hotels", GROUP_PERSONAL, "按酒店/地址/订单检索预订。", "酒店 宾馆 hotels"),
         Entry("search_trains", GROUP_PERSONAL, "按车次/车站/时间检索行程。", "火车 高铁 车票 trains"),
+        Entry("personal_search", GROUP_PERSONAL, "一次性检索联系人、通话、短信、便签、订单、航班、酒店、火车、账单、媒体、收藏、录音、聊天图片等个人数据；返回 ref 可再读详情。", "个人数据 检索 联系人 通讯录 通话 短信 便签 备忘录 订单 外卖 快递 航班 机票 酒店 火车 高铁 车票 账单 消费 媒体 图片 相册 录音 收藏 地点 聊天 图片 personal search contacts sms audio recordings media"),
         Entry("read_personal_item", GROUP_PERSONAL, "按查询返回的 ref 读取详情。", "个人数据 读取 personal item"),
         Entry("summarize_bills", GROUP_PERSONAL, "汇总匹配账单的收支。", "账单 汇总 bills summary"),
         Entry("search_calendar_events", GROUP_PERSONAL, "检索实时日历事件。", "日程 日历 查询 搜索日程"),

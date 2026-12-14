@@ -5,6 +5,7 @@ import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.data.model.Project
 import io.github.mangi.eta.data.model.ProjectWorkingDirKind
+import io.github.mangi.eta.data.repository.ProjectRepository
 import java.io.File
 import java.nio.file.Files
 import org.junit.Assert.assertEquals
@@ -12,6 +13,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -22,7 +24,7 @@ class ProjectRunContextTest {
 
     @Test
     fun normalizeWorkspaceRelativePathAcceptsCleanPathsAndRejectsTraversal() {
-        val normalize = ProjectWorkingDirResolver::normalizeWorkspaceRelativePath
+        val normalize = ProjectRepository::normalizeWorkspaceRelativePath
         assertEquals("eta-demo", normalize("eta-demo"))
         assertEquals("apps/eta", normalize("/workspace/apps/eta/"))
         assertEquals(".", normalize("/workspace"))
@@ -79,6 +81,8 @@ class ProjectRunContextTest {
         val workspaceRoot = tempFolder.newFolder("workspace")
         val subProjectDir = File(workspaceRoot, "my-app").apply { mkdirs() }
         val androidDir = tempFolder.newFolder("android-projects")
+        // 共享文件夹换算要求宿主为 POSIX 路径（Linux/Android）；Windows 宿主无法规范化 C:\ 路径，跳过。
+        assumeTrue(androidDir.absolutePath.startsWith("/"))
         val nestedAndroid = File(androidDir, "mobile/eta").apply { mkdirs() }
         val isPosixHost = androidDir.absolutePath.startsWith("/")
         val mountSourcePath = if (isPosixHost) androidDir.absolutePath else "/mnt/eta-test/android-projects"
@@ -251,6 +255,8 @@ class ProjectRunContextTest {
     @Test
     fun projectRunContextAppliesCwdAndBuildsStructuredGuidance() {
         val workspaceRoot = tempFolder.newFolder("ws-run")
+        // 依赖 POSIX 宿主路径换算；Windows 宿主跳过。
+        assumeTrue(workspaceRoot.absolutePath.startsWith("/"))
         val repoDir = File(workspaceRoot, "demo").apply { mkdirs() }
         File(repoDir, "AGENTS.md").writeText("Use Kotlin idioms.")
 
@@ -272,7 +278,7 @@ class ProjectRunContextTest {
 
         val applied = runContext.applyTo(base)
         assertEquals("/workspace/demo", applied.effectiveLinuxCwd)
-        assertEquals("${workspaceRoot.absolutePath}/demo", applied.effectiveAndroidCwd)
+        assertEquals("${workspaceRoot.absolutePath}/demo", applied.projectAndroidCwd)
         assertTrue(applied.description(rootAvailable = false).contains("/workspace/demo"))
         assertTrue(applied.description(rootAvailable = false).contains("项目目录"))
 
@@ -314,6 +320,8 @@ class ProjectRunContextTest {
     @Test
     fun truncatedGuideIsAnnouncedInSystemGuidance() {
         val workspaceRoot = tempFolder.newFolder("ws-truncated")
+        // 依赖 POSIX 宿主路径换算；Windows 宿主跳过。
+        assumeTrue(workspaceRoot.absolutePath.startsWith("/"))
         val repoDir = File(workspaceRoot, "big").apply { mkdirs() }
         File(repoDir, "AGENTS.md").writeText("B".repeat(ProjectInstructionLoader.MAX_GUIDE_CHARS + 32))
 

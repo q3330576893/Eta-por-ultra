@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
 import org.json.JSONArray
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -13,42 +14,53 @@ class AgentDeviceToolCatalogTest {
         val reads = names(false, true, false)
         val actions = names(false, false, true)
 
-        assertFalse("set_alarm" in none)
-        assertTrue("set_alarm" in direct)
-        assertTrue("inspect_app" in direct)
-        assertFalse("inspect_app" in reads)
-        assertFalse("get_logcat" in direct)
-        assertTrue("get_logcat" in reads)
-        assertFalse("read_sms_code" in direct)
-        assertTrue("read_sms_code" in reads)
-        assertTrue("search_notes" in reads)
-        assertTrue("search_coloros_recordings" in reads)
-        assertTrue("search_recording_summaries" in reads)
-        assertTrue("search_system_memories" in reads)
-        assertTrue("search_notification_history" in reads)
-        assertTrue("recent_app_activity" in reads)
-        assertTrue("app_usage_summary" in reads)
-        assertTrue("get_current_location" in reads)
-        assertTrue("get_device_environment" in reads)
-        assertTrue("list_alarms" in reads)
-        assertTrue("list_active_timers" in reads)
-        assertTrue("search_clipboard_history" in reads)
-        assertTrue("get_health_summary" in reads)
-        assertTrue("search_saved_places" in reads)
-        assertTrue("search_personal_orders" in reads)
-        assertTrue("search_qq_chat_images" in reads)
-        assertTrue("search_wechat_chat_images" in reads)
-        assertFalse("read_image" in reads)
-        assertFalse("search_messages" in direct)
-        assertFalse("send_message" in reads)
-        assertFalse("send_message" in actions)
-        assertTrue("app_state_control" in actions)
-        assertTrue("create_calendar_events" in actions)
-        assertFalse("create_calendar_events" in reads)
-        assertTrue("search_bills" in reads)
-        assertFalse("personal_context" in reads)
-        assertFalse("search_coloros_notes" in reads)
-        assertFalse("search_coloros_memories" in reads)
+        // 三个设备开关全关时，任何归并设备工具都不应出现。
+        assertFalse("device_info" in none)
+        assertFalse("device_control" in none)
+        assertFalse("calendar" in none)
+        assertFalse("alarm" in none)
+        assertFalse("personal_search" in none)
+        assertFalse("read_credentials" in none)
+
+        // direct 档只保留 DIRECT 风险子动作。
+        assertTrue("device_info" in direct)
+        assertTrue("device_control" in direct)
+        assertTrue("alarm" in direct)
+        assertFalse("calendar" in direct)
+        assertFalse("note" in direct)
+        assertFalse("personal_search" in direct)
+        assertFalse("personal_activity" in direct)
+        assertFalse("read_credentials" in direct)
+
+        // reads 档保留 SENSITIVE_READ 子动作；device_control 无 READ 子动作，整项不出现。
+        assertTrue("device_info" in reads)
+        assertFalse("device_control" in reads)
+        assertTrue("calendar" in reads)
+        assertTrue("alarm" in reads)
+        assertTrue("note" in reads)
+        assertTrue("personal_search" in reads)
+        assertTrue("personal_activity" in reads)
+        assertTrue("read_credentials" in reads)
+
+        // actions 档保留 SENSITIVE_ACTION 子动作；纯 READ 归并项不出现。
+        assertTrue("device_control" in actions)
+        assertTrue("calendar" in actions)
+        assertTrue("alarm" in actions)
+        assertTrue("note" in actions)
+        assertFalse("personal_search" in actions)
+        assertFalse("personal_activity" in actions)
+        assertFalse("read_credentials" in actions)
+
+        // 全开档：遗留拆分子工具不应再出现在模型目录（全部经归并工具暴露）。
+        val all = names(true, true, true)
+        AgentConsolidatedTools.legacyToolNames.forEach { legacy ->
+            assertFalse("遗留拆分子工具不应再出现在模型目录：$legacy", legacy in all)
+        }
+        assertFalse("search_coloros_notes" in all)
+        assertFalse("search_coloros_memories" in all)
+        assertFalse("read_image" in all)
+        assertFalse("send_message" in all)
+        assertFalse("personal_context" in all)
     }
 
     private fun names(

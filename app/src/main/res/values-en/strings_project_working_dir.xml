@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Project working directory: Linux / Android folder pickers and path mapping (eta-flat 4.5.0) -->
+    <string name="project_working_dir_linux">Linux folder</string>
+    <string name="project_working_dir_linux_placeholder">For example /workspace/my-app</string>
+    <string name="project_working_dir_browse_linux">Choose a Linux folder</string>
+    <string name="project_working_dir_browse_android">Choose an Android folder</string>
+    <string name="project_working_dir_linux_only">Linux only (inside the rootfs)</string>
+    <string name="project_working_dir_android_preview">Android · %1$s</string>
+    <string name="project_working_dir_create_hint">Missing folders are created when you save</string>
+    <string name="project_working_dir_linux_not_ready">The Linux environment is not installed yet; the folder becomes usable after installation</string>
+    <string name="project_working_dir_not_in_linux">This folder is not visible in Linux</string>
+    <string name="project_working_dir_add_mount">Add as shared folder</string>
+    <string name="project_working_dir_mount_permission_hint">Grant all-files access to share this folder with Linux</string>
+    <!-- Directory browser -->
+    <string name="directory_browser_select">Use this folder</string>
+    <string name="directory_browser_linux_not_ready">The Linux environment is not installed</string>
+    <string name="directory_browser_root_required">Root access is required</string>
+    <string name="directory_shortcut_workspace">Workspace</string>
+    <string name="directory_shortcut_home">Home</string>
+    <string name="directory_shortcut_storage">Phone storage</string>
+    <string name="directory_shortcut_root">Root</string>
+    <string name="directory_shortcut_system_picker">System picker</string>
+</resources>

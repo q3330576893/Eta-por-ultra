@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Consolidated domain tools (device_info / device_control / calendar / alarm / note / personal_search / personal_activity / read_credentials). -->
+    <string name="ui_misc_tool_device_info">Device info</string>
+    <string name="ui_misc_tool_device_info_desc">Read battery, storage, network, app details, display/sound/switch states, memory/storage rankings, system settings, and logs.</string>
+    <string name="ui_misc_tool_device_control">Device control</string>
+    <string name="ui_misc_tool_device_control_desc">Control volume, media playback, flashlight, brightness, screen timeout, ringer, DND, hotspot, system switches/settings, and app state.</string>
+    <string name="ui_misc_tool_calendar">Calendar</string>
+    <string name="ui_misc_tool_calendar_desc">List calendars, search and read events, and create, batch-create, update, or delete calendar events.</string>
+    <string name="ui_misc_tool_alarm">Alarms &amp; timers</string>
+    <string name="ui_misc_tool_alarm_desc">List alarms and timers, create new alarms or countdowns, adjust time, toggle, or delete alarms.</string>
+    <string name="ui_misc_tool_note">System notes</string>
+    <string name="ui_misc_tool_note_desc">Search, read, create, and recycle system notes.</string>
+    <string name="ui_misc_tool_personal_search">Personal search</string>
+    <string name="ui_misc_tool_personal_search_desc">Search notification history, SMS, contacts, calls, photos, files, clipboard, orders, bills, todos, travel, and system memories.</string>
+    <string name="ui_misc_tool_personal_activity">Personal activity</string>
+    <string name="ui_misc_tool_personal_activity_desc">Read app usage statistics, recent apps, health summary, recent location, and device environment.</string>
+    <string name="ui_misc_tool_read_credentials">Credentials &amp; OTP</string>
+    <string name="ui_misc_tool_read_credentials_desc">Extract recent SMS verification codes and read saved Wi-Fi passwords.</string>
+</resources>

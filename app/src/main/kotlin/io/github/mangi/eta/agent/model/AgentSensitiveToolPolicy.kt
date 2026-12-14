@@ -1,11 +1,24 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
+
 /** 标记原始参数或结果不得进入持久会话的工具。 */
 internal object AgentSensitiveToolPolicy {
     fun isSensitive(toolName: String): Boolean =
         toolName.startsWith("mcp_") || toolName in sensitiveTools ||
             toolName in io.github.mangi.eta.agent.context.PersonalSearchTools.names ||
             toolName in AgentPhoneToolCatalog.names
+
+    /**
+     * 按归并工具的具体动作判断敏感性：`personal_search` 查通讯录与查航班的风险不同，
+     * 只按整个工具名一刀切会让低风险子动作也被脱敏。动作无法解析时保守按任一成员敏感处理。
+     */
+    fun isSensitive(toolName: String, argumentsJson: String): Boolean {
+        val spec = AgentConsolidatedTools.find(toolName) ?: return isSensitive(toolName)
+        val legacyName = AgentConsolidatedTools.resolveName(toolName, argumentsJson)
+        if (legacyName != null) return isSensitive(legacyName)
+        return spec.members.any { isSensitive(it.legacyName) }
+    }
 
     private val sensitiveTools = setOf(
         "get_setting",

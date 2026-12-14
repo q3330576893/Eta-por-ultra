@@ -16,7 +16,7 @@ class TerminalExecutionContextTest {
         val context = TerminalExecutionContext(TerminalEnvironment.DEBIAN, null, "/eta/workspace")
         assertEquals("root", context.identityFor(TerminalEnvironment.ANDROID, true))
         assertEquals("user", context.identityFor(TerminalEnvironment.ANDROID, false))
-        assertEquals("/eta/workspace", context.androidWorkspacePath)
+        assertEquals("/eta/workspace", context.androidWorkspaceFor("user"))
         assertTrue(context.description(true).contains("identity=root"))
         assertTrue(context.description(false).contains("identity=user"))
     }
@@ -29,7 +29,7 @@ class TerminalExecutionContextTest {
             userWorkspacePath = workspace,
         )
 
-        assertEquals(workspace, context.androidWorkspacePath)
+        assertEquals(workspace, context.androidWorkspaceFor("user"))
         assertEquals(LinuxExecutionBackend.PROOT, context.linuxBackend)
         assertEquals("user", context.linuxIdentity)
         assertEquals("/workspace", context.linuxWorkspacePath)
@@ -45,7 +45,7 @@ class TerminalExecutionContextTest {
             userWorkspacePath = workspace,
         )
 
-        assertEquals(workspace, context.androidWorkspacePath)
+        assertEquals(workspace, context.androidWorkspaceFor("user"))
         assertEquals(LinuxExecutionBackend.CHROOT, context.linuxBackend)
         assertEquals("root", context.linuxIdentity)
         assertEquals("/data/local/tmp/eta", context.linuxHostWorkspacePath)
@@ -59,7 +59,7 @@ class TerminalExecutionContextTest {
             userWorkspacePath = workspace,
         )
 
-        assertEquals(workspace, context.androidWorkspacePath)
+        assertEquals(workspace, context.androidWorkspaceFor("user"))
         assertEquals("user", context.linuxIdentity)
         assertEquals(workspace, context.linuxHostWorkspacePath)
     }

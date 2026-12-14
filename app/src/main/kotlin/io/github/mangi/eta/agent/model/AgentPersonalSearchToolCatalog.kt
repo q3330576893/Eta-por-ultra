@@ -1,20 +1,24 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.context.PersonalSearchTools
+import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
 import org.json.JSONArray
 import org.json.JSONObject
 
 internal object AgentPersonalSearchToolCatalog {
     fun appendTo(tools: JSONArray) {
-        PersonalSearchTools.searches.forEach { spec ->
-            tools.put(
-                function(
-                    spec.name,
-                    spec.description + "请以结果的 backend 和 freshness 判断原始来源或历史索引；返回 ref 可读取详情。",
-                    searchProperties(),
+        // 已经并入 personal_search 的数据源不再单独暴露，避免同一能力出现两套入口。
+        PersonalSearchTools.searches
+            .filterNot { it.name in AgentConsolidatedTools.legacyToolNames }
+            .forEach { spec ->
+                tools.put(
+                    function(
+                        spec.name,
+                        spec.description + "请以结果的 backend 和 freshness 判断原始来源或历史索引；返回 ref 可读取详情。",
+                        searchProperties(),
+                    )
                 )
-            )
-        }
+            }
         tools.put(
             function(
                 "read_personal_item",

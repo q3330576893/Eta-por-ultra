@@ -38,6 +38,13 @@ internal data class AgentToolCapabilities(
     val virtualUiTreeAvailable: Boolean = true,
 ) {
     fun unavailableCode(name: String): String? {
+        AgentConsolidatedTools.find(name)?.let { spec ->
+            val codes = spec.members.map { unavailableCode(it.legacyName) }
+            if (codes.any { it == null }) return null
+            return codes.firstOrNull { it in PERMISSION_UNAVAILABLE_CODES }
+                ?: codes.firstOrNull { it == "ROOT_REQUIRED" }
+                ?: codes.firstOrNull()
+        }
         if (virtualScreenEnabled && name in VirtualScreenRoutingPolicy.uiTools) {
             if (!virtualUiTreeAvailable && name in VirtualScreenRoutingPolicy.nodeTools) return "VIRTUAL_UI_TREE_UNAVAILABLE"
             if (!virtualScreenFallbackEnabled) {
@@ -72,6 +79,17 @@ internal data class AgentToolCapabilities(
         }
     }
 
+    /** 带参数的精确可用性复核：归并工具按具体判别器检查对应子动作，非法判别器留给执行器返回 INVALID_ARGUMENT。 */
+    fun unavailableCode(name: String, arguments: org.json.JSONObject): String? {
+        if (AgentConsolidatedTools.find(name) != null) {
+            return when (val resolved = AgentConsolidatedTools.resolve(name, arguments)) {
+                is AgentConsolidatedTools.Resolution.Matched -> unavailableCode(resolved.legacyName)
+                is AgentConsolidatedTools.Resolution.InvalidSelector -> null
+            }
+        }
+        return unavailableCode(name)
+    }
+
     fun project(tools: JSONArray): JSONArray {
         val rootProjected = AgentToolRequirements.project(tools, rootAvailable)
         return JSONArray().also { visible ->
@@ -79,41 +97,68 @@ internal data class AgentToolCapabilities(
                 val tool = rootProjected.getJSONObject(index)
                 val function = tool.getJSONObject("function")
                 val name = function.getString("name")
-                if (unavailableCode(name) == null) {
-                    if (virtualScreenEnabled && name in VirtualScreenRoutingPolicy.uiTools) {
-                        function.put(
-                            "description",
-                            function.getString("description") + if (virtualScreenFallbackEnabled)
-                                " 当前优先使用灵屏；不兼容时暂停并等待通知授权。仅用户点击允许后，本次任务才能改用主屏；切换后必须重新观察。"
-                            else " 当前已启用灵屏：此工具只作用于独立 display，自动创建会话；不会操作主屏。"
-                        )
-                        if (name == "press_key" && !virtualScreenFallbackEnabled) function.getJSONObject(
-                            "parameters"
-                        ).getJSONObject("properties")
-                            .getJSONObject("button")
-                            .put("enum", JSONArray().put("BACK").put("ENTER").put("PASTE"))
-                        if (name in CLIPBOARD_TOOLS) {
-                            function.put(
-                                "description",
-                                "仅访问本次灵屏运行的临时剪贴板，不读取或修改用户系统剪贴板。"
-                            )
-                        }
-                    }
-                    if (name in DEVICE_STATE_TOOLS && (!nfcAvailable || !nightLightAvailable)) {
-                        val target = function.getJSONObject("parameters")
-                            .getJSONObject("properties").getJSONObject("target")
-                        target.put(
-                            "enum",
-                            JSONArray(SystemStateControls.targets.filterNot { it == "nfc" && !nfcAvailable || it == "night_light" && !nightLightAvailable })
-                        )
-                    }
-                    visible.put(tool)
+                val projectedTool = if (AgentConsolidatedTools.find(name) != null) {
+                    AgentConsolidatedTools.filterTool(tool) { member ->
+                        unavailableCode(member.legacyName) == null
+                    } ?: continue
+                } else {
+                    if (unavailableCode(name) != null) continue
+                    tool
                 }
+                val projectedFunction = projectedTool.getJSONObject("function")
+                if (virtualScreenEnabled && name in VirtualScreenRoutingPolicy.uiTools) {
+                    projectedFunction.put(
+                        "description",
+                        projectedFunction.getString("description") + if (virtualScreenFallbackEnabled)
+                            " 当前优先使用灵屏；不兼容时暂停并等待通知授权。仅用户点击允许后，本次任务才能改用主屏；切换后必须重新观察。"
+                        else " 当前已启用灵屏：此工具只作用于独立 display，自动创建会话；不会操作主屏。"
+                    )
+                    if (name == "press_key" && !virtualScreenFallbackEnabled) projectedFunction.getJSONObject(
+                        "parameters"
+                    ).getJSONObject("properties")
+                        .getJSONObject("button")
+                        .put("enum", JSONArray().put("BACK").put("ENTER").put("PASTE"))
+                    if (name in CLIPBOARD_TOOLS) {
+                        projectedFunction.put(
+                            "description",
+                            "仅访问本次灵屏运行的临时剪贴板，不读取或修改用户系统剪贴板。"
+                        )
+                    }
+                }
+                narrowSwitchTargetsIfNeeded(projectedFunction, name)
+                visible.put(projectedTool)
             }
         }
     }
 
+    /**
+     * 设备不支持 NFC / 夜间模式时把判别器 enum 收窄，避免模型挑到必然失败的动作。
+     * 归并工具的 `device_info` 用的是 `switch_target`，其余仍叫 `target`。
+     */
+    private fun narrowSwitchTargetsIfNeeded(function: org.json.JSONObject, name: String) {
+        if (nfcAvailable && nightLightAvailable) return
+        val propertyKey = when (name) {
+            "get_device_state", "set_device_state", "device_control" -> "target"
+            "device_info" -> "switch_target"
+            else -> return
+        }
+        val target = function.optJSONObject("parameters")
+            ?.optJSONObject("properties")
+            ?.optJSONObject(propertyKey)
+            ?: return
+        target.put(
+            "enum",
+            JSONArray(SystemStateControls.targets.filterNot { it == "nfc" && !nfcAvailable || it == "night_light" && !nightLightAvailable })
+        )
+    }
+
     companion object {
+        private val PERMISSION_UNAVAILABLE_CODES = setOf(
+            "NOTIFICATION_ACCESS_REQUIRED",
+            "APP_USAGE_ACCESS_REQUIRED",
+            "LOCATION_PERMISSION_REQUIRED",
+            "CALENDAR_PERMISSION_REQUIRED",
+        )
         /** 逐工具调用的常量集合：原先每次 unavailableCode 都新建两个 HashSet。 */
         private val FLASHLIGHT_TOOLS = setOf("get_flashlight", "set_flashlight")
         private val HOTSPOT_TOOLS = setOf("get_hotspot", "set_hotspot")

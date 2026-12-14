@@ -2,27 +2,21 @@ package io.github.mangi.eta.data.repository
 
 import android.content.Context
 import androidx.room.withTransaction
-import io.github.mangi.eta.agent.device.RootAccess
-import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
-import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
-import io.github.mangi.eta.agent.terminal.TerminalEnvironment
+import io.github.mangi.eta.agent.terminal.SharedFolderMounts
+import io.github.mangi.eta.agent.terminal.TerminalDirectoryBrowser
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.TerminalRuntime
-import io.github.mangi.eta.agent.terminal.runOneShotShell
-import io.github.mangi.eta.agent.terminal.shellQuote
 import io.github.mangi.eta.data.db.EtaDatabase
-import io.github.mangi.eta.data.db.ProjectEntity
 import io.github.mangi.eta.data.model.Project
 import io.github.mangi.eta.data.model.ProjectWorkingDirKind
 import io.github.mangi.eta.data.model.toDomain
-import java.io.File
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 项目持久化仓库（移植自 eta-flat v4.4.0 的项目分组）。
+ * 项目持久化仓库（移植自 eta-flat v4.5.0 的项目分组）。
  *
  * 只负责「项目行」与「会话归属」两件事：删除项目永远不碰磁盘上的任何目录或文件，
  * 只把会话的 project_id 置空，历史对话照旧可读。
@@ -55,17 +49,19 @@ internal object ProjectRepository {
         instructions: String = "",
         workingDirKind: ProjectWorkingDirKind = ProjectWorkingDirKind.NONE,
         workingDirPath: String? = null,
+        createDirIfMissing: Boolean = false,
         now: Long = System.currentTimeMillis(),
     ): Project = withContext(Dispatchers.IO) {
         val cleanName = name.trim().take(MAX_NAME_LENGTH)
         require(cleanName.isNotEmpty()) { "project_name_empty" }
-        val normalized = normalizeWorkingDir(workingDirKind, workingDirPath)
+        val (resolvedKind, resolvedPath) = normalizeWorkingDir(workingDirKind, workingDirPath)
+        if (createDirIfMissing) ensureLinuxDirectory(context.applicationContext, resolvedKind, resolvedPath)
         val project = Project(
             id = "proj-" + UUID.randomUUID().toString(),
             name = cleanName,
             instructions = instructions.trim().take(MAX_INSTRUCTIONS_LENGTH),
-            workingDirKind = normalized.first,
-            workingDirPath = normalized.second,
+            workingDirKind = resolvedKind,
+            workingDirPath = resolvedPath,
             createdAt = now,
             updatedAt = now,
         )
@@ -76,16 +72,18 @@ internal object ProjectRepository {
     suspend fun update(
         context: Context,
         project: Project,
+        createDirIfMissing: Boolean = false,
         now: Long = System.currentTimeMillis(),
     ): Project = withContext(Dispatchers.IO) {
         val cleanName = project.name.trim().take(MAX_NAME_LENGTH)
         require(cleanName.isNotEmpty()) { "project_name_empty" }
-        val normalized = normalizeWorkingDir(project.workingDirKind, project.workingDirPath)
+        val (resolvedKind, resolvedPath) = normalizeWorkingDir(project.workingDirKind, project.workingDirPath)
+        if (createDirIfMissing) ensureLinuxDirectory(context.applicationContext, resolvedKind, resolvedPath)
         val updated = project.copy(
             name = cleanName,
             instructions = project.instructions.trim().take(MAX_INSTRUCTIONS_LENGTH),
-            workingDirKind = normalized.first,
-            workingDirPath = normalized.second,
+            workingDirKind = resolvedKind,
+            workingDirPath = resolvedPath,
             updatedAt = now,
         )
         EtaDatabase.get(context.applicationContext).projectDao().upsert(updated.toEntity())
@@ -94,7 +92,7 @@ internal object ProjectRepository {
 
     suspend fun rename(context: Context, projectId: String, name: String, now: Long = System.currentTimeMillis()) {
         val current = project(context, projectId) ?: return
-        update(context, current.copy(name = name), now)
+        update(context, current.copy(name = name), now = now)
     }
 
     /** 删除项目：仅解除归属，会话与磁盘目录都保留。 */
@@ -131,6 +129,48 @@ internal object ProjectRepository {
     suspend fun instructionsFor(context: Context, projectId: String): String? =
         project(context, projectId)?.instructions?.takeIf { it.isNotBlank() }
 
+    /** 项目名 → 工作区目录名候选，避免中文名生成空目录。 */
+    fun suggestWorkspaceSlug(name: String): String {
+        val ascii = buildString {
+            var lastDash = false
+            for (ch in name.trim().lowercase(Locale.ROOT)) {
+                when {
+                    ch in 'a'..'z' || ch in '0'..'9' || ch == '_' -> {
+                        append(ch)
+                        lastDash = false
+                    }
+                    ch == '-' || ch == ' ' || ch == '.' || ch == '/' -> {
+                        if (isNotEmpty() && !lastDash) {
+                            append('-')
+                            lastDash = true
+                        }
+                    }
+                }
+            }
+        }.trim('-').take(40)
+        return ascii.ifBlank { "project-" + UUID.randomUUID().toString().take(6) }
+    }
+
+    /** 规范化 Linux 绝对目录；拒绝相对路径、根目录与控制字符。 */
+    fun normalizeLinuxPath(raw: String): String? {
+        if ('\u0000' in raw) return null
+        return SharedFolderMounts.normalizeSourcePath(raw)
+    }
+
+    /** 项目目录在 Linux 中的绝对路径；Android 目录不在此列。 */
+    fun linuxPathOf(project: Project): String? = linuxPathOf(project.workingDirKind, project.workingDirPath)
+
+    private fun linuxPathOf(kind: ProjectWorkingDirKind, rawPath: String?): String? {
+        val raw = rawPath ?: return null
+        return when (kind) {
+            ProjectWorkingDirKind.WORKSPACE -> normalizeWorkspaceRelativePath(raw)?.let { relative ->
+                if (relative == ".") TerminalRuntime.LINUX_WORKSPACE_PATH else "${TerminalRuntime.LINUX_WORKSPACE_PATH}/$relative"
+            }
+            ProjectWorkingDirKind.LINUX -> normalizeLinuxPath(raw)
+            ProjectWorkingDirKind.NONE, ProjectWorkingDirKind.ANDROID -> null
+        }
+    }
+
     /** 把路径整理成「种类 + 规范化路径」，非法路径一律回落到「不绑定目录」。 */
     fun normalizeWorkingDir(
         kind: ProjectWorkingDirKind,
@@ -147,9 +187,13 @@ internal object ProjectRepository {
                     ?: return ProjectWorkingDirKind.NONE to null
                 ProjectWorkingDirKind.WORKSPACE to normalized
             }
+            ProjectWorkingDirKind.LINUX -> {
+                val normalized = normalizeLinuxPath(trimmed)
+                    ?: return ProjectWorkingDirKind.NONE to null
+                ProjectWorkingDirKind.LINUX to normalized
+            }
             ProjectWorkingDirKind.ANDROID -> {
-                val normalized = io.github.mangi.eta.agent.terminal.SharedFolderMounts
-                    .normalizeSourcePath(trimmed)
+                val normalized = SharedFolderMounts.normalizeSourcePath(trimmed)
                     ?: return ProjectWorkingDirKind.NONE to null
                 ProjectWorkingDirKind.ANDROID to normalized
             }
@@ -183,90 +227,12 @@ internal object ProjectRepository {
         return if (segments.isEmpty()) "." else segments.joinToString("/")
     }
 
-    /** 列出工作区根目录下的一级子目录，供「已有工作区」快捷选择。 */
-    suspend fun listWorkspaceSubdirectories(context: Context): List<String> = withContext(Dispatchers.IO) {
-        val root = workspaceHostRoot(context.applicationContext)
-        if (root.isDirectory && root.canRead()) {
-            val canonicalRoot = runCatching { root.canonicalFile }.getOrElse { root }
-            val direct = root.listFiles().orEmpty()
-                .filter { it.isDirectory && !it.name.startsWith(".") }
-                .sortedBy { it.name.lowercase(Locale.ROOT) }
-                .mapNotNull { child ->
-                    val canonicalChild = runCatching { child.canonicalFile }.getOrNull() ?: return@mapNotNull null
-                    child.name.takeIf { canonicalChild.toPath().startsWith(canonicalRoot.toPath()) }
-                }
-            if (direct.isNotEmpty() || !RootAccess.isGranted) return@withContext direct
+    /** 新建项目时按需创建 Linux 目录；Android 目录由用户选择已有文件夹，不代为创建。 */
+    private fun ensureLinuxDirectory(context: Context, kind: ProjectWorkingDirKind, path: String?) {
+        val linuxPath = linuxPathOf(kind, path) ?: return
+        val executionContext = TerminalExecutionContext.capture(context)
+        TerminalDirectoryBrowser(executionContext).use { browser ->
+            browser.ensureDirectory(executionContext.linuxEnvironment, linuxPath)
         }
-        if (!RootAccess.isGranted) return@withContext emptyList()
-        val supervisor = ShellProcessSupervisor()
-        try {
-            val result = runOneShotShell(
-                processSupervisor = supervisor,
-                identity = "root",
-                command = "if [ -d ${shellQuote(root.absolutePath)} ]; then cd ${shellQuote(root.absolutePath)} && find . -mindepth 1 -maxdepth 1 -type d; fi",
-                timeoutSeconds = 10,
-                environment = TerminalEnvironment.ANDROID,
-                maxOutputBytes = 64 * 1024,
-            )
-            if (result.exitCode != 0) return@withContext emptyList()
-            result.output.decodeToString()
-                .lineSequence()
-                .map { it.removePrefix("./").trim() }
-                .filter { it.isNotEmpty() && !it.startsWith(".") && '/' !in it }
-                .distinct()
-                .sortedBy { it.lowercase(Locale.ROOT) }
-                .toList()
-        } finally {
-            supervisor.beginClosing()
-        }
-    }
-
-    /** 当前运行上下文下工作区在宿主机上的真实根目录。 */
-    fun workspaceHostRoot(context: Context): File {
-        val ctx = TerminalExecutionContext.capture(context.applicationContext)
-        val path = if (
-            ctx.linuxBackend == LinuxExecutionBackend.CHROOT &&
-            !ctx.linuxRootfsPath.isNullOrBlank() &&
-            RootAccess.isGranted
-        ) {
-            ctx.linuxHostWorkspacePath
-        } else {
-            ctx.androidWorkspacePath
-        }
-        return File(path)
-    }
-
-    /** 项目名 → 工作区目录名候选，避免中文名生成空目录。 */
-    fun suggestWorkspaceSlug(name: String): String {
-        val ascii = buildString {
-            var lastDash = false
-            for (ch in name.trim().lowercase(Locale.ROOT)) {
-                when {
-                    ch in 'a'..'z' || ch in '0'..'9' || ch == '_' -> {
-                        append(ch)
-                        lastDash = false
-                    }
-                    ch == '-' || ch == ' ' || ch == '.' || ch == '/' -> {
-                        if (isNotEmpty() && !lastDash) {
-                            append('-')
-                            lastDash = true
-                        }
-                    }
-                }
-            }
-        }.trim('-').take(40)
-        return ascii.ifBlank { "project-" + UUID.randomUUID().toString().take(6) }
     }
 }
-
-internal fun ProjectEntity.toModel(): Project = toDomain()
-
-internal fun Project.toEntity(): ProjectEntity = ProjectEntity(
-    id = id,
-    name = name,
-    instructions = instructions,
-    workingDirKind = workingDirKind.wireValue,
-    workingDirPath = workingDirPath,
-    createdAt = createdAt,
-    updatedAt = updatedAt,
-)

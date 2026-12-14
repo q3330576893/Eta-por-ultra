@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 项目工作目录：Linux / Android 双侧目录选择与路径映射（eta-flat 4.5.0） -->
+    <string name="project_working_dir_linux">Linux 目录</string>
+    <string name="project_working_dir_linux_placeholder">例如 /workspace/my-app</string>
+    <string name="project_working_dir_browse_linux">选择 Linux 目录</string>
+    <string name="project_working_dir_browse_android">选择 Android 目录</string>
+    <string name="project_working_dir_linux_only">仅 Linux 可见（位于 rootfs 内）</string>
+    <string name="project_working_dir_android_preview">Android · %1$s</string>
+    <string name="project_working_dir_create_hint">目录不存在时会在保存时创建</string>
+    <string name="project_working_dir_linux_not_ready">Linux 环境尚未安装，安装后即可使用此目录</string>
+    <string name="project_working_dir_not_in_linux">该目录在 Linux 中不可见</string>
+    <string name="project_working_dir_add_mount">添加为共享文件夹</string>
+    <string name="project_working_dir_mount_permission_hint">授予所有文件访问权限后，可将此目录共享给 Linux</string>
+    <!-- 目录浏览器 -->
+    <string name="directory_browser_select">选择此目录</string>
+    <string name="directory_browser_linux_not_ready">Linux 环境尚未安装</string>
+    <string name="directory_browser_root_required">需要 Root 授权</string>
+    <string name="directory_shortcut_workspace">工作区</string>
+    <string name="directory_shortcut_home">主目录</string>
+    <string name="directory_shortcut_storage">手机存储</string>
+    <string name="directory_shortcut_root">根目录</string>
+    <string name="directory_shortcut_system_picker">系统文件选择器</string>
+</resources>

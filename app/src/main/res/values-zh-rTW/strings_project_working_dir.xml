@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 專案工作目錄：Linux / Android 雙側目錄選擇與路徑對應（eta-flat 4.5.0） -->
+    <string name="project_working_dir_linux">Linux 目錄</string>
+    <string name="project_working_dir_linux_placeholder">例如 /workspace/my-app</string>
+    <string name="project_working_dir_browse_linux">選擇 Linux 目錄</string>
+    <string name="project_working_dir_browse_android">選擇 Android 目錄</string>
+    <string name="project_working_dir_linux_only">僅 Linux 可見（位於 rootfs 內）</string>
+    <string name="project_working_dir_android_preview">Android · %1$s</string>
+    <string name="project_working_dir_create_hint">目錄不存在時會在儲存時建立</string>
+    <string name="project_working_dir_linux_not_ready">Linux 環境尚未安裝，安裝後即可使用此目錄</string>
+    <string name="project_working_dir_not_in_linux">此目錄在 Linux 中不可見</string>
+    <string name="project_working_dir_add_mount">新增為共享資料夾</string>
+    <string name="project_working_dir_mount_permission_hint">授予所有檔案存取權限後，可將此目錄共享給 Linux</string>
+    <!-- 目錄瀏覽器 -->
+    <string name="directory_browser_select">選擇此目錄</string>
+    <string name="directory_browser_linux_not_ready">Linux 環境尚未安裝</string>
+    <string name="directory_browser_root_required">需要 Root 授權</string>
+    <string name="directory_shortcut_workspace">工作區</string>
+    <string name="directory_shortcut_home">主目錄</string>
+    <string name="directory_shortcut_storage">手機儲存空間</string>
+    <string name="directory_shortcut_root">根目錄</string>
+    <string name="directory_shortcut_system_picker">系統檔案選擇器</string>
+</resources>

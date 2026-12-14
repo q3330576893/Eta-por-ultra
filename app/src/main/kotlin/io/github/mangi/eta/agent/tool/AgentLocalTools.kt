@@ -294,24 +294,34 @@ internal class AgentLocalTools(
     override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult =
         runCatching {
             if (closed.get()) return@runCatching textResult(errorResult("DISPLAY_CANCELLED", "任务已结束，本次工具未执行"))
-            val args = JSONObject(toolCall.argumentsJson.ifBlank { "{}" })
+            val rawArgs = JSONObject(toolCall.argumentsJson.ifBlank { "{}" })
+            // 领域归并工具（device_info / device_control / personal_search …）在这里无损解析回
+            // 既有底层工具名与参数：后续权限复核、审批、执行与敏感判定全部按底层动作进行，
+            // 历史会话与旧开关里的底层工具名依旧直通。
+            val resolved = when (val resolution = AgentConsolidatedTools.resolve(toolCall.name, rawArgs)) {
+                is AgentConsolidatedTools.Resolution.Matched -> resolution
+                is AgentConsolidatedTools.Resolution.InvalidSelector ->
+                    return@runCatching textResult(errorResult("INVALID_ARGUMENT", resolution.message))
+            }
+            val effectiveName = resolved.legacyName
+            val args = resolved.legacyArgs
             // 非 GUI 的高危动作同样要先过审批：删系统目录、格式化、改 /system 这些
             // 破坏力不比误点「确认支付」小，而它们原先完全绕过了审批。
             io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard
-                .inspectTool(context, toolCall.name, args, browserRunId)
+                .inspectTool(context, effectiveName, args, browserRunId)
                 ?.let { draft ->
                     return@runCatching textResult(
                         io.github.mangi.eta.agent.display.dashboard.AgentConfirmGuard.blockedResult(draft),
                     )
                 }
-            val virtualSettings = if (toolCall.name in VirtualScreenRoutingPolicy.uiTools) virtualScreenSettings() else null
-            val virtualUi = virtualRouting.shouldRoute(toolCall.name, virtualSettings?.virtualScreenEnabled == true,
+            val virtualSettings = if (effectiveName in VirtualScreenRoutingPolicy.uiTools) virtualScreenSettings() else null
+            val virtualUi = virtualRouting.shouldRoute(effectiveName, virtualSettings?.virtualScreenEnabled == true,
                 VirtualScreenSession.isOwnedBy(virtualScreenOwner))
             if (virtualRouting.usesPrimary && virtualSettings != null) {
                 if (!virtualSettings.virtualScreenEnabled || (!primaryApprovalFromAppConflict && !virtualSettings.virtualScreenFallbackEnabled)) {
                     return@runCatching textResult(errorResult("MAIN_SCREEN_FALLBACK_DISABLED", "本次主屏回退许可已关闭，后续界面操作停止"))
                 }
-                if (!primaryObserved.get() && toolCall.name !in VirtualScreenRoutingPolicy.allowedBeforePrimaryObservation) {
+                if (!primaryObserved.get() && effectiveName !in VirtualScreenRoutingPolicy.allowedBeforePrimaryObservation) {
                     return@runCatching textResult(errorResult("MAIN_SCREEN_OBSERVATION_REQUIRED", "切换屏幕后必须先调用 observe_screen；旧灵屏坐标和节点不能用于主屏"))
                 }
             }
@@ -320,24 +330,24 @@ internal class AgentLocalTools(
             }
             if (virtualUi && !rootAvailable()) {
                 deviceToolPermissionError("virtual_screen")?.let { return@runCatching it }
-                return@runCatching handleVirtualResult(toolCall.name, textResult(errorResult("ROOT_REQUIRED", "启用灵屏后 UI 操作需要 Root")))
+                return@runCatching handleVirtualResult(effectiveName, textResult(errorResult("ROOT_REQUIRED", "启用灵屏后 UI 操作需要 Root")))
             }
-            if (AgentToolRequirements.find(toolCall.name) != null &&
-                AgentToolRequirements.rootDenied(toolCall.name, args, rootAvailable())
+            if (AgentToolRequirements.find(effectiveName) != null &&
+                AgentToolRequirements.rootDenied(effectiveName, args, rootAvailable())
             ) {
-                if (toolCall.name == "virtual_screen" && args.optString("action") != "close") {
+                if (effectiveName == "virtual_screen" && args.optString("action") != "close") {
                     deviceToolPermissionError("virtual_screen")?.let { return@runCatching it }
-                    return@runCatching handleVirtualResult(toolCall.name, textResult(errorResult("ROOT_REQUIRED", "灵屏需要 Root 授权")))
+                    return@runCatching handleVirtualResult(effectiveName, textResult(errorResult("ROOT_REQUIRED", "灵屏需要 Root 授权")))
                 }
                 return@runCatching textResult(errorResult("ROOT_REQUIRED", "此操作需要 Root 授权，本次未执行"))
             }
-            deviceToolPermissionError(toolCall.name)?.let { return@runCatching it }
+            deviceToolPermissionError(effectiveName)?.let { return@runCatching it }
             if (virtualUi) deviceToolPermissionError("virtual_screen")?.let { return@runCatching it }
-            memoryToolPermissionError(toolCall.name)?.let { return@runCatching it }
-            if (toolCall.name in AgentTaskTools.names) {
+            memoryToolPermissionError(effectiveName)?.let { return@runCatching it }
+            if (effectiveName in AgentTaskTools.names) {
                 if (!memoryWritable) return@runCatching textResult(errorResult("TASKS_READ_ONLY", "角色会话不能管理自动任务"))
             }
-            when (val decision = beforeToolExecution(if (virtualUi) "virtual_screen" else toolCall.name)) {
+            when (val decision = beforeToolExecution(if (virtualUi) "virtual_screen" else effectiveName)) {
                 ToolExecutionDecision.Allow -> Unit
                 is ToolExecutionDecision.Reject -> {
                     if (decision.code.startsWith("ACCESSIBILITY_")) publishedObservation.set(PublishedObservation())
@@ -349,24 +359,24 @@ internal class AgentLocalTools(
                     )
                 }
             }
-            if (toolCall.name in setOf("read_image", "observe_screen", "virtual_screen")) {
+            if (effectiveName in setOf("read_image", "observe_screen", "virtual_screen")) {
                 AgentVisionPreflight.failure(modelConfig)?.let { failure ->
-                    val explicitImage = toolCall.name == "read_image" ||
-                        (toolCall.name == "observe_screen" && args.optBoolean("include_screenshot", false)) ||
-                        (toolCall.name == "virtual_screen" && args.optString("action").trim().equals("observe", ignoreCase = true))
+                    val explicitImage = effectiveName == "read_image" ||
+                        (effectiveName == "observe_screen" && args.optBoolean("include_screenshot", false)) ||
+                        (effectiveName == "virtual_screen" && args.optString("action").trim().equals("observe", ignoreCase = true))
                     if (explicitImage) return@runCatching failure.toToolResult()
                     // Keep textual UI-tree observation; prevent the virtual empty-tree screenshot fallback.
-                    if (toolCall.name == "observe_screen") args.put("include_screenshot", false)
+                    if (effectiveName == "observe_screen") args.put("include_screenshot", false)
                 }
             }
-            if (!virtualUi && toolCall.name in setOf("tap_area", "swipe")) {
+            if (!virtualUi && effectiveName in setOf("tap_area", "swipe")) {
                 listOf("x1", "y1", "x2", "y2").forEach { args.getInt(it) }
                 if (args.optString("coordinate_space") !in setOf("normalized", "screen", "screenshot")) {
                     throw InvalidToolArgumentException("请明确填写有效的 coordinate_space")
                 }
             }
-            if (!virtualUi && toolCall.name in setOf("tap", "tap_area", "long_press", "swipe") &&
-                (toolCall.name in setOf("tap_area", "swipe") || args.has("observation_id"))) {
+            if (!virtualUi && effectiveName in setOf("tap", "tap_area", "long_press", "swipe") &&
+                (effectiveName in setOf("tap_area", "swipe") || args.has("observation_id"))) {
                 val current = publishedObservation.get()
                 if (current.observationId.isBlank() || current.observationId != args.optString("observation_id") ||
                     args.optInt("display_id", 0) != 0 ||
@@ -378,24 +388,24 @@ internal class AgentLocalTools(
                 if (!virtualSessionAdmission(virtualScreenOwner, browserRunId)) {
                     return@runCatching textResult(errorResult("DISPLAY_BUSY", "灵屏正被其他任务使用"))
                 }
-                val result = virtualUiExecutor?.invoke(toolCall.name, args) ?: virtualUiTools.execute(toolCall.name, args)
-                VirtualScreenSession.recordOperation(virtualScreenOwner, browserRunId, toolCall.name, JSONObject(result.content).optBoolean("ok"))
-                return@runCatching handleVirtualResult(toolCall.name, result)
+                val result = virtualUiExecutor?.invoke(effectiveName, args) ?: virtualUiTools.execute(effectiveName, args)
+                VirtualScreenSession.recordOperation(virtualScreenOwner, browserRunId, effectiveName, JSONObject(result.content).optBoolean("ok"))
+                return@runCatching handleVirtualResult(effectiveName, result)
             }
             // 插件工具（管理三件套 plugin_* + 已启用插件注册工具 plugin_<id>_<tool>）：
             // 前缀匹配，避免每次工具调用都触碰 pluginTools 懒加载；when(subject) 的分支
             // 不能写任意 Boolean 条件，故置于 when 之前单独处理。
-            if (toolCall.name.startsWith("plugin_")) {
-                return@runCatching pluginTools.execute(toolCall)
+            if (effectiveName.startsWith("plugin_")) {
+                return@runCatching pluginTools.execute(toolCall.copy(name = effectiveName))
             }
-            when (toolCall.name) {
-                in AgentTaskWorkspaceToolCatalog.names -> taskWorkspaceTools.execute(toolCall.name, args)
+            when (effectiveName) {
+                in AgentTaskWorkspaceToolCatalog.names -> taskWorkspaceTools.execute(effectiveName, args)
                 "virtual_screen" -> if (virtualRouting.usesPrimary) textResult(errorResult("MAIN_SCREEN_ROUTE_ACTIVE", "本次任务已获准改用主屏，请使用普通 UI 工具并重新观察"))
                     else if (!virtualSessionAdmission(virtualScreenOwner, browserRunId)) textResult(errorResult("DISPLAY_BUSY", "灵屏正被其他任务使用"))
                     else VirtualScreenSession.execute(context, virtualScreenOwner, args, closed::get, browserRunId).let { result ->
-                        if (args.optString("action") == "close") result else handleVirtualResult(toolCall.name, result)
+                        if (args.optString("action") == "close") result else handleVirtualResult(effectiveName, result)
                     }
-                in AgentTaskTools.names -> AgentModelClient.ToolResult(AgentTaskTools(context).execute(toolCall.name, args), sensitive = true)
+                in AgentTaskTools.names -> AgentModelClient.ToolResult(AgentTaskTools(context).execute(effectiveName, args), sensitive = true)
                 "ask_user" -> textResult(askUser(args))
                 io.github.mangi.eta.agent.question.AgentUserQuestionToolCatalog.TOOL_NAME ->
                     io.github.mangi.eta.agent.question.UserQuestionToolExecutor.execute(args)
@@ -408,7 +418,7 @@ internal class AgentLocalTools(
                 "browser_use" -> browserUse(args, toolCall.id)
                 "web_search", "image_search", "fetch_url" -> {
                     if (!browserToolsEnabled()) textResult(errorResult("BROWSER_TOOLS_DISABLED", "请先启用网页搜索、读取与浏览器工具"))
-                    else textResult(webTools.execute(toolCall.name, args))
+                    else textResult(webTools.execute(effectiveName, args))
                 }
                 "observe_screen" -> observeScreen(args).also { result ->
                     if (virtualRouting.usesPrimary && JSONObject(result.content).optBoolean("ok")) primaryObserved.set(true)
@@ -442,14 +452,14 @@ internal class AgentLocalTools(
                 "wait_for_package" -> textResult(waitForPackage(args))
                 "open_system_panel" -> textResult(deviceController.openSystemPanel(args.optString("panel")))
                 in DEVICE_TOOL_NAMES ->
-                    structuredDeviceTools.execute(toolCall.name, args)
+                    structuredDeviceTools.execute(effectiveName, args)
                         ?: textResult(errorResult("UNKNOWN_TOOL", "未知设备工具"))
                 "read_image" -> fileVisionTool { imageTools.readImage(args, modelConfig) }
                 in AgentTerminalToolCatalog.names -> textResult(terminalTool {
-                    if (toolCall.name == "terminal" && args.optString("action").equals("check_root", ignoreCase = true)) checkRoot()
-                    else terminalController.executeTool(toolCall.name, args)
+                    if (effectiveName == "terminal" && args.optString("action").equals("check_root", ignoreCase = true)) checkRoot()
+                    else terminalController.executeTool(effectiveName, args)
                 })
-                in AgentFileToolCatalog.names -> textResult(terminalTool { terminalController.fileTool(toolCall.name, args) })
+                in AgentFileToolCatalog.names -> textResult(terminalTool { terminalController.fileTool(effectiveName, args) })
                 "memory_get" -> textResult(memoryGet(args))
                 "memory_write" -> textResult(memoryWrite(args))
                 "skills_list" -> textResult(skillsList(args))
@@ -462,7 +472,7 @@ internal class AgentLocalTools(
                 else -> textResult(
                     errorResult(
                         code = "UNKNOWN_TOOL",
-                        message = "未知工具：${toolCall.name}"
+                        message = "未知工具：$effectiveName"
                     )
                 )
             }
@@ -480,7 +490,7 @@ internal class AgentLocalTools(
         }.let { rawResult ->
             val result = AgentVisionPreflight.filterResult(modelConfig, rawResult)
             taskWorkspaceTools.recordResult(toolCall, result)
-            if (result.sensitive || !AgentSensitiveToolPolicy.isSensitive(toolCall.name)) {
+            if (result.sensitive || !AgentSensitiveToolPolicy.isSensitive(toolCall.name, toolCall.argumentsJson)) {
                 result
             } else {
                 result.copy(sensitive = true)
