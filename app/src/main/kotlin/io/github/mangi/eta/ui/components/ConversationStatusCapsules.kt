@@ -20,6 +20,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.ui.model.AgentModelOptionUi
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -66,7 +67,10 @@ internal fun ConversationStatusCapsules(
     val screenWidth = LocalConfiguration.current.screenWidthDp.dp
     BoxWithConstraints(modifier) {
         val budget = minOf(maxWidth, (screenWidth - TopBarCapsuleReserve).coerceAtLeast(TopBarCapsuleFloor))
-        val showProfile = budget >= CompactProfileCapsuleWidth
+        // 悬浮窗 / 结果卡 / 灵屏胶囊占用顶部视觉位时，顶栏胶囊整枚收起，避免两颗胶囊同屏。
+        // UiPresenceArbiter.owner 是 Compose State，占用变化会触发这里重组。
+        val topBarPresenceAllowed = UiPresenceArbiter.canShowTopBarCapsules()
+        val showProfile = budget >= CompactProfileCapsuleWidth && topBarPresenceAllowed
         val profileFull = budget >= ProfileFullBudget
         Row(
             horizontalArrangement = Arrangement.spacedBy(CapsuleSpacing),

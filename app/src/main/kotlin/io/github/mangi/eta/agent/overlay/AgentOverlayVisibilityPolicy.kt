@@ -53,6 +53,35 @@ internal object AgentOverlayVisibilityPolicy {
             event is AgentEvent.ToolStarted &&
             event.name.isForegroundOperationTool()
 
+    /**
+     * 系统通知是否可以提升为 Live Update / 流体云胶囊。
+     *
+     * 上游 v4.5.0 的七条件原样移植：只要 Eta 自己的胶囊、结果卡、灵屏或 GUI 控制权
+     * 占了顶部视觉位，或 run 已经收尾 / 走过 GUI 浮层 / 全是静默任务，就撤销提升，
+     * 避免同一件事在状态栏和悬浮窗里各冒一次，也避免收尾瞬间的空窗回弹。
+     */
+    internal fun shouldSuppressLiveUpdate(
+        capsuleVisible: Boolean,
+        resultCardVisible: Boolean,
+        virtualDisplayActive: Boolean,
+        hasActiveGuiOwner: Boolean,
+        allActiveRunsSilent: Boolean,
+        targetRunUsedGuiOverlay: Boolean,
+        targetRunFinalizing: Boolean,
+    ): Boolean = capsuleVisible || resultCardVisible || virtualDisplayActive ||
+        hasActiveGuiOwner || allActiveRunsSilent || targetRunUsedGuiOverlay || targetRunFinalizing
+
+    /** 本地没有 handoffSource，凡 Eta 界面在前台且非灵屏场景都视为「本体可见」。 */
+    internal fun shouldSuppressOverlayInEtaUi(
+        etaUiInForeground: Boolean,
+        virtualDisplayActive: Boolean = false,
+    ): Boolean = !virtualDisplayActive && etaUiInForeground
+
+    internal fun shouldShowResultCard(
+        hasExecutedForegroundTool: Boolean,
+        etaUiInForeground: Boolean,
+    ): Boolean = hasExecutedForegroundTool && !shouldSuppressOverlayInEtaUi(etaUiInForeground)
+
     private fun String?.isForegroundOperationTool(): Boolean =
         this?.trim()?.lowercase() in foregroundOperationTools
 

@@ -19,6 +19,7 @@ import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.ui.MainActivity
@@ -59,6 +60,7 @@ internal class AgentExecutionService : Service() {
             NotificationChannel(CHANNEL, getString(R.string.execution_channel), NotificationManager.IMPORTANCE_LOW),
         )
         lockScreenRedacted = !getSystemService(PowerManager::class.java).isInteractive || isKeyguardLocked()
+        UiPresenceArbiter.setLockScreenRedacted(lockScreenRedacted)
         ContextCompat.registerReceiver(
             this,
             lockStateReceiver,
@@ -77,6 +79,8 @@ internal class AgentExecutionService : Service() {
     private fun updateLockScreenRedaction(redacted: Boolean) {
         if (lockScreenRedacted == redacted) return
         lockScreenRedacted = redacted
+        // 锁屏时顶部视觉位也不允许任何胶囊/提升通知露出，与通知脱敏保持同一个开关。
+        UiPresenceArbiter.setLockScreenRedacted(redacted)
         if (foregroundActive) refreshNotification()
     }
 

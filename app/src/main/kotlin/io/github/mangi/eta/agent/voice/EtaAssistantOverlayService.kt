@@ -55,6 +55,8 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
+import io.github.mangi.eta.agent.overlay.EphemeralUiOwner
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.agent.runtime.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentSupplementStatus
 import io.github.mangi.eta.agent.quickactions.DailyCommandResult
@@ -221,6 +223,8 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         }
     private var entryGeneration = 0L
     private var presentedEntryGeneration = -1L
+    /** 顶部视觉位 token：每次 present 换新实例，迟到的 detach 不会清掉新窗口的占用。 */
+    private var floatingCapsuleToken: Any? = null
     private var entryInputPending = false
     private var entryEntranceComplete by mutableStateOf(false)
     private var entryContentReady = false
@@ -349,6 +353,10 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         )
         scope.cancel()
         cancellationExecutor.shutdown()
+        floatingCapsuleToken?.let { token ->
+            UiPresenceArbiter.release(EphemeralUiOwner.FLOATING_CAPSULE, token)
+        }
+        floatingCapsuleToken = null
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         if (activeService === this) activeService = null
         super.onDestroy()
@@ -425,6 +433,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
         if (windowView == null) {
             stopSelf()
             return
+        }
+        // 悬浮窗真正挂上之后才占用顶部视觉位；每次 present 换新 token，
+        // 旧窗口迟到的 detach 回调不会误清新窗口的占用。
+        floatingCapsuleToken = Any().also { token ->
+            UiPresenceArbiter.acquire(EphemeralUiOwner.FLOATING_CAPSULE, token)
         }
         presentEntryInput()
     }
@@ -1342,6 +1355,11 @@ internal class EtaAssistantOverlayService : Service(), LifecycleOwner, SavedStat
     }
 
     private fun removeWindow(onComplete: ((Boolean) -> Unit)? = null) {
+        // 无论走哪条早返回路径，先释放自己持有的视觉位；token 校验保证不会误清新窗口。
+        floatingCapsuleToken?.let { token ->
+            UiPresenceArbiter.release(EphemeralUiOwner.FLOATING_CAPSULE, token)
+        }
+        floatingCapsuleToken = null
         touchRegion?.close()
         touchRegion = null
         touchBounds = android.graphics.Rect()

@@ -10,6 +10,7 @@ import android.content.Intent
 import androidx.core.net.toUri
 import android.os.Build
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.agent.runtime.AgentRuntimeClient
 import io.github.mangi.eta.agent.runtime.FluidNotificationPolicy
 import kotlinx.coroutines.launch
@@ -157,7 +158,9 @@ internal object AgentLiveActivityBridge {
             .setDeleteIntent(dismissIntent(app, spec))
         actionsFor(spec).forEach { builder.addAction(action(app, spec, it)) }
         // 降级开关打开时，仪表盘这张也只做普通通知，不进流体云。
-        if (Build.VERSION.SDK_INT >= LIVE_SDK && FluidNotificationPolicy.allowsFluid()) {
+        if (Build.VERSION.SDK_INT >= LIVE_SDK &&
+            FluidNotificationPolicy.allowsFluid() && UiPresenceArbiter.allowsPromotedLiveUpdate()
+        ) {
             builder.setShortCriticalText(capsule(spec))
             builder.setRequestPromotedOngoing(true)
         }

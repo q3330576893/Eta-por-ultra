@@ -45,6 +45,7 @@ import io.github.mangi.eta.agent.overlay.AgentOverlayPhase
 import io.github.mangi.eta.agent.overlay.AgentOverlayState
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.agent.overlay.applyEvent
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -92,6 +93,8 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
     /** 按当前 sessions 同步「在跑什么」的状态（执行通知与流体云共用）。 */
     private fun syncRunningSessions() {
+        // 即使展示列表没变化也同步一次灵屏占用，避免会话关掉后仲裁器状态残留。
+        UiPresenceArbiter.setVirtualScreenActive(VirtualScreenSession.isActive())
         runningSessionInfo.keys.retainAll(sessions.keys.toSet())
         val list = mutableListOf<AgentOverlayRunningSession>()
         sessions.keys.forEach { runId ->
@@ -141,11 +144,18 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             get() = holder.value
             set(next) {
                 holder.value = next
+                // 灵屏会话与 run 收尾状态同步给视觉位仲裁器，通知提升会在各处统一读取。
+                UiPresenceArbiter.setVirtualScreenActive(VirtualScreenSession.isActive())
+                UiPresenceArbiter.setRunFlags(
+                    targetRunFinalizing = next.status == AgentOverlayStatus.Stopping,
+                )
                 AgentExecutionService.updateRunStatus(
                     this@AgentRuntimeService,
                     next.status.takeIf { runningSessionCount() > 0 },
                     // 单会话时展示这一轮的提问摘要；并发时只报数量，避免标题被后来的 run 串台。
                     taskTitle = if (runningSessionCount() <= 1) activeTaskTitle else "",
+                    // 被悬浮胶囊/结果卡占用时，让签名变化以触发通知重建、撤销提升胶囊。
+                    suppressLiveUpdate = !UiPresenceArbiter.allowsPromotedLiveUpdate(),
                 )
             }
     }

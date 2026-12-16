@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.overlay.UiPresenceArbiter
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.EtaTrace
 import io.github.mangi.eta.core.safeLogType
@@ -92,7 +93,9 @@ internal object TaskCompletionNotifier {
                 // 完成通知属于「要你回来处理」：CATEGORY_STATUS 在 ColorOS 上会被归进折叠区，
                 // 换成 REMINDER 才可能弹横幅（实测 category=status 的通知没出过横幅）。
                 .setCategory(Notification.CATEGORY_REMINDER)
-            if (Build.VERSION.SDK_INT >= LIVE_SDK && FluidNotificationPolicy.allowsFluid()) {
+            if (Build.VERSION.SDK_INT >= LIVE_SDK &&
+                FluidNotificationPolicy.allowsFluid() && UiPresenceArbiter.allowsPromotedLiveUpdate()
+            ) {
                 builder.setShortCriticalText(
                     when {
                         stopped -> context.getString(R.string.task_completion_capsule_stopped)
