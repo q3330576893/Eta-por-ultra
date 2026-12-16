@@ -107,11 +107,12 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
         // 同一请求内消息投影是纯函数结果，基础字段、Hook 与 XAI 分支共用一份，
         // 避免对整段历史重复「深拷贝 + 修复 + 重建」。
         val projectedMessages = OpenAiRequestMessages.forChatCompletions(messages)
+        val projectedTools = normalizedTools(tools)
         return JSONObject()
             .put("model", config.model)
             .put("stream", true)
             .put("messages", projectedMessages)
-            .put("tools", tools)
+            .put("tools", projectedTools)
             .put("tool_choice", "auto")
             .also { request ->
                 if (sourceType != ProviderSourceTypes.OPENROUTER) {
@@ -126,8 +127,8 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                     request.put("model", config.model)
                     request.put("stream", true)
                     request.put("messages", projectedMessages)
-                    if (tools.length() > 0) {
-                        request.put("tools", tools)
+                    if (projectedTools.length() > 0) {
+                        request.put("tools", projectedTools)
                         request.put("tool_choice", "auto")
                     } else {
                         request.remove("tools")
@@ -156,6 +157,35 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
                 else -> request.put(key, value)
             }
         }
+    }
+
+    /**
+     * OpenAI 系模型不接受「只写 `required`」的 `oneOf`/`anyOf` 分支，会直接 400。
+     * 出网前把这类分支展开成完整对象；其余 schema 原样复用，不复制对象。
+     */
+    private fun normalizedTools(tools: JSONArray): JSONArray {
+        var changed = false
+        val result = JSONArray()
+        for (index in 0 until tools.length()) {
+            val tool = tools.optJSONObject(index) ?: continue
+            val parameters = tool.optJSONObject("function")?.optJSONObject("parameters")
+            val raw = parameters?.toString()
+            if (raw == null || (!raw.contains("\"oneOf\"") && !raw.contains("\"anyOf\""))) {
+                result.put(tool)
+                continue
+            }
+            val normalized = runCatching { JSONObject(ProviderProtocolCompat.normalizeToolParameters(raw)) }
+                .getOrNull()
+            if (normalized == null) {
+                result.put(tool)
+                continue
+            }
+            val copy = JSONObject(tool.toString())
+            copy.getJSONObject("function").put("parameters", normalized)
+            result.put(copy)
+            changed = true
+        }
+        return if (changed) result else tools
     }
 
     private fun readStreamingAssistantMessage(

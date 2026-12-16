@@ -39,6 +39,7 @@ internal object OpenAiRequestMessages {
                 val message = copied.optJSONObject(index) ?: continue
                 if (message.optString("role") !in SYSTEM_ROLES) messages.put(message.apply {
                     stripBlankReasoning()
+                    normalizeToolCalls()
                     remove("_eta_context_summary")
                     remove("_eta_compacted_users")
                     remove("_eta_summary_through_user")
@@ -77,6 +78,22 @@ internal object OpenAiRequestMessages {
         // 只保留非空字符串：null / JSON null / 空串 / 纯空白 / 非字符串（历史脏数据）一律剔除。
         val reasoning = opt("reasoning_content")
         if (reasoning !is String || reasoning.isBlank()) remove("reasoning_content")
+    }
+
+    /**
+     * 出网前的工具调用整形：Mistral 等严格网关会因为 `arguments` 为空串直接 400。
+     * 只修参数体，不补 `index`、不重排数组——OpenAI 侧的顺序由数组本身决定，
+     * 额外写入字段会让历史消息与落库内容不再一致。
+     */
+    private fun JSONObject.normalizeToolCalls() {
+        val calls = optJSONArray("tool_calls") ?: return
+        for (index in 0 until calls.length()) {
+            val function = calls.optJSONObject(index)?.optJSONObject("function") ?: continue
+            function.put(
+                "arguments",
+                ProviderProtocolCompat.normalizeToolArguments(function.optString("arguments", "")),
+            )
+        }
     }
 
     private val SYSTEM_ROLES = setOf("system")

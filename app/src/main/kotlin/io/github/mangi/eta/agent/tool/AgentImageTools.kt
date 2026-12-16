@@ -61,6 +61,8 @@ internal class AgentImageTools(
                     .toString(),
                 images = listOf(image),
             )
+        } catch (_: BoundedFileCopy.InsufficientStorageException) {
+            sensitive(error("IMAGE_INSUFFICIENT_STORAGE", "设备可用存储空间不足，无法暂存图片"))
         } catch (_: BoundedFileCopy.TooLargeException) {
             sensitive(error("IMAGE_TOO_LARGE", "图片超过大小限制"))
         } finally {

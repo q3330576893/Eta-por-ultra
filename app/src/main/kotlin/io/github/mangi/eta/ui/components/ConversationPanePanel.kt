@@ -1009,10 +1009,9 @@ private fun ConversationTextRow(
                 )
                 .alpha(if (dragging) 0f else 1f)
                 .clickable(onClick = onClick)
-                .padding(
-                    horizontal = ConversationPanelMetrics.RowHorizontalPadding,
-                    vertical = ConversationPanelMetrics.RowVerticalPadding,
-                ),
+                // 纵向内边距只加在文本列上：批量模式的勾选框(26dp)与右侧更多按钮(28dp)
+                // 进出时不再参与行高计算，行高恒定，切批量模式时整列不会上下抖。
+                .padding(horizontal = ConversationPanelMetrics.RowHorizontalPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (batchMode) {
@@ -1027,7 +1026,11 @@ private fun ConversationTextRow(
                 )
                 Spacer(Modifier.width(12.dp))
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = ConversationPanelMetrics.RowVerticalPadding),
+            ) {
             val title = conversation.title.ifBlank { conversation.preview }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             if (conversation.isPinned) {

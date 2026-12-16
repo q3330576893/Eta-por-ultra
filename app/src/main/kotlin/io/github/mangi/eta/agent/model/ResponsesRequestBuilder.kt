@@ -132,8 +132,7 @@ internal object ResponsesRequestBuilder {
                         .put("type", "function")
                         .put("name", function.optString("name"))
                         .put("description", function.optString("description"))
-                        .put("parameters", deepCopy(function.opt("parameters") ?: JSONObject()))
-                        .put("strict", false),
+                        .put("parameters", normalizedParameters(function.opt("parameters")))                        .put("strict", false),
                 )
             }
             if (hostedWebSearchEnabled) result.put(JSONObject().put("type", "web_search"))
@@ -143,6 +142,18 @@ internal object ResponsesRequestBuilder {
         if (extraBodyJson.isBlank()) return
         val extra = JSONObject(extraBodyJson)
         extra.keys().forEach { key -> request.put(key, extra.get(key)) }
+    }
+
+    /**
+     * Responses 与 Chat Completions 共用同一份 catalog，`oneOf`/`anyOf` 只写 `required`
+     * 的分支同样会让 OpenAI 侧 400，这里在出网前展开成完整对象。
+     */
+    private fun normalizedParameters(value: Any?): Any {
+        val copy = deepCopy(value ?: JSONObject())
+        val raw = copy.toString()
+        if (!raw.contains("\"oneOf\"") && !raw.contains("\"anyOf\"")) return copy
+        return runCatching { JSONObject(ProviderProtocolCompat.normalizeToolParameters(raw)) }
+            .getOrDefault(copy)
     }
 
     private fun deepCopy(value: Any?): Any = when (value) {

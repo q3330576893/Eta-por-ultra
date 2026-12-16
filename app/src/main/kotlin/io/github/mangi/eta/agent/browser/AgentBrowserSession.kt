@@ -389,6 +389,7 @@ internal object AgentBrowserSession {
                         "scroll" -> scroll(args)
                         "screenshot" -> screenshot(args)
                         "get_page_info" -> pageInfo()
+                        "snapshot" -> semanticSnapshot(args)
                         "go_back" -> historyNavigation(action, backwards = true)
                         "go_forward" -> historyNavigation(action, backwards = false)
                         "reload" -> reload()
@@ -564,6 +565,34 @@ internal object AgentBrowserSession {
         val view = requirePage()
         val value = evaluateObject(view, BrowserDomScripts.pageInfo())
         return toolResult(mergeValue(baseEnvelope("get_page_info", true, "ok"), value))
+    }
+
+    /**
+     * 语义快照：把当前页面压成带 [e1]…[eN] 编号的元素清单，模型按编号决定点哪里、填什么。
+     * 编号由注入脚本写入 `data-eta-ref` 并缓存在页面全局，后续 click/type 可直接用编号定位。
+     */
+    private fun semanticSnapshot(args: JSONObject): BrowserToolResult {
+        val view = requirePage()
+        val snapshotId = "eta-" + System.nanoTime().toString(36)
+        val body = BrowserSemanticScripts.captureSnapshotBody(
+            snapshotId = snapshotId,
+            scope = if (args.optString("scope") == "document") "document" else "viewport",
+            filterRole = args.optString("role").takeIf { it.isNotBlank() },
+            filterText = args.optString("text").takeIf { it.isNotBlank() },
+            offset = args.optInt("offset", 0).coerceAtLeast(0),
+            limit = args.optInt("limit", BrowserSemanticSnapshot.DEFAULT_MAX_NODES).coerceIn(1, 300),
+        )
+        val value = evaluateObject(view, body)
+        val snapshot = BrowserSemanticSnapshot.parse(value.toString())
+        val compact = BrowserSemanticSnapshot.formatCompact(snapshot)
+        return toolResult(
+            mergeValue(baseEnvelope("snapshot", true, "ok"), value)
+                .put("snapshot_id", snapshot.snapshotId.ifBlank { snapshotId })
+                .put("elements_total", snapshot.total)
+                .put("next_offset", snapshot.nextOffset ?: JSONObject.NULL)
+                .put("truncated", snapshot.truncated)
+                .put("compact", compact),
+        )
     }
 
     private fun historyNavigation(action: String, backwards: Boolean): BrowserToolResult {
@@ -1184,6 +1213,7 @@ internal object AgentBrowserSession {
         "scroll",
         "screenshot",
         "get_page_info",
+        "snapshot",
         "go_back",
         "go_forward",
         "reload",

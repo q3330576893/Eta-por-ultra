@@ -278,6 +278,43 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun requestExpandsRequiredOnlyUnionToolSchemaWithoutTouchingCatalog() {
+        val sourceParameters = JSONObject(
+            """{"type":"object","properties":{"url":{"type":"string"},"doc":{"type":"string"}},""" +
+                """"additionalProperties":false,"oneOf":[{"required":["url"]},{"required":["doc"]}]}""",
+        )
+        val tools = JSONArray().put(
+            JSONObject()
+                .put("type", "function")
+                .put(
+                    "function",
+                    JSONObject()
+                        .put("name", "fetch_url")
+                        .put("description", "读网页")
+                        .put("parameters", sourceParameters),
+                ),
+        )
+
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            providerRequest("https://example.test/v1").config,
+            JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
+            tools,
+        )
+
+        val branch = request.getJSONArray("tools").getJSONObject(0)
+            .getJSONObject("function").getJSONObject("parameters")
+            .getJSONArray("oneOf").getJSONObject(0)
+        assertEquals("object", branch.getString("type"))
+        assertEquals(1, branch.getJSONArray("required").length())
+        assertEquals("url", branch.getJSONArray("required").getString(0))
+        assertTrue(branch.getJSONObject("properties").has("url"))
+        assertTrue(branch.getJSONObject("properties").has("doc"))
+        assertTrue(!branch.has("oneOf"))
+        // 目录里的原始 schema 必须保持「只写 required」的紧凑写法。
+        assertEquals(1, sourceParameters.getJSONArray("oneOf").getJSONObject(0).length())
+    }
+
+    @Test
     fun completeAccumulatesChunkedToolCalls() {
         val body = buildString {
             append(sseChunk(JSONObject().put("reasoning_content", "需要调用工具。")))

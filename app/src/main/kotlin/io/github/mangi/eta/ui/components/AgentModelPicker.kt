@@ -88,7 +88,10 @@ internal fun AgentModelPickerButton(
     // 每次打开面板换一个 key，搜索词、筛选与滚动位置都从头开始。
     var sheetSession by remember { mutableIntStateOf(0) }
     val selected = state.selectedModel
-    val enabled = !isStreaming && !state.isChanging && state.providerGroups.isNotEmpty()
+    // 换模型期间只挡点击、不把整个胶囊切成禁用态：否则每次切换都会先变灰再变亮，视觉上闪一下。
+    val enabled = !isStreaming && state.providerGroups.isNotEmpty()
+    // 写入未落定时忽略点击，避免连点重复提交。
+    val canTriggerPicker = enabled && !state.isChanging
     LaunchedEffect(enabled) {
         if (!enabled) {
             showPopup = false
@@ -108,11 +111,13 @@ internal fun AgentModelPickerButton(
     Box(modifier = modifier) {
         IconButton(
             onClick = {
-                if (state.modelCount <= ModelPopupLimit) {
-                    showPopup = true
-                } else {
-                    sheetSession += 1
-                    showSheet = true
+                if (canTriggerPicker) {
+                    if (state.modelCount <= ModelPopupLimit) {
+                        showPopup = true
+                    } else {
+                        sheetSession += 1
+                        showSheet = true
+                    }
                 }
             },
             enabled = enabled,

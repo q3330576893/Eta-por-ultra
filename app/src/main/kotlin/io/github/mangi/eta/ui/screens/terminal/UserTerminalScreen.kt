@@ -60,9 +60,14 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.LinuxLaunchDiagnostics
+import io.github.mangi.eta.agent.terminal.TerminalEnvironment
+import io.github.mangi.eta.agent.terminal.TerminalEnvironmentIssue
 import io.github.mangi.eta.agent.terminal.TerminalScrollToBottomButton
+import io.github.mangi.eta.agent.terminal.diagnose
 import io.github.mangi.eta.agent.terminal.isLinux
+import io.github.mangi.eta.agent.terminal.message
 import io.github.mangi.eta.agent.terminal.rememberTerminalAutoFollow
 import io.github.mangi.eta.ui.app.TerminalBlockUi
 import io.github.mangi.eta.ui.app.UserTerminalStore
@@ -95,6 +100,7 @@ internal fun UserTerminalScreen(
     onOpenConsole: (() -> Unit)? = null,
 ) {
     val state by store.uiState.collectAsState()
+    val rootState by RootAccess.state.collectAsState()
     var input by remember { mutableStateOf("") }
     var showTasks by remember { mutableStateOf(false) }
     var showSessions by remember { mutableStateOf(false) }
@@ -129,12 +135,19 @@ internal fun UserTerminalScreen(
         input = ""
     }
 
-    // 启动/挂载失败时，Supervisor 会在输出或错误信息中留下受控标记；这里映射为可读提示。
-    val launchHintRes = remember(state.blocks, state.failMessage) {
-        LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
-            ?: state.blocks.lastOrNull()?.let { block ->
-                LinuxLaunchDiagnostics.readableHintResource(block.output)
-            }
+    // 会话打不开时没有任何命令块，只能从失败文本推断环境原因；命令块内的启动失败由 CommandBlock 自己标注。
+    val launchIssue = remember(state.failMessage, state.environment, state.linuxReady, rootState.isGranted) {
+        diagnoseTerminalEnvironmentFailure(
+            text = state.failMessage,
+            exitCode = null,
+            environment = state.environment,
+            linuxReady = state.linuxReady,
+            rootAvailable = rootState.isGranted,
+            allowPhraseEvidence = true,
+        )
+    }
+    val launchHintRes = remember(launchIssue, state.failMessage) {
+        if (launchIssue != null) null else LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
     }
 
     Column(
@@ -169,12 +182,19 @@ internal fun UserTerminalScreen(
                 else -> BlockList(
                     blocks = state.blocks,
                     followTrigger = followTrigger,
+                    environment = state.environment,
+                    linuxReady = state.linuxReady,
+                    rootAvailable = rootState.isGranted,
                     onReinput = { input = it },
                 )
             }
         }
-        if (!showLinuxGuide && launchHintRes != null) {
-            LinuxLaunchDiagnosticHint(text = stringResource(launchHintRes))
+        if (!showLinuxGuide) {
+            val issueText = launchIssue?.message()
+            when {
+                issueText != null -> LinuxLaunchDiagnosticHint(text = issueText)
+                launchHintRes != null -> LinuxLaunchDiagnosticHint(text = stringResource(launchHintRes))
+            }
         }
         if (!showLinuxGuide) {
             InputPanel(
@@ -224,6 +244,9 @@ private const val BLOCK_BOTTOM_SENTINEL_KEY = "terminal-block-bottom-sentinel"
 private fun BlockList(
     blocks: List<TerminalBlockUi>,
     followTrigger: Int,
+    environment: TerminalEnvironment,
+    linuxReady: Boolean,
+    rootAvailable: Boolean,
     onReinput: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
@@ -253,7 +276,13 @@ private fun BlockList(
                 if (block.isSystem) {
                     SystemBlock(block)
                 } else {
-                    CommandBlock(block = block, onReinput = onReinput)
+                    CommandBlock(
+                        block = block,
+                        environment = environment,
+                        linuxReady = linuxReady,
+                        rootAvailable = rootAvailable,
+                        onReinput = onReinput,
+                    )
                 }
             }
             // 末尾 1.dp 哨兵与 14.dp 间距共同构成底部留白，并让高于整屏的单个输出块也能滚到块尾。
@@ -295,6 +324,9 @@ private fun LinuxLaunchDiagnosticHint(text: String) {
 @Composable
 private fun CommandBlock(
     block: TerminalBlockUi,
+    environment: TerminalEnvironment,
+    linuxReady: Boolean,
+    rootAvailable: Boolean,
     onReinput: (String) -> Unit,
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -303,6 +335,21 @@ private fun CommandBlock(
     val colors = MiuixTheme.colorScheme
     val exitCode = block.exitCode
     val failed = exitCode != null && exitCode != 0
+    // 只认受控启动标记：普通命令报错（含 exit 125/127、command not found）保持原始输出，不猜环境原因。
+    val launchIssue = remember(block.output, exitCode, environment, linuxReady, rootAvailable) {
+        if (!failed) {
+            null
+        } else {
+            diagnoseTerminalEnvironmentFailure(
+                text = block.output,
+                exitCode = exitCode,
+                environment = environment,
+                linuxReady = linuxReady,
+                rootAvailable = rootAvailable,
+                allowPhraseEvidence = false,
+            )
+        }
+    }
     Box {
         Column(
             modifier = Modifier
@@ -329,9 +376,12 @@ private fun CommandBlock(
                 color = colors.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            if (block.output.isNotEmpty()) {
+            if (block.output.isNotEmpty() || launchIssue != null) {
                 // 原始输出含 ANSI 序列；整段重解析保证流式截断的序列在下一次到达后恢复。
-                val parsedOutput = remember(block.output) { ansiToAnnotatedString(block.output) }
+                val parsedOutput = remember(block.output, launchIssue) {
+                    val raw = ansiToAnnotatedString(block.output)
+                    if (launchIssue == null) raw else withDiagnosticPrefix(raw, launchIssue.message())
+                }
                 Text(
                     text = parsedOutput,
                     style = MiuixTheme.textStyles.footnote1.copy(fontFamily = EtaMonospace),
@@ -351,6 +401,67 @@ private fun CommandBlock(
         )
     }
 }
+
+/**
+ * 把终端环境诊断结论顶到原始输出前面，作为错误块展示的第一行。
+ *
+ * 原始 stderr 原样保留在下一行（含 ANSI 颜色），既给出可执行的处置建议，又不丢排查细节。
+ */
+private fun withDiagnosticPrefix(raw: AnnotatedString, prefix: String): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(prefix) }
+    if (raw.isNotEmpty()) {
+        append("\n")
+        val offset = prefix.length + 1
+        append(raw.text)
+        raw.spanStyles.forEach { range -> addStyle(range.item, range.start + offset, range.end + offset) }
+    }
+}
+
+/**
+ * 把受控的终端环境启动失败收敛为 [TerminalEnvironmentIssue]，供界面用 [TerminalEnvironmentIssue.message] 顶替原始报错。
+ *
+ * 只在能确认是“终端环境启动失败”时介入：受控标记（Supervisor 写入 stderr 的 ETA_* 常量）始终算证据；
+ * [allowPhraseEvidence] 为 true 时额外接受控制器给环境失败专用的措辞（如“Linux 工具环境尚未安装”“Root 授权不可用”），
+ * 该模式只用于打开会话失败的文本，命令块只用标记匹配，避免把业务命令的报错误诊成环境问题。
+ */
+internal fun diagnoseTerminalEnvironmentFailure(
+    text: String?,
+    exitCode: Int?,
+    environment: TerminalEnvironment,
+    linuxReady: Boolean,
+    rootAvailable: Boolean,
+    allowPhraseEvidence: Boolean,
+): TerminalEnvironmentIssue? {
+    if (text.isNullOrBlank()) return null
+    val markerHit = ENVIRONMENT_FAILURE_MARKERS.any { text.contains(it, ignoreCase = true) }
+    val phraseHit = allowPhraseEvidence && ENVIRONMENT_FAILURE_PHRASES.any { text.contains(it, ignoreCase = true) }
+    if (!markerHit && !phraseHit) return null
+    // Linux 就绪态只对 Linux 会话成立；Android 会话按“已就绪”传入，避免被误判成 Linux 工具环境未安装。
+    return diagnose(
+        stderr = text,
+        exitCode = exitCode,
+        linuxReady = !environment.isLinux || linuxReady,
+        rootAvailable = rootAvailable,
+    )
+}
+
+/** Supervisor 写入 stderr 的启动失败标记；命中即说明失败发生在环境准备阶段。 */
+private val ENVIRONMENT_FAILURE_MARKERS = listOf(
+    LinuxLaunchDiagnostics.MOUNT_FAILED_PREFIX,
+    LinuxLaunchDiagnostics.BUSYBOX_MISSING_MARKER,
+    LinuxLaunchDiagnostics.ENVIRONMENT_NOT_READY_MARKER,
+    LinuxLaunchDiagnostics.PROOT_UNAVAILABLE_MARKER,
+)
+
+/** 控制器专用于环境失败的措辞，只在打开会话失败的文本上作为补充证据。 */
+private val ENVIRONMENT_FAILURE_PHRASES = listOf(
+    "尚未安装",
+    "未就绪",
+    "root 授权",
+    "root required",
+    "需要 root",
+    "需要root",
+)
 
 @Composable
 private fun BlockFooter(block: TerminalBlockUi, failed: Boolean) {
