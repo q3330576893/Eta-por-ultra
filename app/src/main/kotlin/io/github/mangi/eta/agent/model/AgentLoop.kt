@@ -19,6 +19,14 @@ import org.json.JSONObject
 private const val MAX_OBSERVATION_IMAGE_BYTES = AgentObservationImageBudget.DEFAULT_BYTES
 
 /**
+ * 单次 run 里「上下文超限 → 强制压缩 → 重发」的恢复次数上限。
+ *
+ * 只兜上游已经拒绝的那一次请求：压一次还不够再压一次，两次仍超限说明摘要本身也塞不进
+ * 窗口，继续循环只会空烧请求，此时把原始超限原因如实抛给用户。
+ */
+private const val MAX_OVERFLOW_RECOVERIES = 2
+
+/**
  * 单次 Agent run 的纯编排循环。
  *
  * 一次 assistant 响应及其完整工具批次构成一个 turn；
@@ -127,6 +135,8 @@ internal class AgentLoop(
     fun run(): Result {
         var round = 1
         var precedingTools: JSONArray? = null
+        // 上下文窗口被撑爆的自动恢复次数：压缩成功就重发同一回合，不让用户手点「继续」。
+        var overflowRecoveries = 0
 
         while (true) {
             runController.throwIfCancelled()
@@ -160,8 +170,11 @@ internal class AgentLoop(
             )
             var roundInputTokens: Int? = null
             val reasoningLengthBeforeRound = accumulatedReasoning.length
-            val completedRound = try {
-                modelRetry.complete(
+            var completedRound: AgentModelRetry.Result? = null
+            // 托管工具一旦在服务端启动，重放同一回合会重复其副作用，因此这种回合只能如实失败。
+            var hostedToolStartedThisRound = false
+            try {
+                completedRound = modelRetry.complete(
                     initialRound = round,
                     initialRequest = ProviderRequest(config, requestMessages, roundTools, sessionId, purpose),
                     provider = provider,
@@ -179,6 +192,7 @@ internal class AgentLoop(
                         onEvent(forwarded)
                     },
                     onProviderEvent = { attemptRound, providerEvent ->
+                        if (providerEvent is ProviderEvent.HostedToolStarted) hostedToolStartedThisRound = true
                         if (!purpose.allowsTools && (providerEvent is ProviderEvent.HostedToolStarted ||
                                 providerEvent is ProviderEvent.SearchSuggestions ||
                                 providerEvent is ProviderEvent.BlockStart && providerEvent.kind == AssistantBlockKind.TOOL_CALL)) {
@@ -199,15 +213,30 @@ internal class AgentLoop(
                     rejectContentFilter(response.response)
                     if (purpose == ProviderRequestPurpose.CHAT) validateChatResponse(response.response)
                 }
+            } catch (failure: AgentModelFailure) {
+                // 上游已经明确「上下文超限」时，直接把历史压掉再重发，不要把选择权丢给用户。
+                if (failure.code != AgentModelFailure.CONTEXT_OVERFLOW ||
+                    overflowRecoveries >= MAX_OVERFLOW_RECOVERIES ||
+                    hostedToolStartedThisRound ||
+                    !config.autoCompactionEnabled
+                ) {
+                    throw failure
+                }
+                overflowRecoveries++
+                onEvent(AgentEvent.ContextCompaction(operationId, "recovering", null, reasonCode = "CONTEXT_OVERFLOW"))
+                // 压缩本身失败时仍要报原始的超限原因，不能让用户看到一句无关的摘要错误。
+                if (runCatching { context.compact(force = true) }.isFailure) throw failure
+                continue
             } finally {
                 // 同一回合的重试仍需原始观察；整个回合结束后才移除截图。
                 discardPendingToolImageMessage()
             }
+            val roundResult = completedRound ?: continue
             context.observeInputTokens(roundInputTokens)
-            round = completedRound.round
+            round = roundResult.round
             // 这次是靠丢图才发出去的：说明接口的请求体上限比当前预算低，后续按更小的预算裁剪。
-            if (completedRound.imagesStrippedForSize) observationImageBudget.tighten()
-            val providerResponse = completedRound.response
+            if (roundResult.imagesStrippedForSize) observationImageBudget.tighten()
+            val providerResponse = roundResult.response
 
             runController.throwIfCancelled()
             val assistantMessage = providerResponse.assistantMessage
