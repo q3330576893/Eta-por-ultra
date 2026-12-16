@@ -61,6 +61,9 @@ internal class AgentRunMessageProjector(
                 id = id, code = SystemNoticeCode.ContextCompaction, detail = event.displayMessage,
                 contextTokens = event.tokensAfter,
                 summaryText = event.summaryText ?: previous?.summaryText,
+                // 对齐上游 v4.5.0：保留压缩前 token 量与覆盖轮次，供摘要面板元信息行展示。
+                tokensBefore = event.tokensBefore ?: previous?.tokensBefore,
+                coveredUserTurns = event.coveredUserTurns.takeIf { it > 0 } ?: previous?.coveredUserTurns,
                 running = event.phase == AgentEvent.ContextCompaction.PHASE_STARTED,
             )
         }

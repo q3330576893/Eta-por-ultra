@@ -146,6 +146,9 @@ import io.github.mangi.eta.ui.voice.SpeechRecognitionScreen
 import io.github.mangi.eta.ui.voice.SpeechSettingsScreen
 import io.github.mangi.eta.ui.voice.SpeechSynthesisScreen
 import io.github.mangi.eta.data.update.AppUpdateManager
+import io.github.mangi.eta.data.model.Project
+import io.github.mangi.eta.ui.state.TerminalProjectTarget
+import io.github.mangi.eta.ui.screens.projects.ProjectEditorSheet
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -250,8 +253,16 @@ fun AgentAppRoot(
             onSpeechSettingsOpened()
         }
     }
+    // 进入终端时要定位的项目目录；token 变化即应用一次，避免同一项目重复触发会话重建。
+    var terminalProjectTarget by remember { mutableStateOf<TerminalProjectTarget?>(null) }
+    var terminalProjectToken by remember { mutableIntStateOf(0) }
+    // 项目编辑器：非 null 时弹出，null 表示关闭。
+    var projectEditorRequest by remember { mutableStateOf<ProjectEditorRequest?>(null) }
     LaunchedEffect(openTerminal) {
         if (openTerminal) {
+            // 通知/外部入口没有项目上下文；下一次进入终端时按默认工作区新建会话。
+            terminalProjectTarget = null
+            terminalProjectToken += 1
             if (backStack.lastOrNull() != AppRoute.Terminal) backStack.add(AppRoute.Terminal)
             onTerminalOpened()
         }
@@ -272,6 +283,12 @@ fun AgentAppRoot(
     var navigationResetKey by rememberSaveable { mutableIntStateOf(0) }
     val appViewModel = viewModel<AgentAppViewModel>()
     val agentState = appViewModel.state
+
+    LaunchedEffect(terminalProjectToken) {
+        if (terminalProjectToken == 0) return@LaunchedEffect
+        appViewModel.terminalStore.focusProject(terminalProjectTarget)
+        appViewModel.consoleStore.focusProject(terminalProjectTarget)
+    }
     // 会话快照还在后台读：先只画底色，等它落地再挂整棵界面树，
     // 否则「空列表 → 真实列表」会闪一帧，且各入口会在错误状态上抢跑。
     if (!agentState.conversationsReady) {
@@ -457,6 +474,16 @@ fun AgentAppRoot(
         navigator.push(route)
     }
 
+    /**
+     * 从项目或项目内会话进入终端：新会话在对应环境的项目目录启动，
+     * 已有该项目的存活会话则直接切过去。project 为 null 时按默认工作区打开。
+     */
+    fun openTerminal(project: Project?) {
+        terminalProjectTarget = project?.let { TerminalProjectTarget.of(context, it) }
+        terminalProjectToken += 1
+        pushRoute(AppRoute.Terminal)
+    }
+
     fun openSettingsDestination(destination: SettingsDestination) {
         focusManager.clearFocus()
         settingsNavigation.request(destination)
@@ -495,6 +522,12 @@ fun AgentAppRoot(
         conversationPaneOpen = false
         conversationNavigatorOpen = false
     }
+
+    /** 当前会话所属项目；没有归属或项目已删除时返回 null。 */
+    fun selectedProject(): Project? =
+        agentState.selectedConversationIdOrNull
+            ?.let(agentState::projectOf)
+            ?.let { projectId -> agentState.conversationProjects.firstOrNull { it.id == projectId } }
 
     fun openAccessibilitySettings() {
         focusManager.clearFocus()
@@ -557,7 +590,7 @@ fun AgentAppRoot(
             onSearchConversations = { query -> agentState.updateSearchQuery(query) },
             onNewConversation = { createConversation() },
             onNewConversationInCategory = { categoryId -> createConversationInCategory(categoryId) },
-            onOpenTerminal = { pushRoute(AppRoute.Terminal) },
+            onOpenTerminal = { openTerminal(selectedProject()) },
             onOpenBrowser = { pushRoute(AppRoute.Browser) },
             onOpenBranchGraph = { conversationModelsOpen = true },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
@@ -619,6 +652,11 @@ fun AgentAppRoot(
                 agentState.setConversationCategory(conversation.id, categoryId)
             },
             onSelectProjectFilter = { projectId -> agentState.selectProjectFilter(projectId) },
+            onManageProjects = { projectId ->
+                projectEditorRequest = ProjectEditorRequest(
+                    editingProject = projectId?.let { id -> agentState.conversationProjects.firstOrNull { it.id == id } },
+                )
+            },
             onMoveToProject = { conversation -> projectMoveTarget = conversation },
         ) { padding ->
             Box(
@@ -1735,6 +1773,35 @@ fun AgentAppRoot(
         )
     }
 
+    // 项目编辑器：新建或改绑工作目录；保存后侧栏项目标签与终端 cwd 立即生效。
+    val activeProjectEditor = projectEditorRequest
+    ProjectEditorSheet(
+        show = activeProjectEditor != null,
+        editingProject = activeProjectEditor?.editingProject,
+        onDismiss = { projectEditorRequest = null },
+        onSave = { draft ->
+            val editing = activeProjectEditor?.editingProject
+            projectEditorRequest = null
+            if (editing == null) {
+                agentState.createProject(
+                    name = draft.name,
+                    workingDirKind = draft.workingDirKind,
+                    workingDirPath = draft.workingDirPath,
+                    createDirIfMissing = draft.createDirIfMissing,
+                )
+            } else {
+                agentState.updateProject(
+                    editing.copy(
+                        name = draft.name,
+                        workingDirKind = draft.workingDirKind,
+                        workingDirPath = draft.workingDirPath,
+                    ),
+                    createDirIfMissing = draft.createDirIfMissing,
+                )
+            }
+        },
+    )
+
     // 崩溃自救恢复弹窗：上次崩溃未读时提示，可复制/分享诊断包，或忽略。
     val activeCrash = unreadCrash ?: retainedCrash
     val crashShareLabel = stringResource(R.string.crash_action_share)
@@ -1805,6 +1872,10 @@ fun AgentAppRoot(
         }
     }
 }
+
+private data class ProjectEditorRequest(
+    val editingProject: Project?,
+)
 
 private data class MessageMutationTarget(
     val messageId: String,

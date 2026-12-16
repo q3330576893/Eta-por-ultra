@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.app
 
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
+import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
@@ -113,7 +114,11 @@ internal object ConversationMarkdownExporter {
 
         is ToolActivityMessageUi -> buildList {
             add(labels.toolLineFormat.format(toolName, labels.toolStatus(status)))
-            command?.takeIf { it.isNotBlank() }?.let(::add)
+            // 文件活动工具把结构化载荷放在 command 里，导出时还原成可读 diff，原始 JSON 不落盘。
+            command?.takeIf { it.isNotBlank() }?.let { raw ->
+                val formatted = FileActivityPayload.decode(raw)?.toMarkdownBlock() ?: raw
+                if (formatted.isNotBlank()) add(formatted)
+            }
             argumentsSummary.takeIf { it.isNotBlank() }
                 ?.let { add(labels.argumentsFormat.format(it)) }
             resultSummary?.takeIf { it.isNotBlank() }

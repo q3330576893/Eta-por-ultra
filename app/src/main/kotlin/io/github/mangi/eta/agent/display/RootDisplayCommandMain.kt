@@ -20,6 +20,7 @@ import android.os.PowerManager
 import android.os.Process
 import android.os.SystemClock
 import android.util.Base64
+import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayTaskMover
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
 import org.json.JSONObject
@@ -45,6 +46,12 @@ internal object RootDisplayCommandMain {
     /** 当前 display id 与 Eta 自身包名：finally 清理里面的任务时要用。 */
     private var activeDisplayId = 0
     private var selfPackage = ""
+
+    /**
+     * 已主动交还给物理主屏的 RootTask：收尾清理必须跳过它们，
+     * 否则任务刚被用户「交到主屏」就被 removeTask 抹掉。
+     */
+    private val handedOffTaskIds = mutableSetOf<Int>()
     // 帧回调线程读取的画布尺寸快照：切尺寸只在帧线程上发生，这里保证跨线程可见。
     @Volatile private var renderWidth = 0
     @Volatile private var renderHeight = 0
@@ -633,6 +640,21 @@ internal object RootDisplayCommandMain {
                             switchTask(id, taskId)
                             JSONObject().put("ok", true).put("displayId", id)
                         }
+                        // 灵屏 → 物理主屏无缝手交：把当前顶层 RootTask 重挂到 DEFAULT_DISPLAY。
+                        // 只在 UID 0 helper 内跑，moveRootTaskToDisplay 是隐藏接口。
+                        "move_task_to_main" -> {
+                            val moveResult = VirtualDisplayTaskMover.moveVirtualTaskToMainDisplay(
+                                atmService = VirtualDisplayTaskMover.resolveActivityTaskManager(),
+                                virtualDisplayId = id,
+                                expectedPackage = request.optString("package"),
+                                focusAfterMove = true,
+                            )
+                            if (moveResult.ok && moveResult.taskId > 0) {
+                                handedOffTaskIds += moveResult.taskId
+                                hlog("handoff task " + moveResult.taskId + " -> main display")
+                            }
+                            moveResult.toJson()
+                        }
                         "observe" -> run {
                             frameStore.lastDemandAt = SystemClock.elapsedRealtime()
                             frameStore.frame
@@ -1037,7 +1059,9 @@ internal object RootDisplayCommandMain {
      */
     private fun finishTasksOnDisplay(displayId: Int, selfPackage: String) {
         val taskIds = runCatching {
-            runningTasks().filter { taskDisplayId(it) == displayId }.map { it.taskId }
+            runningTasks()
+                .filter { taskDisplayId(it) == displayId && it.taskId !in handedOffTaskIds }
+                .map { it.taskId }
         }.getOrDefault(emptyList())
         if (taskIds.isEmpty()) return
         runCatching {

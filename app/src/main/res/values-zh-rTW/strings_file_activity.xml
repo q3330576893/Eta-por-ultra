@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 檔案活動卡片標題 -->
+    <string name="file_activity_title_edit">編輯 %1$s</string>
+    <string name="file_activity_title_write">寫入 %1$s</string>
+    <string name="file_activity_title_append">追加 %1$s</string>
+    <string name="file_activity_title_read">讀取 %1$s</string>
+    <string name="file_activity_title_grep">搜尋 \"%1$s\"</string>
+    <string name="file_activity_title_glob">尋找 %1$s</string>
+    <string name="file_activity_title_list">列出 %1$s</string>
+    <string name="file_activity_title_stat">檢視 %1$s</string>
+
+    <!-- 摺疊行右側徽標與副標題 -->
+    <plurals name="file_activity_badge_lines">
+        <item quantity="other">%1$d 行</item>
+    </plurals>
+    <plurals name="file_activity_badge_matches">
+        <item quantity="other">%1$d 處</item>
+    </plurals>
+    <plurals name="file_activity_badge_files">
+        <item quantity="other">%1$d 個</item>
+    </plurals>
+    <plurals name="file_activity_badge_items">
+        <item quantity="other">%1$d 項</item>
+    </plurals>
+    <plurals name="file_activity_replacements">
+        <item quantity="other">%1$d 處替換</item>
+    </plurals>
+    <plurals name="file_activity_matched_files">
+        <item quantity="other">命中 %1$d 個檔案</item>
+    </plurals>
+
+    <!-- 內聯卡片底部展開入口 -->
+    <string name="file_activity_open_full_diff">檢視完整 Diff</string>
+    <string name="file_activity_open_full_content">檢視完整內容</string>
+    <string name="file_activity_open_all_matches">檢視全部符合</string>
+    <string name="file_activity_open_all_items">檢視全部項目</string>
+    <plurals name="file_activity_fold_lines">
+        <item quantity="other">省略 %1$d 行</item>
+    </plurals>
+    <plurals name="file_activity_fold_matches">
+        <item quantity="other">省略 %1$d 處符合</item>
+    </plurals>
+    <plurals name="file_activity_fold_items">
+        <item quantity="other">省略 %1$d 項</item>
+    </plurals>
+
+    <!-- 完整內容抽屜 -->
+    <string name="file_activity_wrap_on">自動換行</string>
+    <string name="file_activity_wrap_off">橫向捲動</string>
+    <string name="file_activity_truncated_notice">內容較長，僅保留頭尾摘要片段</string>
+    <string name="file_activity_meta_path">路徑</string>
+    <string name="file_activity_meta_kind">類型</string>
+    <string name="file_activity_meta_size">大小</string>
+    <string name="file_activity_meta_env">環境</string>
+    <string name="file_activity_kind_file">檔案</string>
+    <string name="file_activity_copy_content">複製內容</string>
+
+    <!-- 終端退出碼與檔案/搜尋結果通用提示 -->
+    <string name="terminal_exit_code_badge">結束 %1$d</string>
+    <string name="trace_res_truncated">已截斷</string>
+    <string name="trace_res_no_matches">未找到符合內容</string>
+    <string name="trace_list_separator">"、"</string>
+    <string name="trace_file_no_files">未找到符合的檔案</string>
+    <string name="trace_file_dir_empty">目錄為空</string>
+    <string name="trace_file_kind_dir">目錄</string>
+    <string name="trace_file_kind_symlink">符號連結</string>
+    <string name="trace_file_kind_other">其他檔案類型</string>
+</resources>

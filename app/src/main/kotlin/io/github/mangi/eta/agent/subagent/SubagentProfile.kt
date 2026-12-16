@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.context.PersonalSearchTools
 import io.github.mangi.eta.agent.model.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.AgentPhoneToolCatalog
 import io.github.mangi.eta.agent.model.AgentTerminalToolCatalog
+import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -35,9 +36,16 @@ internal data class SubagentProfile(
         for (index in 0 until allTools.length()) {
             val item = allTools.optJSONObject(index) ?: continue
             val toolName = item.optJSONObject("function")?.optString("name").orEmpty()
-            if (isToolAllowed(toolName)) {
-                filtered.put(JSONObject(item.toString()))
+            if (toolName.isBlank()) continue
+            if (AgentConsolidatedTools.find(toolName) == null) {
+                if (isToolAllowed(toolName)) filtered.put(JSONObject(item.toString()))
+                continue
             }
+            // 归并工具必须按子动作收窄：整条丢弃会让只读 Subagent 连查询能力都失去，
+            // 整条放行又会让它通过写子动作绕过白名单。
+            AgentConsolidatedTools.filterTool(item) { member ->
+                isMemberAllowed(toolName, member.legacyName)
+            }?.let { narrowed -> filtered.put(narrowed) }
         }
     }
 
@@ -50,17 +58,53 @@ internal data class SubagentProfile(
         // screen 这类专用 Subagent 可以使用屏幕/灵屏工具，并可把成功流程沉淀成技能。
         if (allowScreenTools && (toolName in GUI_TOOLS || toolName == "skills_manage")) return true
         if (!allowScreenTools && toolName in GUI_TOOLS) return false
+        // 归并工具名本身不在任何白名单里，只要有任意子动作可用就保留（具体子动作由 isToolAllowed(name, args) 再判）。
+        AgentConsolidatedTools.find(toolName)?.let { spec ->
+            return spec.members.any { isMemberAllowed(spec.name, it.legacyName) }
+        }
         val customAllowlist = explicitTools
         if (customAllowlist != null) {
             if ("*" in customAllowlist) return true
             return toolName in customAllowlist ||
-                ("personal_data" in customAllowlist && (toolName in PersonalSearchTools.names || toolName in AgentPhoneToolCatalog.reads))
+                ("personal_data" in customAllowlist && isPersonalDataLegacyTool(toolName))
         }
-        if (toolName in READ_ONLY_TOOLS || toolName in PersonalSearchTools.names || toolName in AgentPhoneToolCatalog.reads) {
-            return true
+        return isLegacyToolAllowedWithoutAllowlist(toolName)
+    }
+
+    /** 带参数的判定：归并工具按 selector 还原成真实子动作后再比对白名单，避免越权调用写子动作。 */
+    fun isToolAllowed(toolName: String, argumentsJson: String): Boolean {
+        if (toolName.isBlank() || toolName in disallowedTools) return false
+        val spec = AgentConsolidatedTools.find(toolName) ?: return isToolAllowed(toolName)
+        val legacyName = AgentConsolidatedTools.resolveName(toolName, argumentsJson) ?: return false
+        return isMemberAllowed(spec.name, legacyName)
+    }
+
+    /** 归并工具子动作是否可用，语义与 [isToolAllowed] 的旧工具分支保持一致。 */
+    private fun isMemberAllowed(consolidatedName: String, legacyName: String): Boolean {
+        if (legacyName.isBlank() || legacyName in RECURSION_TOOLS || legacyName in ALWAYS_FORBIDDEN ||
+            legacyName in disallowedTools
+        ) {
+            return false
         }
+        if (allowScreenTools && (legacyName in GUI_TOOLS || legacyName == "skills_manage")) return true
+        if (!allowScreenTools && legacyName in GUI_TOOLS) return false
+        val customAllowlist = explicitTools
+        if (customAllowlist != null) {
+            if (consolidatedName in customAllowlist || legacyName in customAllowlist) return true
+            if ("personal_data" in customAllowlist && isPersonalDataLegacyTool(legacyName)) return true
+            if ("*" in customAllowlist) return true
+            return false
+        }
+        return isLegacyToolAllowedWithoutAllowlist(legacyName)
+    }
+
+    private fun isPersonalDataLegacyTool(legacyName: String): Boolean =
+        legacyName in PersonalSearchTools.names || legacyName in AgentPhoneToolCatalog.reads
+
+    private fun isLegacyToolAllowedWithoutAllowlist(legacyName: String): Boolean {
+        if (legacyName in READ_ONLY_TOOLS || isPersonalDataLegacyTool(legacyName)) return true
         if (!allowWriteFilesAndTerminal) return false
-        return toolName in CODER_EXTRA_TOOLS || toolName.startsWith("mcp_")
+        return legacyName in CODER_EXTRA_TOOLS || legacyName.startsWith("mcp_")
     }
 
     companion object {

@@ -129,6 +129,8 @@ internal fun AgentAppShell(
     onBatchDelete: (List<ConversationSummaryUi>) -> Unit,
     /** 侧栏项目筛选：null 回到「全部」。 */
     onSelectProjectFilter: (String?) -> Unit = {},
+    /** 打开项目编辑器（项目 id 或 null 新建）；null 表示不提供入口。 */
+    onManageProjects: ((String?) -> Unit)? = null,
     /** 会话菜单「移动到项目」。 */
     onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     onOpenTools: () -> Unit,
@@ -275,6 +277,7 @@ internal fun AgentAppShell(
                 onConversationArchive = onConversationArchive,
                 onBatchDelete = onBatchDelete,
                 onSelectProjectFilter = onSelectProjectFilter,
+                onManageProjects = onManageProjects,
                 onMoveToProject = onMoveToProject,
                 onOpenSettings = onOpenSettings,
                 onOpenRootSettings = onOpenRootSettings,

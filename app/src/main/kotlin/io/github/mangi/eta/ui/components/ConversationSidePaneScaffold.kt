@@ -93,6 +93,8 @@ fun ConversationSidePaneScaffold(
     onBatchDelete: (List<ConversationSummaryUi>) -> Unit,
     /** 项目筛选：null 表示「全部」。 */
     onSelectProjectFilter: (String?) -> Unit = {},
+    /** 打开项目编辑器（项目 id 或 null 新建）；null 表示不提供入口。 */
+    onManageProjects: ((String?) -> Unit)? = null,
     /** 会话右键菜单「移动到项目」。 */
     onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     onOpenSettings: () -> Unit,
@@ -293,6 +295,7 @@ fun ConversationSidePaneScaffold(
                         onMoveToCategory = onMoveToCategory,
                         onDropConversationToCategory = onDropConversationToCategory,
                         onSelectProjectFilter = onSelectProjectFilter,
+                        onManageProjects = onManageProjects,
                         onMoveToProject = onMoveToProject,
                         onConversationExport = onConversationExport,
                         onConversationDelete = onConversationDelete,

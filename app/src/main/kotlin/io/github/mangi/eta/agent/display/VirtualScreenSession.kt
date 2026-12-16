@@ -879,14 +879,15 @@ internal object VirtualScreenSession {
                     current.width = nextWidth
                     current.height = nextHeight
                 }
-                if (action in setOf("observe", "probe", "launch", "switch_task")) {
+                if (action in setOf("observe", "probe", "launch", "switch_task", "move_task_to_main")) {
                     current.viewer.update { state -> state.copy(display = state.display?.let { info ->
                         info.copy(
                             width = current.width,
                             height = current.height,
                             focusedPackage = when (action) {
                                 "probe" -> result.optString("packageName")
-                                "launch", "switch_task" -> ""
+                                // 任务被交还主屏后，灵屏里没有前台应用了。
+                                "launch", "switch_task", "move_task_to_main" -> ""
                                 else -> info.focusedPackage
                             },
                         )
@@ -1034,6 +1035,30 @@ internal object VirtualScreenSession {
         val current = sessions.values.firstOrNull { it.id == sessionId } ?: return@synchronized failure("STALE_VIRTUAL_SCREEN")
         execute(context, current.owner, JSONObject().put("action", "launch").put("component", component)).also { result ->
             recordOperation(current.owner, null, "launch", JSONObject(result.content).optBoolean("ok"), manual = true)
+        }
+    }
+
+    /**
+     * 灵屏 → 物理主屏无缝手交：把当前顶层任务原样搬回 DEFAULT_DISPLAY（不重启应用、不丢状态）。
+     *
+     * 与 [launchForViewer] 方向相反：这里是「离开隔离环境」的用户显式动作，
+     * 因此允许迁移任务；helper 侧用 moveRootTaskToDisplay 完成，失败原样回传错误码。
+     */
+    fun moveTaskToMainForViewer(context: Context, sessionId: String): AgentModelClient.ToolResult = synchronized(lock) {
+        val current = sessions.values.firstOrNull { it.id == sessionId } ?: return@synchronized failure("STALE_VIRTUAL_SCREEN")
+        val focused = current.viewer.value.display?.focusedPackage.orEmpty()
+        execute(
+            context,
+            current.owner,
+            JSONObject().put("action", "move_task_to_main").put("package", focused),
+        ).also { result ->
+            recordOperation(
+                current.owner,
+                null,
+                "move_task_to_main",
+                JSONObject(result.content).optBoolean("ok"),
+                manual = true,
+            )
         }
     }
 

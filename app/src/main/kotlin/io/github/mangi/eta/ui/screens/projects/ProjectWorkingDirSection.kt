@@ -405,7 +405,7 @@ private fun addSharedFolder(context: Context, androidPath: String): String? {
         return context.getString(R.string.shared_folders_error_limit, SharedFolderMounts.MAX_MOUNTS)
     }
     val mount = SharedFolderMount(
-        name = uniqueMountName(androidPath, existing),
+        name = SharedFolderMounts.uniqueName(androidPath, existing),
         sourcePath = androidPath,
     )
     return if (SharedFolderMounts.save(existing + mount)) {
@@ -413,15 +413,6 @@ private fun addSharedFolder(context: Context, androidPath: String): String? {
     } else {
         context.getString(R.string.shared_folders_error_save)
     }
-}
-
-/** 从源目录推导不冲突的挂载名：`docs`、`docs-2`、`docs-3` … */
-private fun uniqueMountName(sourcePath: String, existing: List<SharedFolderMount>): String {
-    val base = SharedFolderMounts.defaultName(sourcePath)
-    if (existing.none { it.name == base }) return base
-    var index = 2
-    while (existing.any { it.name == "$base-$index" }) index += 1
-    return "$base-$index"
 }
 
 @Composable

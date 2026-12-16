@@ -19,6 +19,8 @@ internal sealed interface AgentEvent {
         val reasonCode: String = "",
         /** 压缩完成时的摘要正文（已去掉机器头），仅用于界面回看，不进入模型上下文。 */
         val summaryText: String? = null,
+        /** 本次压缩覆盖的用户轮次数；0 表示旧版 Runtime 未上报。 */
+        val coveredUserTurns: Int = 0,
     ) : AgentEvent {
         val displayMessage: String get() = when (phase) {
             PHASE_STARTED -> RUNNING_DETAIL
@@ -26,7 +28,8 @@ internal sealed interface AgentEvent {
             else -> "上下文压缩失败，原始上下文已保留。"
         }
         override fun toLogLine(): String =
-            "context_compaction phase=${phase.toSafeLogToken()}, before=$tokensBefore, after=$tokensAfter, code=${reasonCode.toSafeLogToken()}"
+            "context_compaction phase=${phase.toSafeLogToken()}, before=$tokensBefore, after=$tokensAfter, " +
+                "code=${reasonCode.toSafeLogToken()}" + if (coveredUserTurns > 0) ", covered=$coveredUserTurns" else ""
 
         companion object {
             const val PHASE_STARTED = "started"

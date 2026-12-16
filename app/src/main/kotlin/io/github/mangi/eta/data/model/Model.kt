@@ -33,7 +33,8 @@ data class Model(
     val visionMetadataSource: ModelSource? = null,
 ) {
     val effectiveContextWindow: Int?
-        get() = contextWindowOverride
+        // 未显式覆盖时回退到模型自带上下文长度，避免目录/来源声明的窗口被忽略。
+        get() = contextWindowOverride ?: contextWindow
 
     val effectiveReasoning: Boolean?
         get() = reasoningOverride ?: reasoning

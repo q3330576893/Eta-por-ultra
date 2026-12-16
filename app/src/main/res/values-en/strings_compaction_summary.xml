@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Compaction summary sheet strings (upstream v4.5.0 parity). -->
+<resources>
+    <string name="compaction_summary_copy">Copy summary</string>
+    <string name="compaction_meta_tokens_before">%1$d tokens before</string>
+    <string name="compaction_meta_covered_turns">%1$d turns covered</string>
+</resources>

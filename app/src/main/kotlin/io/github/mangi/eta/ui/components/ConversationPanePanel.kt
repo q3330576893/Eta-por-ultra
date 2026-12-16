@@ -164,6 +164,8 @@ internal fun ConversationPanePanel(
     onMoveToCategory: (ConversationSummaryUi) -> Unit,
     /** 项目筛选：null 表示「全部会话」；项目分组移植自 eta-flat v4.4.0。 */
     onSelectProjectFilter: (String?) -> Unit = {},
+    /** 打开项目编辑器（参数是项目 id，null 表示新建）；null 表示不提供入口。 */
+    onManageProjects: ((String?) -> Unit)? = null,
     /** 把会话归入项目；null 表示移回独立对话。 */
     onMoveToProject: (ConversationSummaryUi) -> Unit = {},
     /** 拖放落点：第二个参数是目标分组 id，null 表示移出分组。未提供时回落到旧的弹窗选组。 */
@@ -352,6 +354,7 @@ internal fun ConversationPanePanel(
                         projects = state.projects,
                         selectedProjectId = state.selectedProjectId,
                         onSelect = onSelectProjectFilter,
+                        onManage = onManageProjects,
                     )
                 }
             }
@@ -728,8 +731,9 @@ private fun ProjectFilterRow(
     projects: List<Pair<String, String>>,
     selectedProjectId: String?,
     onSelect: (String?) -> Unit,
+    onManage: ((String?) -> Unit)? = null,
 ) {
-    if (projects.isEmpty()) return
+    if (projects.isEmpty() && onManage == null) return
     FlowRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -744,7 +748,15 @@ private fun ProjectFilterRow(
             PaneFilterChip(
                 label = name,
                 selected = selectedProjectId == id,
-                onClick = { onSelect(id) },
+                // 已选中的项目再点一次进入编辑：轻点只做筛选，避免多一个管理入口。
+                onClick = { if (selectedProjectId == id && onManage != null) onManage(id) else onSelect(id) },
+            )
+        }
+        if (onManage != null) {
+            PaneFilterChip(
+                label = stringResource(R.string.project_ui_project_create),
+                selected = false,
+                onClick = { onManage(null) },
             )
         }
     }

@@ -212,6 +212,10 @@ data class SystemNoticeMessageUi(
     val contextTokens: Int? = null,
     /** 上下文压缩的完整摘要正文：点开胶囊回看用，不参与模型上下文。 */
     val summaryText: String? = null,
+    /** 压缩前上下文 token 量；null 表示旧数据未上报，界面隐藏该元信息。 */
+    val tokensBefore: Int? = null,
+    /** 本次压缩覆盖的用户轮次数；null 表示旧数据未上报。 */
+    val coveredUserTurns: Int? = null,
     /** 仅运行期存在的进行中标记，不随消息持久化；恢复的历史通知始终视为已结束。 */
     val running: Boolean = false,
 ) : AgentChatMessageUi

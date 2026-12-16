@@ -51,8 +51,17 @@ import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
+import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentRunRegistry
+import io.github.mangi.eta.ui.components.chat.FileActivityInlineCard
+import io.github.mangi.eta.ui.components.chat.FileActivitySheet
+import io.github.mangi.eta.ui.components.chat.ToolRowBadgeUi
+import io.github.mangi.eta.ui.components.chat.ToolRowTrailingBadge
+import io.github.mangi.eta.ui.components.chat.extractTerminalExitCode
+import io.github.mangi.eta.ui.components.chat.extractTerminalFirstCommand
+import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
+import io.github.mangi.eta.ui.components.chat.terminalFailureDetailLine
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import kotlinx.coroutines.Dispatchers
@@ -158,6 +167,7 @@ internal fun ToolActivityRow(
         return
     }
     var expanded by rememberSaveable(message.id) { mutableStateOf(false) }
+    var showFileSheet by rememberSaveable(message.id) { mutableStateOf(false) }
     // 只有「当前浏览器」条目订阅实时会话快照，避免每个工具行都跟随快照重组。
     val browserSnapshot = if (showBrowserShortcut) {
         AgentBrowserSession.snapshots.collectAsState().value
@@ -165,7 +175,6 @@ internal fun ToolActivityRow(
         null
     }
     val failed = message.status == ToolActivityStatusUi.Failed
-    val title = message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
     val outcome = remember(message.status, message.resultSummary) { message.outcomeLine() }
     val browserLine = browserSnapshot?.let { snapshot ->
         when {
@@ -175,12 +184,54 @@ internal fun ToolActivityRow(
             else -> null
         }
     }
-    val subtitle = browserLine ?: outcome
+    val filePayload = remember(message.command) { FileActivityPayload.decode(message.command) }
+    val isEncodedFilePayload = remember(message.command) { FileActivityPayload.isEncoded(message.command) }
+    // rememberFileActivityRowPresentation 本身即 @Composable（内部含 remember），
+    // 这里直接条件调用即可，不要在非 @Composable 的 remember lambda 里调用 composable。
+    val filePresentation = if (filePayload == null) null else rememberFileActivityRowPresentation(
+        payload = filePayload,
+        argumentsSummary = message.argumentsSummary,
+        outcome = outcome,
+        running = running,
+        failed = failed,
+    )
+    val isTerminal = message.isTerminalTool()
+    val terminalFirstCmd = remember(isTerminal, message.command) {
+        if (isTerminal) extractTerminalFirstCommand(message.command) else null
+    }
+    val terminalExitCode = remember(isTerminal, failed, message.resultSummary) {
+        if (isTerminal && failed) extractTerminalExitCode(message.resultSummary) else null
+    }
+    val title = when {
+        filePresentation != null -> filePresentation.title
+        terminalFirstCmd != null -> toolDisplayName(message.toolName) +
+            (if (message.argumentsSummary.contains("Linux", ignoreCase = true)) " (Linux) · " else " · ") +
+            terminalFirstCmd
+        else -> message.argumentsSummary.ifBlank { toolDisplayName(message.toolName) }
+    }
+    val subtitle = when {
+        browserLine != null -> browserLine
+        filePresentation != null -> filePresentation.subtitle
+        terminalExitCode != null -> terminalFailureDetailLine(message.resultSummary)
+        else -> outcome
+    }
+    val trailingBadge = when {
+        filePresentation != null -> filePresentation.badge
+        terminalExitCode != null -> ToolRowBadgeUi.ErrorPill(
+            stringResource(R.string.terminal_exit_code_badge, terminalExitCode),
+        )
+        else -> null
+    }
     // 结果只有一行且已作为结论显示时，展开不会带来新信息，不提供展开入口。
     val resultDetail = message.resultSummary?.trim()?.takeIf { it.isNotEmpty() && it != outcome }
-    val hasDetail = !message.command.isNullOrBlank() ||
-        resultDetail != null ||
-        showBrowserShortcut
+    val hasDetail = when {
+        filePayload != null -> filePayload.hasExpandableBody ||
+            (failed && (!outcome.isNullOrBlank() || resultDetail != null)) ||
+            showBrowserShortcut
+        else -> (!message.command.isNullOrBlank() && !isEncodedFilePayload) ||
+            resultDetail != null ||
+            showBrowserShortcut
+    }
 
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
@@ -208,7 +259,7 @@ internal fun ToolActivityRow(
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = if (message.isTerminalTool() && browserLine == null) {
+                        style = if (isTerminal && browserLine == null) {
                             MiuixTheme.textStyles.footnote2.copy(fontFamily = FontFamily.Monospace)
                         } else {
                             MiuixTheme.textStyles.footnote2
@@ -223,6 +274,12 @@ internal fun ToolActivityRow(
                         modifier = Modifier.padding(top = if (showTitle) 1.dp else 0.dp),
                     )
                 }
+            }
+            if (trailingBadge != null) {
+                ToolRowTrailingBadge(
+                    badge = trailingBadge,
+                    modifier = Modifier.padding(start = 8.dp),
+                )
             }
             ToolElapsedLabel(
                 id = message.id,
@@ -241,13 +298,31 @@ internal fun ToolActivityRow(
         }
 
         AnimatedVisibility(visible = expanded) {
-            ToolActivityDetail(
-                message = message,
-                browserSnapshot = browserSnapshot,
-                showBrowserShortcut = showBrowserShortcut,
-                onOpenBrowser = onOpenBrowser,
-            )
+            if (filePayload != null) {
+                FileActivityInlineCard(
+                    payload = filePayload,
+                    failed = failed,
+                    failureSummary = resultDetail ?: outcome,
+                    onOpenFull = { showFileSheet = true },
+                    modifier = Modifier.padding(top = 2.dp, bottom = 8.dp, end = 4.dp),
+                )
+            } else {
+                ToolActivityDetail(
+                    message = message,
+                    browserSnapshot = browserSnapshot,
+                    showBrowserShortcut = showBrowserShortcut,
+                    onOpenBrowser = onOpenBrowser,
+                )
+            }
         }
+    }
+    if (filePayload != null && filePresentation != null) {
+        FileActivitySheet(
+            show = showFileSheet,
+            payload = filePayload,
+            title = filePresentation.sheetTitle,
+            onDismiss = { showFileSheet = false },
+        )
     }
 }
 
@@ -265,13 +340,26 @@ internal fun ToolGroupRow(
     val latest = group.calls.last()
     val title = toolDisplayName(group.toolName) + " · " +
         pluralStringResource(R.plurals.tool_group_calls, group.calls.size, group.calls.size)
+    val groupFileNames = remember(group.calls) {
+        group.calls.mapNotNull { call ->
+            FileActivityPayload.decode(call.command)
+                ?.let { payload -> payload.fileName.ifBlank { payload.query.takeIf(String::isNotBlank) } }
+        }.distinct()
+    }
     val subtitle = when {
-        running -> latest.argumentsSummary.takeIf(String::isNotBlank)
+        running -> FileActivityPayload.decode(latest.command)?.oneLineSummary()?.takeIf(String::isNotBlank)
+            ?: (if (latest.isTerminalTool()) extractTerminalFirstCommand(latest.command) else null)
+            ?: latest.argumentsSummary.takeIf(String::isNotBlank)
         group.failedCount > 0 -> pluralStringResource(
             R.plurals.work_summary_failed,
             group.failedCount,
             group.failedCount,
         )
+        groupFileNames.isNotEmpty() -> {
+            val separator = stringResource(R.string.trace_list_separator)
+            val head = groupFileNames.take(3).joinToString(separator)
+            if (groupFileNames.size > 3) "$head…" else head
+        }
         else -> null
     }
 
@@ -356,7 +444,7 @@ private fun ToolActivityDetail(
             .padding(top = 2.dp, bottom = 8.dp, end = 4.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (!message.command.isNullOrBlank()) {
+        if (!message.command.isNullOrBlank() && !FileActivityPayload.isEncoded(message.command)) {
             ToolCommandBlock(command = message.command, context = message.argumentsSummary)
         }
         val result = message.resultSummary?.takeIf(String::isNotBlank)
@@ -430,7 +518,7 @@ internal fun ToolElapsedLabel(
     )
 }
 
-private fun ToolActivityMessageUi.isTerminalTool(): Boolean =
+internal fun ToolActivityMessageUi.isTerminalTool(): Boolean =
     toolName in setOf("terminal", "terminal_job", "terminal_daemon", "run_command")
 
 @Composable

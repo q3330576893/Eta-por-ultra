@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 上下文壓縮摘要面板專屬文案（對齊上游 v4.5.0）。 -->
+<resources>
+    <string name="compaction_summary_copy">複製摘要</string>
+    <string name="compaction_meta_tokens_before">壓縮前 %1$d tokens</string>
+    <string name="compaction_meta_covered_turns">覆蓋 %1$d 輪對話</string>
+</resources>

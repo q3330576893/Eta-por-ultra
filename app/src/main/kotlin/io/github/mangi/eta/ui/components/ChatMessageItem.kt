@@ -335,6 +335,9 @@ internal fun ChatMessageItem(
                 onDelete = { onDeleteMessage(message.id) },
                 onRegenerate = { onRegenerateMessage(message.id) },
                 onRegenerateWithModel = onRegenerateWithModel?.let { callback -> { callback(message.id) } },
+                // 系统提示上的刷新是「再跑一次」，用重试文案而不是重新生成。
+                regenerateTooltip = stringResource(R.string.action_retry),
+                regenerateContentDescription = stringResource(R.string.action_retry),
                 showMessageTime = showMessageTime,
                 modifier = modifier,
             )
@@ -755,6 +758,8 @@ private fun ContextCompactionMarker(
         CompactionSummarySheet(
             show = showSummary,
             summaryText = summary,
+            tokensBefore = message.tokensBefore,
+            coveredUserTurns = message.coveredUserTurns,
             onDismiss = { showSummary = false },
         )
     }
@@ -827,6 +832,9 @@ private fun AgentMessageBlock(
     onDelete: () -> Unit,
     onRegenerate: () -> Unit,
     onRegenerateWithModel: (() -> Unit)? = null,
+    /** 覆盖刷新按钮的提示与无障碍文案：系统提示（中断/失败）是「重试」，不是「重新生成」。 */
+    regenerateTooltip: String? = null,
+    regenerateContentDescription: String? = null,
     onTranslate: suspend (text: String, targetLanguage: String) -> String = { _, _ -> "" },
     initialTranslationLanguage: String? = null,
     messageRating: Boolean? = null,
@@ -1083,10 +1091,14 @@ private fun AgentMessageBlock(
                             enabled = messageActionsEnabled,
                         )
                     }
-                    TooltipBox(text = stringResource(R.string.ui_regenerate_2e1905), enabled = messageActionsEnabled) {
+                    TooltipBox(
+                        text = regenerateTooltip ?: stringResource(R.string.ui_regenerate_2e1905),
+                        enabled = messageActionsEnabled,
+                    ) {
                         AnswerActionButton(
                             icon = Icons.Rounded.Refresh,
-                            contentDescription = stringResource(R.string.ui_regenerate_reply_84a7d9),
+                            contentDescription = regenerateContentDescription
+                                ?: stringResource(R.string.ui_regenerate_reply_84a7d9),
                             onClick = onRegenerate,
                             enabled = messageActionsEnabled,
                         )

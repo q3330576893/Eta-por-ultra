@@ -10,6 +10,7 @@ import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.agent.terminal.files.FileActivityPayload
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import java.util.concurrent.ConcurrentHashMap
 import org.json.JSONArray
@@ -251,7 +252,7 @@ internal class SubagentExecutor(
 
         val childToolExecutor = AgentModelClient.ToolExecutor { subCall ->
             childController.throwIfCancelled()
-            if (!profile.isToolAllowed(subCall.name)) {
+            if (!profile.isToolAllowed(subCall.name, subCall.argumentsJson)) {
                 AgentModelClient.ToolResult(
                     content = JSONObject()
                         .put("ok", false)
@@ -652,7 +653,12 @@ internal class SubagentExecutor(
                     finishRunningThinkingSteps()
                     val stepId = "tool-${event.round}-${event.toolCallId}"
                     val title = event.argsPreview.ifBlank { event.name }
-                    val detail = event.command?.trim().orEmpty().take(MAX_STEP_DETAIL_CHARS)
+                    // 文件活动工具把结构化载荷塞进 command，步骤详情只保留一行摘要，避免整段 JSON 进快照。
+                    val detail = event.command
+                        ?.let { raw -> FileActivityPayload.decode(raw)?.oneLineSummary() ?: raw }
+                        ?.trim()
+                        .orEmpty()
+                        .take(MAX_STEP_DETAIL_CHARS)
                     if (steps.none { it.id == stepId }) {
                         steps += SubagentStepSnapshot(
                             id = stepId,

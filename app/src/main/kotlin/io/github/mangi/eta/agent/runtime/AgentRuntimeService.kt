@@ -144,9 +144,13 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
                 AgentExecutionService.updateRunStatus(
                     this@AgentRuntimeService,
                     next.status.takeIf { runningSessionCount() > 0 },
+                    // 单会话时展示这一轮的提问摘要；并发时只报数量，避免标题被后来的 run 串台。
+                    taskTitle = if (runningSessionCount() <= 1) activeTaskTitle else "",
                 )
             }
     }
+    /** 当前后台运行的提问摘要，用于执行通知标题。 */
+    private var activeTaskTitle: String = ""
     private var hasExecutedForegroundTool = false
     /**
      * 结果卡片"回到 Eta"打开的会话：App 内发起的 run 带会话 ID；系统助手等外部入口
@@ -160,6 +164,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     @Volatile
     private var lastCompletedRunContext: CompletedRunContext? = null
     private val hideToken = Any()
+
+    /** 执行通知标题：普通对话用本轮提问摘要；压缩、重写等内部操作没有用户任务可展示。 */
+    private fun executionTaskTitle(request: AgentRuntimeWire.RunRequest): String =
+        if (request.operation != AgentRuntimeWire.OP_CHAT) "" else executionTaskSummary(request.prompt)
 
     override fun onCreate() {
         super.onCreate()
@@ -612,6 +620,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             return
         }
         sessions[request.runId] = session
+        activeTaskTitle = executionTaskTitle(request)
         supplementLedgers[request.runId] = session.supplements
         RunProgressNotifier.noteConcurrency(runningSessionCount())
         RunProgressNotifier.start(this)

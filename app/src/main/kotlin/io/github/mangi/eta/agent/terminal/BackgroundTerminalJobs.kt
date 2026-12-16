@@ -17,6 +17,10 @@ internal class BackgroundTerminalJobs(
     private val releaseLease: () -> Unit = {},
     private val onCompleted: (DetachedTask) -> Unit = {},
     private val completionNotificationsEnabled: () -> Boolean = { true },
+    /** 当前活动命令（含无法验证的 root 任务）变化后通知展示层，用于后台命令执行通知。 */
+    private val onActiveChanged: (List<DetachedTask>) -> Unit = {},
+    /** root 任务在 root 不可用时无法确认，仍视为运行但不应持有前台执行租约。 */
+    private val rootAvailable: () -> Boolean = { TerminalRuntime.rootAvailable },
 ) : AutoCloseable {
     private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "eta-background-commands").apply { isDaemon = true }
@@ -97,8 +101,10 @@ internal class BackgroundTerminalJobs(
     fun resume() {
         if (closed) return
         refresh()
-        if (supervisor.list().any { it.task.commandTask && it.task.completedAt == null } && lease()) monitor()
+        if (publishedActiveIds.isNotEmpty() && lease()) monitor()
     }
+
+    @Volatile private var publishedActiveIds: List<String> = emptyList()
 
     @Synchronized
     private fun refresh() {
@@ -118,7 +124,9 @@ internal class BackgroundTerminalJobs(
                 }
             }
             waitLock.withLock { changed.signalAll() }
-            if (tasks.none { it.running }) {
+            val active = tasks.filter { it.running && (it.task.identity != "root" || rootAvailable()) }.map { it.task }
+            publishActive(active)
+            if (active.isEmpty()) {
                 monitor?.cancel(false)
                 monitor = null
                 release()
@@ -126,6 +134,13 @@ internal class BackgroundTerminalJobs(
         } catch (failure: Exception) {
             logger.warn("Background command refresh failed: type=${failure.javaClass.simpleName}")
         }
+    }
+
+    private fun publishActive(tasks: List<DetachedTask>) {
+        val ids = tasks.map { it.id }
+        if (ids == publishedActiveIds) return
+        publishedActiveIds = ids
+        onActiveChanged(tasks)
     }
 
     private fun monitor() {
@@ -158,6 +173,7 @@ internal class BackgroundTerminalJobs(
         monitor = null
         executor.shutdownNow()
         release()
+        publishActive(emptyList())
         waitLock.withLock { changed.signalAll() }
     }
 

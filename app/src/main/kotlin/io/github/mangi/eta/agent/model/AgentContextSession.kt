@@ -101,7 +101,8 @@ internal class AgentContextSession(
             for (index in 0 until candidate.length()) messages.put(candidate.getJSONObject(index))
             inputTokens = null
             onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_COMPLETED, before,
-                summaryText = summaryTextOf(candidate)))
+                summaryText = summaryTextOf(candidate),
+                coveredUserTurns = coveredUserTurnsOf(candidate)))
         } catch (failure: Exception) {
             runController.throwIfCancelled()
             onEvent(AgentEvent.ContextCompaction(operation, "failed", before,
@@ -126,6 +127,19 @@ internal class AgentContextSession(
             if (body.isNotBlank()) return body
         }
         return null
+    }
+
+    /**
+     * 本次压缩折叠掉的用户轮次数：摘要消息上记录的 `_eta_compacted_users`。
+     * 0 表示旧版快照没有该字段，界面据此退化为不显示轮次元信息。
+     */
+    private fun coveredUserTurnsOf(candidate: JSONArray): Int {
+        for (index in 0 until candidate.length()) {
+            val message = candidate.optJSONObject(index) ?: continue
+            if (!message.optBoolean("_eta_context_summary")) continue
+            return message.optInt("_eta_compacted_users").coerceAtLeast(0)
+        }
+        return 0
     }
 
     private fun durableHistory(source: JSONArray): List<AgentModelClient.ConversationMessage> {

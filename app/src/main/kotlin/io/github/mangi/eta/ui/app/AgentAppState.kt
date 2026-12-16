@@ -2490,6 +2490,10 @@ internal class AgentAppState(
 
     fun projectOf(conversationId: String): String? = conversationProjectIds[conversationId]
 
+    /** 当前选中会话；供需要会话上下文的入口（如按项目打开终端）读取。 */
+    val selectedConversationIdOrNull: String?
+        get() = selectedConversationId
+
     /** 重读项目表与会话归属：迁移后、编辑后、批量移动后统一走这里。 */
     fun refreshProjects() {
         scope.launch(Dispatchers.IO) {
@@ -2514,12 +2518,20 @@ internal class AgentAppState(
         instructions: String = "",
         workingDirKind: ProjectWorkingDirKind = ProjectWorkingDirKind.NONE,
         workingDirPath: String? = null,
+        createDirIfMissing: Boolean = false,
     ) {
         val trimmed = name.trim()
         if (trimmed.isEmpty()) return
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val project = ProjectRepository.create(appContext, trimmed, instructions, workingDirKind, workingDirPath)
+                val project = ProjectRepository.create(
+                    context = appContext,
+                    name = trimmed,
+                    instructions = instructions,
+                    workingDirKind = workingDirKind,
+                    workingDirPath = workingDirPath,
+                    createDirIfMissing = createDirIfMissing,
+                )
                 withContext(Dispatchers.Main) {
                     conversationProjects = conversationProjects + project
                     selectedProjectFilter = project.id
@@ -2530,10 +2542,10 @@ internal class AgentAppState(
     }
 
     /** 编辑项目（名称/指令/绑定目录）；改名后侧栏标签同步刷新。 */
-    fun updateProject(project: Project) {
+    fun updateProject(project: Project, createDirIfMissing: Boolean = false) {
         scope.launch(Dispatchers.IO) {
             runCatching {
-                val updated = ProjectRepository.update(appContext, project)
+                val updated = ProjectRepository.update(appContext, project, createDirIfMissing = createDirIfMissing)
                 withContext(Dispatchers.Main) {
                     conversationProjects = conversationProjects.map { if (it.id == updated.id) updated else it }
                     refreshConversationSummaries()

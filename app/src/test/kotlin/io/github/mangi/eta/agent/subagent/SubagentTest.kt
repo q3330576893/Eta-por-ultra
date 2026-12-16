@@ -83,6 +83,37 @@ class SubagentTest {
     }
 
     @Test
+    fun consolidatedToolsAreNarrowedToReadOnlyMembersPerProfile() {
+        val fullCatalog = AgentToolCatalog.build(
+            terminalTools = true,
+            browserTools = true,
+            deviceDirectTools = true,
+            deviceSensitiveReadTools = true,
+            deviceSensitiveActionTools = true,
+            memoryTools = true,
+            capabilities = AgentToolCapabilities(rootAvailable = true),
+        )
+
+        val exploreTools = SubagentProfile.EXPLORE.filterTools(fullCatalog).toolNames()
+        // device_info 全是只读子动作：整条丢弃会让只读 Subagent 连设备状态都查不到。
+        assertTrue("device_info" in exploreTools)
+        // device_control 全是写子动作：只读 profile 必须整条消失。
+        assertFalse("device_control" in exploreTools)
+
+        // 带参数判定按 selector 还原真实子动作，写动作不能借归并工具绕过白名单。
+        assertTrue(SubagentProfile.EXPLORE.isToolAllowed("device_info", """{"target":"status"}"""))
+        assertFalse(SubagentProfile.EXPLORE.isToolAllowed("device_control", """{"action":"flashlight"}"""))
+        // 缺失或非法的 selector 一律不可用，避免整条归并工具被放行。
+        assertFalse(SubagentProfile.EXPLORE.isToolAllowed("device_control", "{}"))
+        assertFalse(SubagentProfile.EXPLORE.isToolAllowed("device_control", """{"action":"nope"}"""))
+
+        // 通配白名单（临时 Subagent）仍然保留写子动作。
+        val ephemeral = SubagentProfile.resolve(name = "adhoc-writer", catalog = emptyList())
+        assertTrue(ephemeral.isToolAllowed("device_control", """{"action":"flashlight"}"""))
+        assertTrue("device_control" in ephemeral.filterTools(fullCatalog).toolNames())
+    }
+
+    @Test
     fun customSubagentProfileCanBeSavedDiscoveredAndFilteredSafely() {
         val tempDir = java.nio.file.Files.createTempDirectory("eta-subagent-test").toFile()
         try {
