@@ -81,7 +81,9 @@ REQUIRED_CASES = {
     ("DiagnosticsAutoExportPolicyTest", "failureBacksOffAWholeWeekInsteadOfOneMinute"),
     ("DiagnosticsAutoExportPolicyTest", "successfulFileAdvancesTheWeeklyScheduleEvenAfterAnOldFailure"),
     ("DiagnosticsAutoExportPolicyTest", "unwritablePreferredDirectoryFallsBackAndPruneKeepsTheNewestFour"),
-    ("ProviderComponentsTest", "modelEditorSaverKeepsLongInvalidPromptWithoutDuplicatingCatalogMetadata"),
+    # 3.9.0 起模型编辑支持自定义请求体，原「超长无效 prompt 不进 SavedState」用例
+    # 改为断言目录元数据（ownedBy）不进 SavedState：modelEditorSaverKeepsCatalogMetadataOutOfSavedState。
+    ("ProviderComponentsTest", "modelEditorSaverKeepsCatalogMetadataOutOfSavedState"),
     ("SubagentModelSelectionContractTest", "duplicateApiNamesHaveDistinctSelectorsAndRejectTheBareName"),
     ("SubagentModelSelectionContractTest", "emptyAllowListOffersAllEnabledModelsButStaleGrantsDoNot"),
     ("SubagentModelSelectionContractTest", "disabledProviderOrModelDoesNotTransferItsGrantToTheOtherProvider"),
