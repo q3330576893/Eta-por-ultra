@@ -7,13 +7,13 @@
 ## 下载
 
 <!-- release-info:start -->
-**最新正式版：[3.7.0.88](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.7.0.88)** · Android 13+ · ARM64
+**最新正式版：[3.8.0.89](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.8.0.89)** · Android 13+ · ARM64
 
-[下载签名正式 APK](https://github.com/q3330576893/Eta-por-ultra/releases/latest/download/Eta-Ultra.apk) · [历史版本](https://github.com/q3330576893/Eta-por-ultra/releases) · [本版更新说明](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.7.0.88)
+[下载签名正式 APK](https://github.com/q3330576893/Eta-por-ultra/releases/latest/download/Eta-Ultra.apk) · [历史版本](https://github.com/q3330576893/Eta-por-ultra/releases) · [本版更新说明](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.8.0.89)
 
-来源提交：[`10a8d52`](https://github.com/q3330576893/Eta-por-ultra/commit/10a8d52804b2c8f2eb41953bb9c9b86a8ae97c0d) · versionCode `2026122988`
+来源提交：[`2abfabb`](https://github.com/q3330576893/Eta-por-ultra/commit/2abfabbb2f9bdf5293eadb07adf3d9a23ae635f9) · versionCode `2026123089`
 
-SHA-256：`f3a39af353c08170dc8d7eddd16b597a75b80273fae63d91a39e021f5a972361`
+SHA-256：`5bca4cd32d9e76d710b129c630675d05768257a8f7d3a77ccf05dcdb8486344c`
 <!-- release-info:end -->
 
 下载后直接安装 `Eta-Ultra.apk`。正式版沿用应用 ID `io.github.mangi.eta`，覆盖升级取决于应用 ID、签名证书与递增的 `versionCode`。
