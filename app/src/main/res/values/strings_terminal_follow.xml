@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 终端自动跟底与回到底部按钮 -->
+    <string name="terminal_follow_scroll_to_bottom">回到底部</string>
+
+    <!-- Linux 启动与挂载失败诊断提示 -->
+    <string name="linux_launch_failed_mount">Linux 环境启动失败：挂载步骤未完成。请确认 Root 与 BusyBox 可用，并检查 /data/local/tmp 及共享文件夹的挂载权限。</string>
+    <string name="linux_launch_failed_busybox">Linux 环境启动失败：Root 环境缺少可用的 BusyBox 或必要 applet，请检查 Magisk、KernelSU 或 APatch 的 BusyBox。</string>
+    <string name="linux_launch_failed_environment_not_ready">Linux 环境启动失败：工具环境未就绪。请先在环境页重新检查并安装 Linux 工具环境。</string>
+    <string name="linux_launch_failed_proot">Linux 环境启动失败：当前设备未找到可用的 PRoot 组件，请重新安装 PRoot 或检查工具环境。</string>
+</resources>

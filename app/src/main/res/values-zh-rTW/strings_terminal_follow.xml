@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 終端自動跟底與回到底部按鈕 -->
+    <string name="terminal_follow_scroll_to_bottom">回到底部</string>
+
+    <!-- Linux 啟動與掛載失敗診斷提示 -->
+    <string name="linux_launch_failed_mount">Linux 環境啟動失敗：掛載步驟未完成。請確認 Root 與 BusyBox 可用，並檢查 /data/local/tmp 及共享資料夾的掛載權限。</string>
+    <string name="linux_launch_failed_busybox">Linux 環境啟動失敗：Root 環境缺少可用的 BusyBox 或必要 applet，請檢查 Magisk、KernelSU 或 APatch 的 BusyBox。</string>
+    <string name="linux_launch_failed_environment_not_ready">Linux 環境啟動失敗：工具環境未就緒。請先在環境頁重新檢查並安裝 Linux 工具環境。</string>
+    <string name="linux_launch_failed_proot">Linux 環境啟動失敗：目前裝置未找到可用的 PRoot 元件，請重新安裝 PRoot 或檢查工具環境。</string>
+</resources>

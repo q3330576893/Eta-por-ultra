@@ -53,17 +53,19 @@ internal data class ExecutionNotificationContent(
                 return ExecutionNotificationContent(Kind.TASKS, defaultTitle, summary, defaultTitle, summary, chipText = null)
             }
             val chip = status.chipText(resources)
-            val publicTitle = if (taskCount > 1) {
+            val title = if (taskCount > 1) {
                 resources.getQuantityString(R.plurals.execution_title_tasks, taskCount, taskCount)
             } else {
-                defaultTitle
+                taskTitle.ifBlank { defaultTitle }
             }
+            val text = status.localizedText(resources)
             return ExecutionNotificationContent(
                 kind = Kind.AGENT_RUN,
-                title = if (taskCount > 1) publicTitle else taskTitle.ifBlank { defaultTitle },
-                text = status.localizedText(resources),
-                publicTitle = publicTitle,
-                publicText = chip,
+                title = title,
+                text = text,
+                // Live Update 的亮屏与锁屏展示一致：只有模型名与当前动作，不含提问原文。
+                publicTitle = title,
+                publicText = text,
                 chipText = chip,
             )
         }
@@ -78,6 +80,13 @@ internal data class ExecutionNotificationContent(
             else -> resources.getString(R.string.overlay_reasoning)
         }
     }
+}
+
+/** 优先展示用户可见的模型显示名；未配置时取模型 ID 末段（去掉 provider/ 前缀）。 */
+internal fun executionModelLabel(modelDisplayName: String, model: String): String {
+    val preferred = executionTaskSummary(modelDisplayName)
+    if (preferred.isNotEmpty()) return preferred
+    return executionTaskSummary(model.trim().substringAfterLast('/'))
 }
 
 /** 取首个非空行并折叠空白，按码点截断；通知标题单行展示，过长原文没有意义且会放大刷新签名。 */

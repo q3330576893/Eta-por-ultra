@@ -175,9 +175,14 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private var lastCompletedRunContext: CompletedRunContext? = null
     private val hideToken = Any()
 
-    /** 执行通知标题：普通对话用本轮提问摘要；压缩、重写等内部操作没有用户任务可展示。 */
-    private fun executionTaskTitle(request: AgentRuntimeWire.RunRequest): String =
-        if (request.operation != AgentRuntimeWire.OP_CHAT) "" else executionTaskSummary(request.prompt)
+    /**
+     * 执行通知标题：Live Update 只展示模型名（优先显示名，回退模型 ID），不再暴露本轮提问原文；
+     * 压缩、重写等内部操作没有用户任务可展示，保持空标题回到默认文案。
+     */
+    private fun executionTaskTitle(request: AgentRuntimeWire.RunRequest): String {
+        if (request.operation != AgentRuntimeWire.OP_CHAT) return ""
+        return executionModelLabel(request.config.modelDisplayName, request.config.model)
+    }
 
     override fun onCreate() {
         super.onCreate()

@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import io.github.mangi.eta.agent.mcp.McpCatalogTools
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentProfile
@@ -93,6 +94,8 @@ internal class AgentTraceFormatter {
             "skills_list_curated" -> "浏览精选技能"
             "skills_inspect_github" -> "查看技能详情"
             "skills_install_from_github" -> "安装技能"
+            McpCatalogTools.SEARCH_TOOL -> summarizeQueryArguments("检索 MCP 工具", toolCall.argumentsJson)
+            McpCatalogTools.CALL_TOOL -> "调用 MCP 工具"
             else -> {
                 val label = DEVICE_ACTION_LABELS[toolCall.name]
                     ?: AgentPhoneToolCatalog.entries.firstOrNull { it.name == toolCall.name }?.title
@@ -374,6 +377,8 @@ internal class AgentTraceFormatter {
             "skills_list", "skills_list_curated", "skills_inspect_github", "skills_install_from_github" -> json?.let {
                 summarizeSkillResult(effectiveName, it) ?: summarizeGenericResult(it, result)
             } ?: "完成"
+            McpCatalogTools.SEARCH_TOOL -> json?.let(::summarizeMcpSearchResult) ?: "完成"
+            McpCatalogTools.CALL_TOOL -> json?.let(::summarizeMcpCallResult) ?: "完成"
             else -> json?.let { summarizeGenericResult(it, result) } ?: "完成"
         }
     }
@@ -441,6 +446,33 @@ internal class AgentTraceFormatter {
         val items = json.optJSONArray("items") ?: return null
         val installed = (0 until items.length()).count { items.optJSONObject(it)?.opt("installed") == true }
         return "找到 ${items.length()} 个技能" + if (installed > 0) " · $installed 个已安装" else ""
+    }
+
+    /** MCP 目录检索只展示数量与分页状态，不展开工具说明或 Schema。 */
+    private fun summarizeMcpSearchResult(json: JSONObject): String {
+        val returned = json.optInt("returned", json.optJSONArray("tools")?.length() ?: 0)
+        val matched = json.optInt("matched", returned)
+        val total = json.optInt("total_enabled", returned)
+        return buildList {
+            add(if (matched == 0) "没有匹配的 MCP 工具" else "找到 $matched 个 MCP 工具")
+            if (returned != matched) add("返回 $returned 个")
+            add("已启用 $total 个")
+            if (json.optBoolean("has_more")) add("可继续检索")
+        }.joinToString(" · ")
+    }
+
+    /** MCP 实际调用只展示目标服务器/工具与截断状态，不回显工具返回内容。 */
+    private fun summarizeMcpCallResult(json: JSONObject): String {
+        val target = listOf(
+            sanitizeSummaryValue(json.optString("server")),
+            sanitizeSummaryValue(json.optString("tool")),
+        ).filter { it.isNotBlank() }.joinToString("/")
+        return buildList {
+            add("已调用 MCP 工具")
+            if (target.isNotBlank()) add(target)
+            if (json.optBoolean("truncated")) add("结果已截断")
+            if (json.has("omitted_items")) add("省略 ${json.optInt("omitted_items")} 项")
+        }.joinToString(" · ")
     }
 
     private fun summarizeSubagentArguments(argumentsJson: String): String = runCatching {

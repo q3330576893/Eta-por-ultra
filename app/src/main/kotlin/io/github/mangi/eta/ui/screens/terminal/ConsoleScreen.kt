@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.screens.terminal
 
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -22,16 +24,19 @@ import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
@@ -40,8 +45,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.terminal.LinuxLaunchDiagnostics
 import io.github.mangi.eta.agent.terminal.TerminalKey
 import io.github.mangi.eta.agent.terminal.TerminalModifiers
+import io.github.mangi.eta.agent.terminal.TerminalScrollToBottomButton
+import io.github.mangi.eta.agent.terminal.rememberTerminalAutoFollow
 import io.github.mangi.eta.ui.app.ConsoleStore
 import io.github.mangi.eta.ui.app.ConsoleUiState
 import io.github.mangi.eta.ui.app.UserTerminalStore
@@ -106,6 +114,7 @@ internal fun ConsoleScreen(
     var showTasks by remember { mutableStateOf(false) }
     var showSessions by remember { mutableStateOf(false) }
     var composing by remember { mutableStateOf("") }
+    var followTrigger by remember { mutableIntStateOf(0) }
     val modifierKeys = remember { ConsoleModifierKeys() }
     val keyboard = remember { ConsoleKeyboardController() }
     val keyboardVisible = WindowInsets.isImeVisible
@@ -115,10 +124,12 @@ internal fun ConsoleScreen(
     val inputSink = remember(store, modifierKeys) {
         object : ConsoleInputSink {
             override fun onText(text: String, modifiers: TerminalModifiers) {
+                followTrigger += 1
                 store.sendText(text, modifierKeys.consume(modifiers))
             }
 
             override fun onKey(key: TerminalKey, modifiers: TerminalModifiers) {
+                followTrigger += 1
                 store.sendKey(key, modifierKeys.consume(modifiers))
             }
 
@@ -158,6 +169,7 @@ internal fun ConsoleScreen(
         ConsoleGrid(
             state = state,
             composing = composing,
+            followTrigger = followTrigger,
             onGridSize = { cols, rows -> store.open(state.environment, cols, rows) },
             onReconnect = store::reconnect,
             onOpenEnvironment = onOpenEnvironment,
@@ -182,7 +194,10 @@ internal fun ConsoleScreen(
                     val clip = clipboard.getClipEntry()?.clipData ?: return@launch
                     val text = (0 until clip.itemCount)
                         .joinToString("") { clip.getItemAt(it).coerceToText(context) }
-                    if (text.isNotEmpty()) store.paste(text)
+                    if (text.isNotEmpty()) {
+                        followTrigger += 1
+                        store.paste(text)
+                    }
                 }
             },
             onToggleKeyboard = { if (keyboardVisible) keyboard.hide() else keyboard.show() },
@@ -228,6 +243,7 @@ private const val RESIZE_SETTLE_MS = 120L
 private fun ConsoleGrid(
     state: ConsoleUiState,
     composing: String,
+    followTrigger: Int,
     onGridSize: (cols: Int, rows: Int) -> Unit,
     onReconnect: () -> Unit,
     onOpenEnvironment: () -> Unit,
@@ -259,47 +275,64 @@ private fun ConsoleGrid(
         }
 
         val frame = state.frame
-        val listState = rememberLazyListState()
-        val atBottom by remember {
-            derivedStateOf {
-                val layoutInfo = listState.layoutInfo
-                val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
-                lastVisible >= layoutInfo.totalItemsCount - 1
+        val disconnected = state.exited || state.failMessage != null
+        key(state.activeSessionId) {
+            val listState = rememberLazyListState(
+                initialFirstVisibleItemIndex = frame.lines.lastIndex.coerceAtLeast(0),
+            )
+            val autoFollow = rememberTerminalAutoFollow(listState = listState, contentKey = frame)
+            LaunchedEffect(followTrigger) {
+                if (followTrigger > 0) {
+                    autoFollow.snapToBottom()
+                }
             }
-        }
-        LaunchedEffect(frame) {
-            if (atBottom && frame.lines.isNotEmpty()) {
-                listState.scrollToItem(frame.lines.lastIndex)
+            val scrollButtonTransition = updateTransition(
+                targetState = autoFollow.showScrollToBottom && !disconnected,
+                label = "consoleGridScrollToBottom",
+            )
+            val cursorLineIndex = frame.lines.size - frame.screenRows + frame.cursorRow
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .nestedScroll(autoFollow.nestedScrollConnection),
+                contentPadding = PaddingValues(horizontal = GRID_HORIZONTAL_PADDING),
+            ) {
+                itemsIndexed(
+                    items = frame.lines,
+                    key = { _, line -> line.id },
+                    contentType = { _, _ -> "console-line" },
+                ) { index, line ->
+                    val onCursorLine = state.connected && index == cursorLineIndex
+                    ConsoleGridLine(
+                        line = line,
+                        cursorCol = if (onCursorLine && frame.cursorVisible) frame.cursorCol else null,
+                        composing = if (onCursorLine) composing else "",
+                        composingCol = frame.cursorCol,
+                        palette = palette,
+                        metrics = metrics,
+                        glyphs = glyphs,
+                    )
+                }
             }
-        }
-        val cursorLineIndex = frame.lines.size - frame.screenRows + frame.cursorRow
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = GRID_HORIZONTAL_PADDING),
-        ) {
-            itemsIndexed(
-                items = frame.lines,
-                key = { _, line -> line.id },
-                contentType = { _, _ -> "console-line" },
-            ) { index, line ->
-                val onCursorLine = state.connected && index == cursorLineIndex
-                ConsoleGridLine(
-                    line = line,
-                    cursorCol = if (onCursorLine && frame.cursorVisible) frame.cursorCol else null,
-                    composing = if (onCursorLine) composing else "",
-                    composingCol = frame.cursorCol,
-                    palette = palette,
-                    metrics = metrics,
-                    glyphs = glyphs,
-                )
-            }
+            TerminalScrollToBottomButton(
+                transition = scrollButtonTransition,
+                onClick = { autoFollow.scrollToBottom(animate = true) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
+            )
         }
 
-        if (state.exited || state.failMessage != null) {
+        if (disconnected) {
+            val launchHintRes = LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
             TerminalPlaceholder(
                 icon = Icons.Rounded.Terminal,
-                message = state.failMessage ?: stringResource(R.string.terminal_session_closed),
+                message = if (launchHintRes != null) {
+                    stringResource(launchHintRes)
+                } else {
+                    state.failMessage ?: stringResource(R.string.terminal_session_closed)
+                },
                 actionText = stringResource(R.string.terminal_reconnect),
                 onAction = onReconnect,
                 secondaryActionText = state.failMessage?.let { stringResource(R.string.terminal_open_environment) },

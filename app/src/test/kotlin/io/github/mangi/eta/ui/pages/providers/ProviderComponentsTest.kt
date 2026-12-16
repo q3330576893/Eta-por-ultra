@@ -4,7 +4,6 @@ import androidx.compose.runtime.saveable.SaverScope
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.Model
-import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSourceTypes
@@ -77,9 +76,10 @@ class ProviderComponentsTest {
     }
 
     @Test
-    fun modelEditorSaverKeepsLongInvalidPromptWithoutDuplicatingCatalogMetadata() {
+    fun modelEditorSaverKeepsCatalogMetadataOutOfSavedState() {
+        // 目录侧元数据（如 ownedBy）不可编辑，也就不该被塞进 SavedState；只有可编辑字段进入快照。
         val original = model("entry-a", "remote-a", "Model A", 0).copy(
-            customBody = listOf(CustomBody("large-metadata", kotlinx.serialization.json.JsonPrimitive("metadata".repeat(50_000)))),
+            ownedBy = "metadata".repeat(50_000),
         )
         val draft = ModelEditorDraft.from(original, borrowedVendor = false)
         val saver = modelEditorStateSaver("provider-a")

@@ -114,7 +114,8 @@ class AgentLocalSkillInstallIntegrationTest {
         assertFalse(json.getBoolean("scriptsExecuted"))
         assertEquals("demo-skill", json.getJSONArray("installed").getJSONObject(0).getString("id"))
         assertFalse(json.getJSONArray("installed").getJSONObject(0).has("description"))
-        assertTrue(requestedUrls.any { "/commits/$COMMIT_SHA" in it })
+        // 下载已按 inspect 解析出的 commit SHA 直接走 codeload，不再重复查询 commits API。
+        assertFalse(requestedUrls.any { "/commits/$COMMIT_SHA" in it })
         assertTrue(requestedUrls.any { "codeload.github.com/example/skills/zip/$COMMIT_SHA" in it })
         assertTrue(
             indexService.listSkillsForManagement(forceRefresh = true)

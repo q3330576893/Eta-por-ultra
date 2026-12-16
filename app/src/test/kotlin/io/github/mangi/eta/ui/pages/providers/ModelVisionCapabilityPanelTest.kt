@@ -172,7 +172,7 @@ class ModelVisionCapabilityPanelTest {
         assertEquals(3, VisionMode.entries.size)
     }
 
-    // ---- saver shape: the 9th slot is the vision tri-state --------------------------------------
+    // ---- saver shape: the 9th slot is the vision tri-state, the 10th is custom body JSON -------
 
     @Test
     fun saverRoundTripsAllThreeOverrideValues() {
@@ -183,7 +183,7 @@ class ModelVisionCapabilityPanelTest {
             val saved = requireNotNull(with(saver) { SaverScope { it is String }.save(ModelEditorState(draft)) })
             @Suppress("UNCHECKED_CAST")
             val strings = saved as List<String>
-            assertEquals(9, strings.size)
+            assertEquals(10, strings.size)
             assertEquals(
                 when (override) {
                     null -> "auto"
@@ -192,6 +192,7 @@ class ModelVisionCapabilityPanelTest {
                 },
                 strings[8],
             )
+            assertEquals(draft.customBodyJson, strings[9])
             assertEquals(draft, saver.restore(saved)?.draft)
         }
     }

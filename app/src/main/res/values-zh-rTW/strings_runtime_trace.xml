@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AgentTraceFormatter: MCP 目錄模式參數標籤 -->
+    <string name="trace_arg_mcp_search_tools">檢索 MCP 工具</string>
+    <string name="trace_arg_mcp_call_tool">呼叫 MCP 工具</string>
+</resources>

@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.screens.terminal
 
 import android.content.ClipData
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -10,8 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -29,8 +32,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.LocalClipboard
@@ -56,7 +60,10 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.terminal.LinuxLaunchDiagnostics
+import io.github.mangi.eta.agent.terminal.TerminalScrollToBottomButton
 import io.github.mangi.eta.agent.terminal.isLinux
+import io.github.mangi.eta.agent.terminal.rememberTerminalAutoFollow
 import io.github.mangi.eta.ui.app.TerminalBlockUi
 import io.github.mangi.eta.ui.app.UserTerminalStore
 import io.github.mangi.eta.ui.components.EtaMonospace
@@ -91,6 +98,7 @@ internal fun UserTerminalScreen(
     var input by remember { mutableStateOf("") }
     var showTasks by remember { mutableStateOf(false) }
     var showSessions by remember { mutableStateOf(false) }
+    var followTrigger by remember { mutableIntStateOf(0) }
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // 从安装页返回后刷新 Linux 就绪态，引导页才会自动让位给终端；守护任务状态一并刷新。
@@ -110,6 +118,8 @@ internal fun UserTerminalScreen(
     fun submit() {
         val command = input.trim()
         if (command.isEmpty()) return
+        // 用户主动发送命令时回到终端底部并恢复自动跟底。
+        followTrigger += 1
         // 运行中输入发给前台进程 stdin，否则作为新命令执行。
         if (state.running) {
             store.sendInput(command)
@@ -117,6 +127,14 @@ internal fun UserTerminalScreen(
             store.send(command)
         }
         input = ""
+    }
+
+    // 启动/挂载失败时，Supervisor 会在输出或错误信息中留下受控标记；这里映射为可读提示。
+    val launchHintRes = remember(state.blocks, state.failMessage) {
+        LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
+            ?: state.blocks.lastOrNull()?.let { block ->
+                LinuxLaunchDiagnostics.readableHintResource(block.output)
+            }
     }
 
     Column(
@@ -150,9 +168,13 @@ internal fun UserTerminalScreen(
                 state.blocks.isEmpty() -> EmptyHint(state.failMessage)
                 else -> BlockList(
                     blocks = state.blocks,
+                    followTrigger = followTrigger,
                     onReinput = { input = it },
                 )
             }
+        }
+        if (!showLinuxGuide && launchHintRes != null) {
+            LinuxLaunchDiagnosticHint(text = stringResource(launchHintRes))
         }
         if (!showLinuxGuide) {
             InputPanel(
@@ -196,38 +218,76 @@ internal fun UserTerminalScreen(
     }
 }
 
+private const val BLOCK_BOTTOM_SENTINEL_KEY = "terminal-block-bottom-sentinel"
+
 @Composable
 private fun BlockList(
     blocks: List<TerminalBlockUi>,
+    followTrigger: Int,
     onReinput: (String) -> Unit,
 ) {
     val listState = rememberLazyListState()
-    val atBottom by remember {
-        derivedStateOf {
-            val layoutInfo = listState.layoutInfo
-            val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: Int.MAX_VALUE
-            lastVisible >= layoutInfo.totalItemsCount - 1
+    val autoFollow = rememberTerminalAutoFollow(
+        listState = listState,
+        contentKey = blocks,
+    )
+    LaunchedEffect(followTrigger) {
+        if (followTrigger > 0) {
+            autoFollow.snapToBottom()
         }
     }
-    // 输出增长只在用户本来就停留在底部时跟随，向上翻历史不被打断。
-    LaunchedEffect(blocks.size, blocks.lastOrNull()?.output?.length) {
-        if (atBottom && blocks.isNotEmpty()) {
-            listState.scrollToItem(blocks.lastIndex)
-        }
-    }
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        items(items = blocks, key = { it.id }) { block ->
-            if (block.isSystem) {
-                SystemBlock(block)
-            } else {
-                CommandBlock(block = block, onReinput = onReinput)
+    val scrollButtonTransition = updateTransition(
+        targetState = autoFollow.showScrollToBottom,
+        label = "blockListScrollToBottom",
+    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(autoFollow.nestedScrollConnection),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 0.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            items(items = blocks, key = { it.id }) { block ->
+                if (block.isSystem) {
+                    SystemBlock(block)
+                } else {
+                    CommandBlock(block = block, onReinput = onReinput)
+                }
+            }
+            // 末尾 1.dp 哨兵与 14.dp 间距共同构成底部留白，并让高于整屏的单个输出块也能滚到块尾。
+            item(key = BLOCK_BOTTOM_SENTINEL_KEY, contentType = "terminal-bottom-sentinel") {
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp),
+                )
             }
         }
+        TerminalScrollToBottomButton(
+            transition = scrollButtonTransition,
+            onClick = { autoFollow.scrollToBottom(animate = true) },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 12.dp),
+        )
+    }
+}
+
+/** Linux 启动/挂载失败的可读诊断条，位于终端输出与输入栏之间，不遮挡现有块内容。 */
+@Composable
+private fun LinuxLaunchDiagnosticHint(text: String) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(MiuixTheme.colorScheme.surfaceContainerHigh)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Text(
+            text = text,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
     }
 }
 

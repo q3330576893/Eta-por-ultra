@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.skill
 
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import okhttp3.MediaType.Companion.toMediaType
@@ -124,20 +125,33 @@ class PublicGitHubSkillSourceTest {
     }
 
     @Test
-    fun `download rejects a different commit for an already pinned sha`() {
+    fun `download skips redundant commit api call when ref is already a commit sha`() {
+        val requests = mutableListOf<Request>()
+        val pinned = "3".repeat(40)
         val source = PublicGitHubSkillSource(
             temporaryFolder.root,
-            fakeClient { request -> jsonResponse(request, commitJson()) },
+            fakeClient { request ->
+                requests += request
+                when (request.url.host) {
+                    "codeload.github.com" -> response(
+                        request = request,
+                        body = byteArrayOf(0x50, 0x4b, 0x03, 0x04)
+                            .toResponseBody("application/zip".toMediaType()),
+                    )
+                    else -> error("unexpected request ${request.url}")
+                }
+            },
         )
-        val pinned = "3".repeat(40)
 
-        val failure = assertThrows(GitHubSkillSourceException::class.java) {
-            source.downloadArchive(
-                GitHubSkillRepository(OWNER, REPOSITORY, ref = pinned),
-            )
+        source.downloadArchive(GitHubSkillRepository(OWNER, REPOSITORY, ref = pinned)).use { archive ->
+            assertEquals(pinned, archive.commitSha)
+            assertEquals(pinned, archive.ref)
+            assertTrue(archive.file.isFile)
         }
 
-        assertEquals("GITHUB_COMMIT_MISMATCH", failure.code)
+        assertEquals(1, requests.size)
+        assertEquals("codeload.github.com", requests.single().url.host)
+        assertEquals("/$OWNER/$REPOSITORY/zip/$pinned", requests.single().url.encodedPath)
         source.close()
     }
 
@@ -311,6 +325,138 @@ class PublicGitHubSkillSourceTest {
             refFailure.message.orEmpty(),
             "默认分支" in refFailure.message.orEmpty(),
         )
+    }
+
+    // ---- GitHubGitTransport 纯函数测试（不联网） ----
+
+    @Test
+    fun `parseUploadPackRefs resolves head via symref capability`() {
+        val resolved = GitHubGitTransport.parseUploadPackRefs(
+            uploadPackAdvertisement(
+                headSha = COMMIT_SHA,
+                headSymref = "refs/heads/main",
+                extraRefs = listOf(
+                    "refs/heads/main" to COMMIT_SHA,
+                    "refs/heads/dev" to "6".repeat(40),
+                ),
+            ),
+            requestedRef = null,
+        )
+
+        assertEquals(ResolvedGitRef(ref = "main", commitSha = COMMIT_SHA), resolved)
+    }
+
+    @Test
+    fun `parseUploadPackRefs returns requested branch tag or peeled annotated tag commit`() {
+        val tagObjectSha = "4".repeat(40)
+        val peeledCommitSha = "5".repeat(40)
+        val releaseSha = "7".repeat(40)
+        val bytes = uploadPackAdvertisement(
+            headSha = COMMIT_SHA,
+            headSymref = "refs/heads/main",
+            extraRefs = listOf(
+                "refs/heads/main" to COMMIT_SHA,
+                "refs/heads/release/2026" to releaseSha,
+                "refs/tags/v1.0.0" to tagObjectSha,
+                "refs/tags/v1.0.0^{}" to peeledCommitSha,
+            ),
+        )
+
+        assertEquals(
+            ResolvedGitRef(ref = "release/2026", commitSha = releaseSha),
+            GitHubGitTransport.parseUploadPackRefs(bytes, requestedRef = "release/2026"),
+        )
+        assertEquals(
+            ResolvedGitRef(ref = "v1.0.0", commitSha = peeledCommitSha),
+            GitHubGitTransport.parseUploadPackRefs(bytes, requestedRef = "v1.0.0"),
+        )
+    }
+
+    @Test
+    fun `parseUploadPackRefs accepts an already pinned commit sha without parsing packets`() {
+        val pinned = "3".repeat(40)
+
+        assertEquals(
+            ResolvedGitRef(ref = pinned, commitSha = pinned),
+            GitHubGitTransport.parseUploadPackRefs(ByteArray(0), requestedRef = pinned),
+        )
+    }
+
+    @Test
+    fun `parseUploadPackRefs rejects malformed advertisement and unknown refs with stable codes`() {
+        val invalid = assertThrows(GitHubSkillSourceException::class.java) {
+            GitHubGitTransport.parseUploadPackRefs("not-a-pkt-line".toByteArray(), requestedRef = null)
+        }
+        assertEquals("INVALID_GITHUB_RESPONSE", invalid.code)
+
+        val bytes = uploadPackAdvertisement(
+            headSha = COMMIT_SHA,
+            headSymref = "refs/heads/main",
+            extraRefs = listOf("refs/heads/main" to COMMIT_SHA),
+        )
+        val missing = assertThrows(GitHubSkillSourceException::class.java) {
+            GitHubGitTransport.parseUploadPackRefs(bytes, requestedRef = "does-not-exist")
+        }
+        assertEquals("GITHUB_NOT_FOUND", missing.code)
+    }
+
+    @Test
+    fun `buildCandidates filters by prefix names repository root and sorts by path`() {
+        val candidates = GitHubGitTransport.buildCandidates(
+            skillRoots = listOf("skills/beta", "skills/alpha/nested", ".", "other/ignored", "skills"),
+            repositoryName = REPOSITORY,
+            prefix = "skills",
+            maxCandidates = 3,
+        )
+
+        assertEquals(
+            listOf("skills", "skills/alpha/nested", "skills/beta"),
+            candidates.map { it.path },
+        )
+        assertEquals(listOf("skills", "nested", "beta"), candidates.map { it.name })
+
+        val rootCandidates = GitHubGitTransport.buildCandidates(
+            skillRoots = listOf("."),
+            repositoryName = REPOSITORY,
+            prefix = null,
+            maxCandidates = 3,
+        )
+        assertEquals(listOf(GitHubSkillCandidate(name = REPOSITORY, path = ".")), rootCandidates)
+    }
+
+    @Test
+    fun `buildCandidates rejects more than the configured limit`() {
+        val failure = assertThrows(GitHubSkillSourceException::class.java) {
+            GitHubGitTransport.buildCandidates(
+                skillRoots = listOf("a", "b"),
+                repositoryName = REPOSITORY,
+                prefix = null,
+                maxCandidates = 1,
+            )
+        }
+
+        assertEquals("TOO_MANY_SKILL_CANDIDATES", failure.code)
+    }
+
+    /** 构造公开 Git Smart HTTP `info/refs` 的 pkt-line 广告字节（纯数据，无网络）。 */
+    private fun uploadPackAdvertisement(
+        headSha: String,
+        headSymref: String,
+        extraRefs: List<Pair<String, String>>,
+    ): ByteArray {
+        val output = ByteArrayOutputStream()
+        fun writePkt(line: String) {
+            val payload = line.toByteArray(Charsets.UTF_8)
+            val length = payload.size + 4
+            output.write(String.format("%04x", length).toByteArray(Charsets.US_ASCII))
+            output.write(payload)
+        }
+        writePkt("# service=git-upload-pack\n")
+        output.write("0000".toByteArray(Charsets.US_ASCII))
+        writePkt("$headSha HEAD\u0000multi_ack thin-pack symref=HEAD:$headSymref agent=git/test\n")
+        extraRefs.forEach { (refName, sha) -> writePkt("$sha $refName\n") }
+        output.write("0000".toByteArray(Charsets.US_ASCII))
+        return output.toByteArray()
     }
 
     private fun fakeClient(handler: (Request) -> Response): OkHttpClient =

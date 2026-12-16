@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 服务商 / 模型两级自定义请求体编辑（移植自上游 v4.0.2） -->
+    <string name="provider_i18n_custom_body">自定义请求体</string>
+    <string name="provider_i18n_custom_body_unset">未设置</string>
+    <string name="provider_i18n_custom_body_invalid_title">格式有误</string>
+    <plurals name="provider_i18n_custom_body_count">
+        <item quantity="other">已设置 %d 个字段</item>
+    </plurals>
+    <string name="provider_i18n_custom_body_summary">递归合并到请求 JSON 中；核心协议字段由系统管理。</string>
+    <string name="provider_i18n_custom_body_model_summary">同名字段覆盖服务商配置；核心协议字段由系统管理。</string>
+    <string name="provider_i18n_custom_body_hint">填写合法 JSON 对象，例如 {\"thinking\": {\"type\": \"enabled\"}}。</string>
+    <string name="provider_i18n_custom_body_thinking_hint">包含思考参数：保持默认思考档位时生效，关闭思考时自动忽略。</string>
+    <string name="provider_i18n_custom_body_thinking_disabled_hint">包含思考参数：请开启上方“支持思考”并保持默认档位，否则发送时会被忽略。</string>
+    <string name="provider_i18n_custom_body_format">格式化 JSON</string>
+    <string name="provider_i18n_custom_body_err_too_large">自定义请求体不能超过 16 KB</string>
+    <string name="provider_i18n_custom_body_err_invalid_json">自定义请求体不是合法的 JSON</string>
+    <string name="provider_i18n_custom_body_err_not_object">自定义请求体必须是 JSON 对象（{...}）</string>
+    <string name="provider_i18n_custom_body_err_blank_key">自定义请求体包含空字段名</string>
+    <string name="provider_i18n_custom_body_err_protected_key">字段“%1$s”由系统管理，不能自定义</string>
+</resources>

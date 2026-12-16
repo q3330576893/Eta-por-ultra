@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Terminal auto-follow and scroll-to-bottom button -->
+    <string name="terminal_follow_scroll_to_bottom">Back to bottom</string>
+
+    <!-- Linux launch and mount failure diagnostics -->
+    <string name="linux_launch_failed_mount">Linux environment failed to start: a mount step did not complete. Make sure Root and BusyBox are available, and check mount permissions for /data/local/tmp and shared folders.</string>
+    <string name="linux_launch_failed_busybox">Linux environment failed to start: no usable BusyBox or required applets were found in Root. Check BusyBox from Magisk, KernelSU, or APatch.</string>
+    <string name="linux_launch_failed_environment_not_ready">Linux environment failed to start: the tool environment is not ready. Recheck and install the Linux tool environment first.</string>
+    <string name="linux_launch_failed_proot">Linux environment failed to start: no usable PRoot component was found. Reinstall PRoot or check the tool environment.</string>
+</resources>

@@ -81,6 +81,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.auth.ProviderAuthException
+import io.github.mangi.eta.agent.model.CustomBodyFilter
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -125,7 +126,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.DeleteOutline
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-/** Only editable fields enter saved state; catalog metadata and custom request bodies stay in the repository. */
+/** Only editable fields enter saved state; catalog metadata stays in the repository. Custom body JSON is editable, so it is saved too. */
 internal data class ModelEditorDraft(
     val sourceModelId: String,
     val displayName: String,
@@ -136,6 +137,8 @@ internal data class ModelEditorDraft(
     val selectedReasoningEffortNames: Set<String>,
     /** Tri-state: null = follow metadata, true/false = manual override written to [Model.visionOverride]. */
     val visionOverride: Boolean? = null,
+    /** 模型级自定义请求体（JSON 文本）；非法输入不进入 [Model]，保存时回落到仓库原值。 */
+    val customBodyJson: String = "",
 ) {
     val isNew: Boolean get() = sourceModelId.isEmpty()
 
@@ -163,6 +166,9 @@ internal data class ModelEditorDraft(
                 null
             },
             visionOverride = visionOverride,
+            customBody = (CustomBodyFilter.parseJsonObject(customBodyJson) as? CustomBodyFilter.ParseResult.Valid)
+                ?.entries
+                ?: model.customBody,
         )
     }
 
@@ -183,6 +189,7 @@ internal data class ModelEditorDraft(
                 reasoningEnabled = model.supportsReasoning || inferred != null,
                 selectedReasoningEffortNames = capabilities?.selectableEfforts?.map { it.name }?.toSet().orEmpty() + ReasoningEffort.DEFAULT.name,
                 visionOverride = model.visionOverride,
+                customBodyJson = CustomBodyFilter.formatJsonObject(model.customBody),
             )
         }
     }
@@ -214,12 +221,13 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                     true -> "on"
                     false -> "off"
                 },
+                draft.customBodyJson,
             )
         }
     },
     restore = { values ->
         ModelEditorState(
-            if (values.size == 9 && values[0] == providerId) {
+            if (values.size == 10 && values[0] == providerId) {
                 runCatching {
                     ModelEditorDraft(
                         sourceModelId = values[1],
@@ -234,6 +242,7 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                             "off" -> false
                             else -> null
                         },
+                        customBodyJson = values[9],
                     )
                 }.getOrNull()
             } else {
@@ -1120,6 +1129,12 @@ private fun ModelEditDialog(
         }
     }
     val geminiCapabilities = if (nativeGemini) GeminiModelCapabilities.requestReasoningCapabilities(modelId) else null
+    var customBodyExpanded by rememberSaveable(providerId, model.id) {
+        mutableStateOf(draft.customBodyJson.isNotBlank())
+    }
+    val customBodyParsed = remember(draft.customBodyJson) {
+        CustomBodyFilter.parseJsonObject(draft.customBodyJson)
+    }
 
     val selectedReasoningEfforts = remember(selectedReasoningEffortNames) {
         selectedReasoningEffortNames.mapNotNull { name ->
@@ -1345,6 +1360,21 @@ private fun ModelEditDialog(
                     state = rememberRetryInputState(),
                     enabled = !isSaving,
                 )
+                Spacer(modifier = Modifier.height(16.dp))
+                EtaPreferenceDivider(hasLeading = false)
+                Spacer(modifier = Modifier.height(12.dp))
+                // 模型级自定义请求体：在服务商级之后合并，覆盖同名键；非法 JSON 时保留仓库原值。
+                ProviderCustomBodySection(
+                    customBodyJson = draft.customBodyJson,
+                    onCustomBodyJsonChange = { json ->
+                        if (!isSaving) onDraftChange(draft.copy(customBodyJson = json))
+                    },
+                    expanded = customBodyExpanded,
+                    onExpandedChange = { customBodyExpanded = it },
+                    summary = stringResource(R.string.provider_i18n_custom_body_model_summary),
+                    thinkingEnabled = reasoningEnabled,
+                    enabled = !isSaving,
+                )
                 error?.let { message ->
                     Text(
                         text = message,
@@ -1394,7 +1424,8 @@ private fun ModelEditDialog(
             confirmEnabled = !isSaving &&
                 displayName.isNotBlank() &&
                 modelId.isNotBlank() &&
-                contextError == null,
+                contextError == null &&
+                customBodyParsed is CustomBodyFilter.ParseResult.Valid,
             cancelEnabled = !isSaving,
             onCancel = onDismiss,
             onConfirm = { onSubmit(draft.toModel(model, nativeGemini, borrowedVendor)) },

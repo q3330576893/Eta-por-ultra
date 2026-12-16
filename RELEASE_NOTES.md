@@ -1,8 +1,29 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.8.0
+## 本次发布摘要 — v3.9.0
 
-本区记录 Eta Flat v4.5.0 能力移植：文件操作摘要卡与全量 Diff 检视面板、终端失败胶囊、上下文压缩摘要抽屉、项目工作目录的 Linux/Android 双向路径映射与目录浏览器、后台终端任务通知、虚拟屏任务移交主屏，以及顶部视觉位互斥（悬浮窗/顶栏胶囊/流体云通知不再同屏），与 `explore` 只读收窄、`contextWindowOverride` 优先级、消息重新发送与 Markdown 导出补齐等修复。76→10 领域工具归并已在上一个版本落地。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本版移植上游 Mangi-11/Eta v4.0.2 的可用能力：服务商与模型两级自定义 JSON 请求体（16 KB 上限、核心键保护、非法输入不覆盖原配置）、MCP 工具按需检索（超过 64 个工具时收口为 `mcp_search_tools` / `mcp_call_tool`）、GitHub 技能安装限流降级（Smart HTTP 回退 + codeload 直连 + ETag/tree 缓存）、Linux 终端优先 bash 与自动跟底/回到底部按钮、挂载与环境问题可读提示，以及执行通知只报模型与动作、不再暴露提问原文。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.9.0:start -->
+### v3.9.0
+
+#### 新增
+
+- 自定义请求体：服务商详情页与模型编辑弹窗都能追加 JSON 请求体，模型级在服务商级之后合并、同名键覆盖；上限 16 KB，`messages`/`system`/`instructions`/`input` 等核心键受保护，开启思考时提示会被 `thinking` 类键覆盖；非法 JSON 实时提示且保存时保留数据库里的原配置。
+- MCP 工具按需检索：单次运行工具超过 64 个时，模型侧只常驻 `mcp_search_tools` 与 `mcp_call_tool` 两个入口，先按关键词检索再按 `server/tool` 调用；工具较少时仍直接暴露原始工具。
+- GitHub 技能安装限流降级：API 限流时自动回退 Smart HTTP 解析 ref 与 commit，再直接走 codeload 下载；已解析的 commit SHA 不再重复查询 commits API；`ETag`、技能根目录与压缩包做进程内缓存。
+- 终端体验：Linux 控制台优先 `/bin/bash`，依次回退 `/usr/bin/bash`、`/bin/sh`；输出默认跟底，新增带显隐过渡的「回到底部」按钮，上翻历史不会被新输出拽回；挂载失败、busybox 缺失、环境未就绪与 PRoot 不可用分别给出可读提示。
+- 执行通知精简：通知标题只报当前模型与动作（并发多会话时只报任务数量），锁屏可见文本同样不含提问原文。
+
+#### 调整
+
+- 模型编辑器 SavedState 增加自定义请求体槽位；旧快照整体判为不可恢复，不会错位读字段，目录侧元数据（如 `ownedBy`）仍不进入快照。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；`:app:testDebugUnitTest` 3772 个用例，0 失败、0 错误、72 跳过。
+
+<!-- eta-release:3.9.0:end -->
 
 <!-- eta-release:3.8.0:start -->
 ### v3.8.0
