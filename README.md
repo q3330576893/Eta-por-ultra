@@ -22,6 +22,8 @@ SHA-256：`405b321c989479d94bf70112891b1256edc604e23d6cb62a4e51ed70e70794a6`
 
 ## 主要能力
 
+**3.10.2** 补齐跨模型切换的历史清洗：运行开始时按目标来源改写回放状态——Mistral 归一工具调用 id，非推理端点丢弃 `reasoning_content`，非 Anthropic 目标丢弃 `thinking`/`signature`，Gemini 原生协议不参与清洗。
+
 **3.10.1** 修掉 Mistral 等严格网关在流式请求上的 400：请求构建按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，并补上 `ProviderSourceTypes.MISTRAL` 常量。
 
 **3.10.0** 给浏览器加了语义快照：`browser_use` 新增 `snapshot` 动作，把当前页面压成 `[e1]…[eN]` 编号元素清单（角色、名称、文本、可见性与可点性、坐标、所属滚动容器），支持 `viewport`/`document` 取景、按角色或文本过滤与 `offset`/`limit` 分页，编号写回 `data-eta-ref` 供后续点击与输入直接定位。修复图片暂存写满磁盘（按分区安全水位预留 512 MB～1 GB 或容量 2%，每 1 MB 复查一次，空间不足报「可用存储空间不足，无法暂存图片」）、会话列表切换批量模式时整列抖动、模型胶囊写入配置期间整颗变灰闪烁，以及只写 `required` 的 `oneOf`/`anyOf` 工具 schema 在 OpenAI 系与 Mistral 等严格网关上的 400。同批落地的 MCP OAuth 2.1 请求构造、实时 token 用量与流式历史窗口、终端环境诊断、聊天实时观看/接管面板目前只到可编译、带单测的基础层，尚未接入现有界面。

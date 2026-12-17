@@ -1,5 +1,22 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.10.2
+
+本版补齐跨模型切换的历史清洗：运行开始时按目标来源改写过期回放状态——Mistral 的工具调用 id 归一为 9 位字母数字并保持两侧一致，非推理端点丢弃 `reasoning_content` 等字段，非 Anthropic 目标丢弃 `thinking`/`signature` 块，Gemini 原生协议自己维护 `thoughtSignature` 不参与清洗。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.10.2:start -->
+### v3.10.2
+
+#### 修复
+
+- 跨模型切换按目标来源清洗历史消息：Mistral 归一 `tool_calls[].id`/`tool_call_id`（9 位字母数字、两侧一致、全局不重复）；非推理端点丢弃 `reasoning_content`/`reasoning`/`reasoning_details`；非 Anthropic 目标丢弃 `thinking`/`signature`/`redacted_thinking`。Gemini 原生协议不参与清洗。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；全量 `:app:testDebugUnitTest` 无失败。
+
+<!-- eta-release:3.10.2:end -->
+
 ## 本次发布摘要 — v3.10.1
 
 本版修掉 Mistral 等严格网关在流式请求上的 400：请求构建按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，并新增 `ProviderSourceTypes.MISTRAL` 常量。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

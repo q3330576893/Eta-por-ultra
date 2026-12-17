@@ -1,5 +1,15 @@
 # 变更记录
 
+## 3.10.2 · 2026-12-17
+
+### 修复
+
+- 跨模型切换：运行开始时按目标来源清洗历史消息——Mistral 把 `tool_calls[].id` 与 `tool_call_id` 归一到 9 位字母数字并保持两侧一致，非推理端点丢弃 `reasoning_content` 等回放标记，非 Anthropic 目标丢弃 `thinking`/`signature` 块；Gemini 原生协议自己维护 `thoughtSignature`，不参与清洗。此前换模型后旧历史里的这些字段会原样发给新服务商，严格网关直接 400。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.1 · 2026-12-17
 
 ### 修复

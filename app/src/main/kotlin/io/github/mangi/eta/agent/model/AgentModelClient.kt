@@ -149,7 +149,7 @@ internal object AgentModelClient {
         // 延迟目录快照按运行归属键分组：并行子代理 / 后台复盘与主运行并发时互不串台。
         val runKey = operationId.ifBlank { sessionId }
         val initialCapabilities = capabilitiesProvider()
-        val messages = AgentPromptBuilder.buildInitialMessages(
+        var messages = AgentPromptBuilder.buildInitialMessages(
             config,
             prompt,
             images,
@@ -165,6 +165,18 @@ internal object AgentModelClient {
             localProfile = runProfile,
             extraSystemContext = extraSystemContext,
         )
+        // 跨模型切换：history 里可能残留上一模型的 reasoning/thinking 回放标记，或 Mistral 不接受的
+        // 工具调用 id 格式。按目标来源清洗一次；Gemini 原生协议自己维护 thoughtSignature，不参与清洗。
+        if (config.providerType != ProviderTypes.GEMINI) {
+            messages = runCatching {
+                JSONArray(
+                    ProviderProtocolCompat.sanitizeForModelSwitch(
+                        messages.toString(),
+                        config.providerSourceType,
+                    ),
+                )
+            }.getOrDefault(messages)
+        }
         // 会话级 Instruct 模板：作为一条额外 system 消息插在 system 区块末尾（history 之前）。
         // 不修改 AgentPromptBuilder；四个 provider 的 Request 构造都会收集 system 消息，因此自动生效。
         val instruct = if (compactOnly) "" else config.sessionSamplingOverride?.instructTemplate?.trim().orEmpty()
