@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.3** shows a live token estimate under a streaming reply (`≈N tok`, growing with the output) and swaps it for the provider's exact usage once the round ends.
+
 **3.10.2** completes the cross-model history sanitizer: each run rewrites stale replay state for its target — Mistral tool-call ids are normalized, non-reasoning endpoints drop `reasoning_content`, non-Anthropic targets drop `thinking`/`signature`, and Gemini's native protocol is left untouched.
 
 **3.10.1** fixes the 400s that Mistral and similar strict gateways return on streaming requests: the request builder detects a Mistral endpoint from `baseUrl` and stops sending `stream_options`, and `ProviderSourceTypes.MISTRAL` is now defined for later protocol branches.

@@ -1173,7 +1173,8 @@ private fun AgentMessageBlock(
 
         AgentUsageBadge(
             usage = message.usage,
-            visible = !message.isStreaming && message.content.isNotBlank(),
+            visible = message.content.isNotBlank(),
+            streamingContentChars = message.content.length.takeIf { message.isStreaming },
         )
         }
     }
@@ -1182,21 +1183,35 @@ private fun AgentMessageBlock(
 /**
  * 回答下方的用量小字：生成速度 · 总耗时 · 输出 token。
  * 数据来自 [TokenUsageUi]，缺哪项就不显示哪项，全缺时整行不占位。
+ *
+ * 流式期间还没有服务商用量时按已流出字符估算（`≈N tok`），让计数逐步往上走；
+ * 回合结束拿到真实 usage 后直接换成精确值，估算行随之消失。
  */
 @Composable
-private fun AgentUsageBadge(usage: TokenUsageUi?, visible: Boolean) {
-    if (!visible || usage == null) return
-    val tps = usage.generationTokensPerSecond ?: usage.averageTokensPerSecond
-    val seconds = usage.requestDurationMs?.takeIf { it > 0 }?.div(1000.0)
+private fun AgentUsageBadge(
+    usage: TokenUsageUi?,
+    visible: Boolean,
+    streamingContentChars: Int? = null,
+) {
+    if (!visible) return
+    val estimate = streamingContentChars?.takeIf { it > 0 && usage?.outputTokens == null }
+        ?.let(::estimatedStreamingTokens)
+    if (usage == null && estimate == null) return
+    val tps = usage?.generationTokensPerSecond ?: usage?.averageTokensPerSecond
+    val seconds = usage?.requestDurationMs?.takeIf { it > 0 }?.div(1000.0)
     val label = buildString {
         tps?.let { append(String.format(java.util.Locale.US, "%.1f tok/s", it)) }
         seconds?.let {
             if (isNotEmpty()) append(" · ")
             append(String.format(java.util.Locale.US, "%.1fs", it))
         }
-        usage.outputTokens?.takeIf { it > 0 }?.let {
+        usage?.outputTokens?.takeIf { it > 0 }?.let {
             if (isNotEmpty()) append(" · ")
             append(it).append(" tok")
+        }
+        estimate?.let {
+            if (isNotEmpty()) append(" · ")
+            append('≈').append(it).append(" tok")
         }
     }
     if (label.isEmpty()) return
@@ -1210,6 +1225,16 @@ private fun AgentUsageBadge(usage: TokenUsageUi?, visible: Boolean) {
 
 /** 开场白消息由开始对话时写入，标识前缀与写入方保持一致。 */
 private const val GreetingMessagePrefix = "greeting-"
+
+/**
+ * 流式估算用的字符/Token 比，与 [io.github.mangi.eta.agent.model.LiveTokenUsageTracker] 的
+ * `CHARS_PER_TOKEN` 保持同一口径，避免两处估算给出互相矛盾的数。
+ */
+private const val LiveCharsPerToken = 4
+
+/** 流式回答还没有服务商用量时，按已流出字符向上取整估算输出 token。 */
+internal fun estimatedStreamingTokens(charCount: Int): Int =
+    if (charCount <= 0) 0 else (charCount + LiveCharsPerToken - 1) / LiveCharsPerToken
 
 /**
  * 角色回复的署名行：小头像加角色名，开场白额外标注“故事开始”。

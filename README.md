@@ -22,6 +22,8 @@ SHA-256：`405b321c989479d94bf70112891b1256edc604e23d6cb62a4e51ed70e70794a6`
 
 ## 主要能力
 
+**3.10.3** 流式回答下方新增实时用量估算：`≈N tok` 随输出逐字增长，回合结束后换成服务商真实用量。
+
 **3.10.2** 补齐跨模型切换的历史清洗：运行开始时按目标来源改写回放状态——Mistral 归一工具调用 id，非推理端点丢弃 `reasoning_content`，非 Anthropic 目标丢弃 `thinking`/`signature`，Gemini 原生协议不参与清洗。
 
 **3.10.1** 修掉 Mistral 等严格网关在流式请求上的 400：请求构建按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，并补上 `ProviderSourceTypes.MISTRAL` 常量。

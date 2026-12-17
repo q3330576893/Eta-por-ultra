@@ -1,5 +1,22 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.10.3
+
+本版给流式回答加实时用量估算：服务商还没回报 usage 时，回答下方按已流出字符估算输出 token（`≈N tok`，4 字符 ≈ 1 token，向上取整）并随输出增长；回合结束拿到真实用量后直接换成精确值。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.10.3:start -->
+### v3.10.3
+
+#### 新功能
+
+- 流式回答下方实时用量估算：`≈N tok` 随输出增长，回合结束后替换为服务商真实用量（tok/s、耗时、输出 token）。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；`ChatUsageEstimateTest`（3 例）与全量 `:app:testDebugUnitTest` 通过。
+
+<!-- eta-release:3.10.3:end -->
+
 ## 本次发布摘要 — v3.10.2
 
 本版补齐跨模型切换的历史清洗：运行开始时按目标来源改写过期回放状态——Mistral 的工具调用 id 归一为 9 位字母数字并保持两侧一致，非推理端点丢弃 `reasoning_content` 等字段，非 Anthropic 目标丢弃 `thinking`/`signature` 块，Gemini 原生协议自己维护 `thoughtSignature` 不参与清洗。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
