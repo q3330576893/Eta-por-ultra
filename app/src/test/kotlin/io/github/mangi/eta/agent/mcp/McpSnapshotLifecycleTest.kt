@@ -280,13 +280,15 @@ class McpSnapshotLifecycleTest {
             try {
                 Thread.sleep(60)
                 completed.incrementAndGet()
-                exchange.respondJsonRpc(
-                    body,
-                    JSONObject().put("resultType", "complete").put("content", JSONArray()),
-                )
             } finally {
+                // 先释放计数再写响应：响应写完后客户端会立刻发起下一个调用，
+                // 若此时本线程还没减计数，就会把「上一个响应的收尾」误统计成并发。
                 inFlight.decrementAndGet()
             }
+            exchange.respondJsonRpc(
+                body,
+                JSONObject().put("resultType", "complete").put("content", JSONArray()),
+            )
         }
         val definition = McpToolDefinition("slow", inputSchemaJson = OBJECT_SCHEMA)
         val setting = McpServerSetting(
