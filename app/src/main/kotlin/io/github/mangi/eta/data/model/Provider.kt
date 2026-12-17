@@ -45,6 +45,7 @@ internal object ProviderSourceTypes {
     const val STEPFUN = "stepfun"
     const val SILICONFLOW = "siliconflow"
     const val OPENROUTER = "openrouter"
+    const val MISTRAL = "mistral"
     const val ZHIPU = "zhipu"
     const val VOLCENGINE = "volcengine"
     const val QIANFAN = "qianfan"

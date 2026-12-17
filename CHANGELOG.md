@@ -1,5 +1,15 @@
 # 变更记录
 
+## 3.10.1 · 2026-12-17
+
+### 修复
+
+- Mistral 等严格网关：按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，避免兼容网关在流式请求上直接 400；新增 `ProviderSourceTypes.MISTRAL` 常量供后续协议分支使用。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；相关 `OpenAiChatCompletionsProviderTest` / `ProviderProtocolCompatTest` 用例通过。
+
 ## 3.10.0 · 2026-12-17
 
 本版给浏览器加了语义快照动作，并修掉图片暂存写满磁盘、会话列表批量切换抖动、模型胶囊切换闪烁三处实际问题；同批还落了一批只做基础、暂不改现有行为的移植件。

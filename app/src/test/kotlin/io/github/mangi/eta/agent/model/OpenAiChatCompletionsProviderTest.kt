@@ -252,6 +252,17 @@ class OpenAiChatCompletionsProviderTest {
     }
 
     @Test
+    fun requestOmitsStreamOptionsForMistralCompatibleGateways() {
+        val request = OpenAiChatCompletionsProvider.buildRequestJson(
+            providerRequest("https://api.mistral.ai/v1").config,
+            JSONArray().put(JSONObject().put("role", "user").put("content", "hi")),
+            JSONArray(),
+        )
+
+        assertTrue(!request.has("stream_options"))
+    }
+
+    @Test
     fun requestMergesSystemMessagesAtTheBeginningForStrictChatTemplates() {
         val requestBody = AtomicReference<String>()
         val body = buildString {

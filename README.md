@@ -22,6 +22,8 @@ SHA-256：`a8daeb685f83cfda6360316b4fbfba922917e15a07398d5aea9872e8533ecae3`
 
 ## 主要能力
 
+**3.10.1** 修掉 Mistral 等严格网关在流式请求上的 400：请求构建按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，并补上 `ProviderSourceTypes.MISTRAL` 常量。
+
 **3.10.0** 给浏览器加了语义快照：`browser_use` 新增 `snapshot` 动作，把当前页面压成 `[e1]…[eN]` 编号元素清单（角色、名称、文本、可见性与可点性、坐标、所属滚动容器），支持 `viewport`/`document` 取景、按角色或文本过滤与 `offset`/`limit` 分页，编号写回 `data-eta-ref` 供后续点击与输入直接定位。修复图片暂存写满磁盘（按分区安全水位预留 512 MB～1 GB 或容量 2%，每 1 MB 复查一次，空间不足报「可用存储空间不足，无法暂存图片」）、会话列表切换批量模式时整列抖动、模型胶囊写入配置期间整颗变灰闪烁，以及只写 `required` 的 `oneOf`/`anyOf` 工具 schema 在 OpenAI 系与 Mistral 等严格网关上的 400。同批落地的 MCP OAuth 2.1 请求构造、实时 token 用量与流式历史窗口、终端环境诊断、聊天实时观看/接管面板目前只到可编译、带单测的基础层，尚未接入现有界面。
 
 **3.9.0** 移植上游 Mangi-11/Eta v4.0.2 的请求体与检索能力：服务商与模型两级都能追加自定义 JSON 请求体（16 KB 上限、保护 `messages`/`system` 等核心键、非法 JSON 保留原配置），MCP 工具超过 64 个时改由 `mcp_search_tools` / `mcp_call_tool` 按需检索再调用，GitHub 技能安装在 API 限流时自动回退 Smart HTTP 并直接走 codeload 下载，同时缓存 `ETag` 与技能根目录。终端方面 Linux 控制台优先 `/bin/bash`、输出默认跟底并新增「回到底部」按钮，挂载或环境异常给出可读提示；执行通知只报模型与当前动作，不再暴露提问原文。

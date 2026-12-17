@@ -1,8 +1,22 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.10.0
+## 本次发布摘要 — v3.10.1
 
-本版给浏览器加了语义快照：`browser_use` 新增 `snapshot` 动作，把页面压成 `[e1]…[eN]` 编号元素清单并写回 `data-eta-ref`，后续点击与输入可直接按编号定位；同时修掉图片暂存写满磁盘、会话列表切换批量模式抖动、模型胶囊切换闪烁三处问题。MCP OAuth 2.1 请求构造、实时用量与流式历史窗口、终端环境诊断、聊天实时接管面板本版只作为可编译、带单测的基础落地，尚未接入现有界面。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+本版修掉 Mistral 等严格网关在流式请求上的 400：请求构建按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，并新增 `ProviderSourceTypes.MISTRAL` 常量。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.10.1:start -->
+### v3.10.1
+
+#### 修复
+
+- Mistral 等严格网关：按 `baseUrl` 识别 Mistral 端点后不再发送 `stream_options`，避免兼容网关在流式请求上直接 400。
+- 新增 `ProviderSourceTypes.MISTRAL` 常量，供后续按来源分流协议细节。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；`OpenAiChatCompletionsProviderTest`、`ProviderProtocolCompatTest` 全部通过。
+
+<!-- eta-release:3.10.1:end -->
 
 <!-- eta-release:3.10.0:start -->
 ### v3.10.0

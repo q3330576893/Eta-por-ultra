@@ -115,7 +115,8 @@ internal object OpenAiChatCompletionsProvider : AgentProviderClient {
             .put("tools", projectedTools)
             .put("tool_choice", "auto")
             .also { request ->
-                if (sourceType != ProviderSourceTypes.OPENROUTER) {
+                // OpenRouter 不接受 stream_options，按 baseUrl 识别的 Mistral 等网关同样会 400。
+                if (ProviderProtocolCompat.supportsStreamUsageOptions(sourceType, config.baseUrl)) {
                     request.put("stream_options", JSONObject().put("include_usage", true))
                 }
                 mergeExtraBody(request, config.extraBodyJson)
