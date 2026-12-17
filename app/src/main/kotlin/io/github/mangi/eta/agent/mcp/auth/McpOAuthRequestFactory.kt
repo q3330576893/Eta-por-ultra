@@ -572,7 +572,21 @@ internal object McpOAuthRequestFactory {
         return normalized == "localhost" ||
             normalized == "::1" ||
             normalized == "0:0:0:0:0:0:0:1" ||
-            normalized.startsWith("127.")
+            isLoopbackIpv4(normalized)
+    }
+
+    /**
+     * 只认完整的 127.0.0.0/8 四段地址，`127.0.0.1.evil.com` 这类前缀攻击不再算 loopback。
+     */
+    private fun isLoopbackIpv4(host: String): Boolean {
+        val parts = host.split('.')
+        if (parts.size != 4) return false
+        val octets = parts.map { part ->
+            if (part.isEmpty() || part.length > 3 || part.any { !it.isDigit() }) return false
+            part.toInt()
+        }
+        if (octets.any { it !in 0..255 }) return false
+        return octets[0] == 127
     }
 }
 

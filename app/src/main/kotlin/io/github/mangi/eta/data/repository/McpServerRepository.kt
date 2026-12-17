@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository
 
 import android.content.Context
 import androidx.room.withTransaction
+import io.github.mangi.eta.agent.mcp.auth.McpOAuthCoordinator
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.toDomain
 import io.github.mangi.eta.data.db.toEntity
@@ -97,12 +98,15 @@ internal object McpServerRepository {
         withCurrentDiscoverySource(serverId) { it }
 
     /** Publish source-bound results before a concurrent settings write can change their identity. */
-    suspend fun <T> withCurrentDiscoverySource(serverId: String, block: (McpDiscoverySource) -> T): T =
-        mutationMutex.withLock {
+    suspend fun <T> withCurrentDiscoverySource(serverId: String, block: (McpDiscoverySource) -> T): T {
+        // OAuth 令牌过期时先续期，再进互斥区读凭据：刷新本身要发 HTTP，不能占着写锁。
+        runCatching { McpOAuthCoordinator.refreshIfExpired(context(), serverId) }
+        return mutationMutex.withLock {
             val server = requireNotNull(serverById(serverId)) { "MCP 服务器不存在" }
             val token = secrets().bearerToken(serverId)
             block(McpDiscoverySource(server, token, discoveryIdentity(server, token)))
         }
+    }
 
     fun discoveryIdentity(server: McpServerSetting, bearerToken: String?): McpDiscoveryIdentity =
         McpDiscoveryIdentity.capture(server, bearerToken, connectionRevisions[server.id] ?: 0L)

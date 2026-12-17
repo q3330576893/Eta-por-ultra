@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_oauth_title">OAuth 授权</string>
+    <string name="mcp_oauth_status_authorized">已授权，%1$s 到期</string>
+    <string name="mcp_oauth_status_authorized_no_expiry">已授权（服务器未提供到期时间）</string>
+    <string name="mcp_oauth_status_expired">授权已过期</string>
+    <string name="mcp_oauth_status_not_authorized">尚未授权</string>
+    <string name="mcp_oauth_status_unavailable">该服务器不支持 OAuth</string>
+    <string name="mcp_oauth_status_not_configured">未启用 OAuth</string>
+    <string name="mcp_oauth_action_authorize">授权登录</string>
+    <string name="mcp_oauth_action_reauthorize">重新授权</string>
+    <string name="mcp_oauth_action_cancel">取消授权</string>
+    <string name="mcp_oauth_action_revoke">撤销授权</string>
+    <string name="mcp_oauth_action_waiting">等待浏览器…</string>
+    <string name="mcp_oauth_unsupported_hint">该服务器未公布 OAuth 元数据，只能手工填写 Bearer 令牌</string>
+    <string name="mcp_oauth_enable_hint">改用 OAuth 2.1 授权登录（推荐，无需手工粘贴令牌）</string>
+    <string name="mcp_oauth_enabled_summary">已启用 OAuth 授权</string>
+</resources>

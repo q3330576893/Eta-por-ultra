@@ -14,13 +14,17 @@ internal object McpAuthorizationType {
     const val QUERY_KEY = "query:key"
     const val QUERY_AK = "query:ak"
 
+    /** OAuth 2.1：令牌由授权服务器签发，运行时同样以 `Authorization: Bearer` 发送。 */
+    const val OAUTH = "oauth"
+
     fun queryParameterName(type: String): String? = when (type) {
         QUERY_KEY -> "key"
         QUERY_AK -> "ak"
         else -> null
     }
 
-    fun usesStoredSecret(type: String): Boolean = type == BEARER || queryParameterName(type) != null
+    fun usesStoredSecret(type: String): Boolean =
+        type == BEARER || type == OAUTH || queryParameterName(type) != null
 }
 
 @Serializable

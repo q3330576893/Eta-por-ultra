@@ -1,5 +1,24 @@
 # 变更记录
 
+## 3.10.4 · 2026-12-17
+
+### 新功能
+
+- MCP 远程服务器支持 OAuth 2.1 授权登录：服务器返回 401 时按 RFC 9728/8414 自动发现授权服务器、动态注册客户端（RFC 7591）、以 PKCE（S256）发起授权码流程，回调由 App 内置的 `127.0.0.1` 回环接收器接住，令牌落盘在应用私有目录并可自动刷新。设置页服务器详情新增「OAuth 授权」区块（授权 / 重新授权 / 取消 / 撤销，含到期时间与错误提示），启用后无需再手工粘贴 Bearer 令牌，MCP 请求仍以标准 `Authorization: Bearer` 发送。
+
+### 内部基础（本轮不改变界面行为）
+
+- 长对话上翻滚动决策抽成纯函数：`LOAD_EARLIER` 优先于 `FOLLOW_LATEST`，流式输出期间用户翻到顶部不再被拽回底部；空列表既不加更早历史也不跟底。
+- Gemini 原生 `generateContent` 历史投影（工具调用与结果配对、孤儿结果丢弃、缺失结果补错、`thoughtSignature` 透传）已就绪，当前 Interactions 协议路径不受影响。
+
+### 修复
+
+- MCP OAuth 凭据文件名改为文档约定的 `<8 位十六进制>_<安全化服务器 ID>.json`；此前截断的是摘要字节，文件名里出现 16 位哈希。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `McpOAuthFlowTest`（11 例）、`McpOAuthStoreTest`（20 例）、`McpOAuthLoopbackReceiverTest`（10 例）、`McpOAuthPkceTest`（26 例）、`McpOAuthRequestFactoryTest`（5 例）、`HistoryScrollDemandTest`（9 例）、`GeminiHistoryFormatterTest`（10 例）；全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.3 · 2026-12-17
 
 ### 新功能

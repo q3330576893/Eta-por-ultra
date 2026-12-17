@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_oauth_title">OAuth 授權</string>
+    <string name="mcp_oauth_status_authorized">已授權，%1$s 到期</string>
+    <string name="mcp_oauth_status_authorized_no_expiry">已授權（伺服器未提供到期時間）</string>
+    <string name="mcp_oauth_status_expired">授權已過期</string>
+    <string name="mcp_oauth_status_not_authorized">尚未授權</string>
+    <string name="mcp_oauth_status_unavailable">該伺服器不支援 OAuth</string>
+    <string name="mcp_oauth_status_not_configured">未啟用 OAuth</string>
+    <string name="mcp_oauth_action_authorize">授權登入</string>
+    <string name="mcp_oauth_action_reauthorize">重新授權</string>
+    <string name="mcp_oauth_action_cancel">取消授權</string>
+    <string name="mcp_oauth_action_revoke">撤銷授權</string>
+    <string name="mcp_oauth_action_waiting">等待瀏覽器…</string>
+    <string name="mcp_oauth_unsupported_hint">該伺服器未公布 OAuth 中繼資料，只能手動填寫 Bearer 權杖</string>
+    <string name="mcp_oauth_enable_hint">改用 OAuth 2.1 授權登入（推薦，無需手動貼上權杖）</string>
+    <string name="mcp_oauth_enabled_summary">已啟用 OAuth 授權</string>
+</resources>

@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.4** brings OAuth 2.1 sign-in to remote MCP servers: when a server answers 401, Eta discovers the authorization server metadata, registers a client dynamically and runs the PKCE authorization-code flow, catching the callback in an in-app `127.0.0.1` loopback receiver and keeping tokens in private app storage with automatic expiry refresh. The server detail page gains an OAuth section (authorize / re-authorize / cancel / revoke, with expiry and failure reasons), so no hand-pasted bearer token is needed while MCP requests still travel with the standard `Authorization: Bearer` header.
+
 **3.10.3** shows a live token estimate under a streaming reply (`≈N tok`, growing with the output) and swaps it for the provider's exact usage once the round ends.
 
 **3.10.2** completes the cross-model history sanitizer: each run rewrites stale replay state for its target — Mistral tool-call ids are normalized, non-reasoning endpoints drop `reasoning_content`, non-Anthropic targets drop `thinking`/`signature`, and Gemini's native protocol is left untouched.

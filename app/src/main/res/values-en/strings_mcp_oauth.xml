@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mcp_oauth_title">OAuth authorization</string>
+    <string name="mcp_oauth_status_authorized">Authorized · expires %1$s</string>
+    <string name="mcp_oauth_status_authorized_no_expiry">Authorized · no expiry reported by the server</string>
+    <string name="mcp_oauth_status_expired">Authorization expired</string>
+    <string name="mcp_oauth_status_not_authorized">Not authorized</string>
+    <string name="mcp_oauth_status_unavailable">This server does not support OAuth</string>
+    <string name="mcp_oauth_status_not_configured">OAuth is not enabled</string>
+    <string name="mcp_oauth_action_authorize">Authorize</string>
+    <string name="mcp_oauth_action_reauthorize">Reauthorize</string>
+    <string name="mcp_oauth_action_cancel">Cancel authorization</string>
+    <string name="mcp_oauth_action_revoke">Revoke authorization</string>
+    <string name="mcp_oauth_action_waiting">Waiting for the browser…</string>
+    <string name="mcp_oauth_unsupported_hint">This server publishes no OAuth metadata, so only a hand-entered Bearer token can be used</string>
+    <string name="mcp_oauth_enable_hint">Sign in with OAuth 2.1 instead (no token pasting required)</string>
+    <string name="mcp_oauth_enabled_summary">OAuth authorization enabled</string>
+</resources>

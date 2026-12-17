@@ -5,6 +5,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import io.github.mangi.eta.agent.mcp.McpConnectionChecks
+import io.github.mangi.eta.agent.mcp.auth.McpOAuthCoordinator
+import io.github.mangi.eta.agent.mcp.auth.McpOAuthCredentialState
 import io.github.mangi.eta.agent.mcp.McpHealthOperation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -110,6 +112,8 @@ import io.github.mangi.eta.ui.components.EtaTextButton
 import io.github.mangi.eta.ui.components.EtaWindowDialog
 import io.github.mangi.eta.ui.components.InlineAlert
 import io.github.mangi.eta.ui.components.InlineAlertLevel
+import io.github.mangi.eta.ui.pages.mcp.McpOAuthSection
+import io.github.mangi.eta.ui.pages.mcp.McpOAuthStatus
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.MiuixDialogActions
 import io.github.mangi.eta.ui.components.MiuixScaffoldPage
@@ -174,6 +178,8 @@ internal class McpCredentialUpdate private constructor(
         fun from(currentType: String, value: String): McpCredentialUpdate = McpCredentialUpdate(
             authorizationType = when {
                 McpAuthorizationType.queryParameterName(currentType) != null -> currentType
+                // OAuth 的令牌由授权服务器下发，输入框留空不代表要退回匿名。
+                currentType == McpAuthorizationType.OAUTH -> McpAuthorizationType.OAUTH
                 value.isBlank() -> McpAuthorizationType.NONE
                 else -> McpAuthorizationType.BEARER
             },
@@ -183,6 +189,22 @@ internal class McpCredentialUpdate private constructor(
 }
 
 /** 两个独立的发现范围；国外列表不再混入国内服务。 */
+/**
+ * 数据层授权快照 → 区块状态。
+ *
+ * `authorized = false` 且带有到期时间代表「令牌过期且没有 refresh_token，只能重新登录」，
+ * 其余 `authorized = false` 就是从未授权过；两者给用户的动作不同（重新授权 / 授权登录）。
+ */
+private fun oauthStatusOf(state: McpOAuthCredentialState): McpOAuthStatus = when {
+    !state.configured -> McpOAuthStatus.NotConfigured
+    !state.authorized && state.expiresAtEpochSeconds != null -> McpOAuthStatus.Expired
+    !state.authorized -> McpOAuthStatus.NotAuthorized
+    else -> McpOAuthStatus.Authorized(
+        expiresAtEpochSeconds = state.expiresAtEpochSeconds,
+        scope = state.scope,
+    )
+}
+
 internal enum class McpConnectorRegion { DOMESTIC, OVERSEAS }
 
 /** 自定义入口独立于目录，搜索和场景过滤只作用于当前地区。 */
@@ -703,6 +725,10 @@ internal fun McpServerDetailScreen(
     var showDelete by remember { mutableStateOf(false) }
     var showToken by remember { mutableStateOf(false) }
     var token by remember { mutableStateOf("") }
+    // OAuth 授权是一次可能持续数分钟的交互（要等用户在浏览器里登录），
+    // 所以忙碌与错误都留在页面上，不弹一次就消失的 toast。
+    var oauthBusy by remember(serverId) { mutableStateOf(false) }
+    var oauthError by remember(serverId) { mutableStateOf<String?>(null) }
     // 刷新结果：留在页面上而不是只弹一次 toast，用户回头还能看到「少了什么」。
     var refreshNote by remember { mutableStateOf<String?>(null) }
     // 服务端返回空目录时的确认：先问，再决定是否覆盖既有工具与勾选。
@@ -777,6 +803,27 @@ internal fun McpServerDetailScreen(
                 )
 
                 EtaPreferenceDivider(hasLeading = false)
+                // OAuth 是「换一种凭据来源」，因此和「更新令牌」并列，而不是藏在弹窗里：
+                // 支持 OAuth 的服务器不必手工粘贴令牌，切过来就能走浏览器登录。
+                EtaArrowPreference(
+                    title = stringResource(R.string.mcp_oauth_title),
+                    summary = if (server.authorizationType == McpAuthorizationType.OAUTH) {
+                        stringResource(R.string.mcp_oauth_enabled_summary)
+                    } else {
+                        stringResource(R.string.mcp_oauth_enable_hint)
+                    },
+                    onClick = {
+                        if (server.authorizationType != McpAuthorizationType.OAUTH) {
+                            scope.launch(Dispatchers.IO) {
+                                McpServerRepository.update(
+                                    server.copy(authorizationType = McpAuthorizationType.OAUTH),
+                                )
+                            }
+                        }
+                    },
+                )
+
+                EtaPreferenceDivider(hasLeading = false)
                 // AUTO 会静默回退 legacy：把当前实际生效的版本与来源摆出来，
                 // 用户排查「工具怎么少了」时至少知道自己跑在哪个协议家族上。
                 EtaPreference(
@@ -809,6 +856,52 @@ internal fun McpServerDetailScreen(
             McpGatewayGuide.hintForEndpoint(server.url)?.let { hint ->
                 Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
                     InlineAlert(text = hint, level = InlineAlertLevel.Warning)
+                }
+            }
+        }
+        // OAuth 区块只在服务器确实启用了 OAuth 时出现：其余情况下「更新令牌」就是全部凭据入口。
+        if (server.authorizationType == McpAuthorizationType.OAUTH) {
+            item(key = "oauth") {
+                Column(modifier = Modifier.padding(horizontal = EtaPreferenceDefaults.SidePadding)) {
+                    EtaPreferenceGroup {
+                        McpOAuthSection(
+                            status = oauthStatusOf(McpOAuthCoordinator.credentialState(context, server)),
+                            busy = oauthBusy,
+                            authorizationInProgress = oauthBusy,
+                            errorMessage = oauthError,
+                            onAuthorize = {
+                                if (!oauthBusy) {
+                                    oauthBusy = true
+                                    oauthError = null
+                                    scope.launch {
+                                        runCatching { McpOAuthCoordinator.authorize(context, server) }
+                                            .onFailure { failure ->
+                                                oauthError = failure.message ?: "授权失败"
+                                            }
+                                        oauthBusy = false
+                                    }
+                                }
+                            },
+                            onCancel = {
+                                McpOAuthCoordinator.cancel(server.id)
+                                oauthBusy = false
+                            },
+                            onRevoke = {
+                                if (!oauthBusy) {
+                                    oauthBusy = true
+                                    oauthError = null
+                                    scope.launch {
+                                        runCatching { McpOAuthCoordinator.revoke(context, server) }
+                                            .onFailure { failure ->
+                                                oauthError = failure.message ?: "撤销失败"
+                                            }
+                                        oauthBusy = false
+                                    }
+                                }
+                            },
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    }
                 }
             }
         }
