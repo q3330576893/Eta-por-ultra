@@ -25,6 +25,7 @@ REQUIRED_SUITES = {
     "McpCredentialUpdateTest", "McpConnectorDiscoveryTest", "McpConnectorNavigationTest",
     # 3.10.4：MCP OAuth 2.1 授权的流程编排、令牌落盘与回环回调都必须有独立用例守卫。
     "McpOAuthFlowTest", "McpOAuthStoreTest", "McpOAuthLoopbackReceiverTest",
+    "McpOAuthRefreshOnAuthFailureTest",
     "EtaSettingsGlassTest", "EtaSettingsControlsTest", "OnboardingRetirementTest",
     "ConnectorCatalogTest", "ConnectorEndpointValidatorTest", "PluginCatalogTest",
     "PromptBoundaryOverviewTest",

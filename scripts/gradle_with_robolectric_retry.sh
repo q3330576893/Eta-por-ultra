@@ -16,7 +16,8 @@ if [ "$#" -eq 0 ]; then
 fi
 
 log_file="${GRADLE_RETRY_LOG:-$(mktemp -t gradle-robolectric-retry.XXXXXX.log)}"
-max_attempts="${GRADLE_RETRY_ATTEMPTS:-3}"
+# Maven Central 的 429 往往持续几分钟：光是快速重试三次仍会全灭，所以给 6 次机会并逐次退避。
+max_attempts="${GRADLE_RETRY_ATTEMPTS:-6}"
 attempt=1
 
 while :; do
@@ -27,9 +28,16 @@ while :; do
   fi
   if grep -q 'Failed to fetch maven artifact org.robolectric:android-all-instrumented' "$log_file" \
     && [ "$attempt" -lt "$max_attempts" ]; then
-    echo "::warning::Robolectric 运行包下载失败（第 ${attempt} 次，共 ${max_attempts} 次），20 秒后重试"
+    case "$attempt" in
+      1) delay=15 ;;
+      2) delay=30 ;;
+      3) delay=60 ;;
+      4) delay=90 ;;
+      *) delay=120 ;;
+    esac
+    echo "::warning::Robolectric 运行包下载失败（第 ${attempt} 次，共 ${max_attempts} 次），${delay} 秒后重试"
     attempt=$((attempt + 1))
-    sleep 20
+    sleep "$delay"
     continue
   fi
   exit "$status"

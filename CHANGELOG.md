@@ -1,5 +1,19 @@
 # 变更记录
 
+## 3.10.5 · 2026-12-17
+
+### 新功能
+
+- MCP OAuth 令牌过期不再让整次连接直接失败：当 MCP 服务器拒绝认证（HTTP 401/403/407）且该服务器用的是 OAuth 授权时，自动用 refresh_token 换一次新令牌并重试一次（仍以新令牌镜像回运行时凭据）；静态 Bearer 服务器、没有 refresh_token 或刷新失败时保持原有失败原因与「请检查 Bearer Token」提示，不会把两种原因混在一起。
+
+### 修复
+
+- CI 的 Robolectric 运行包下载重试从 3 次快速重试改为 6 次逐次退避（15/30/60/90/120 秒）：Maven Central 的 429 常持续数分钟，原来的 20 秒间隔会用完后仍然全灭，整条流水线因与代码无关的网络限流判失败。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `McpOAuthRefreshOnAuthFailureTest`（7 例）；全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.4 · 2026-12-17
 
 ### 新功能

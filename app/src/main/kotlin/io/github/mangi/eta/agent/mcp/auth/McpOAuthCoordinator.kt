@@ -36,6 +36,73 @@ internal data class McpOAuthCredentialState(
 }
 
 /**
+ * 令牌续期的可注入形态：把「用哪个 Context、读哪一份凭据」固定在运行时，
+ * 让连接健康检查只依赖一个 `suspend (McpServerSetting) -> Boolean`，
+ * 纯 JVM 单测因此不需要启动 Android 环境。
+ */
+internal interface OAuthRefresher {
+
+    /**
+     * 不看 `expires_at`，直接用 refresh_token 换一次 access_token。
+     *
+     * 返回 true 表示运行时已经拿到新令牌；非 OAUTH 服务器、没有 refresh_token、
+     * 令牌端点失败一律 false，且不抛异常。
+     */
+    suspend fun refreshNow(server: McpServerSetting): Boolean
+}
+
+/**
+ * 令牌续期的唯一实现：按需刷新（[force] = false，只续已过期的）与 401 之后的强制刷新
+ * （[force] = true）走同一段代码，避免两份刷新逻辑各自漂移。
+ *
+ * 依赖全部从构造函数注入，因此本类不碰 Android、不发 HTTP，可以直接在 JVM 上替换。
+ * 失败只返回 false：调用方要么保留最初那次 401 的提示，要么等真正的 401 报给用户。
+ */
+internal class McpOAuthTokenRefresh(
+    private val loadCredential: (String) -> McpOAuthCredential?,
+    private val saveCredential: (String, McpOAuthCredential) -> Unit,
+    private val exchange: suspend (String, OAuthServerMetadata, OAuthClientRegistration) -> TokenSet,
+    private val publishRuntime: suspend (McpServerSetting, TokenSet) -> Unit,
+    private val nowEpochSeconds: () -> Long,
+) {
+
+    suspend fun refresh(server: McpServerSetting, force: Boolean): Boolean {
+        if (server.authorizationType != McpAuthorizationType.OAUTH) return false
+        val serverId = server.id
+        if (serverId.isBlank()) return false
+        val credential = loadCredential(serverId) ?: return false
+        // 强制刷新完全不看过期时间：服务端提前吊销时 expires_at 还没到，401 是唯一信号。
+        if (!force && !credential.isExpired(nowEpochSeconds())) return false
+        if (credential.refreshToken.isBlank()) return false
+        val tokenSet = runCatching {
+            exchange(serverId, credential.metadata(), credential.registration())
+        }.getOrNull() ?: return false
+        if (!tokenSet.isAuthorized) return false
+        val now = nowEpochSeconds()
+        runCatching { saveCredential(serverId, credential.withTokens(tokenSet, now)) }
+        runCatching { publishRuntime(server, tokenSet) }
+        return true
+    }
+}
+
+/** 凭据里存的发现结果原样喂给令牌端点，刷新时不必重新 discover。 */
+private fun McpOAuthCredential.metadata(): OAuthServerMetadata = OAuthServerMetadata(
+    resource = resource,
+    issuer = issuer,
+    authorizationEndpoint = authorizationEndpoint,
+    tokenEndpoint = tokenEndpoint,
+    registrationEndpoint = registrationEndpoint.takeIf { it.isNotBlank() },
+    defaultScope = scope,
+)
+
+/** 刷新请求必须带上注册时的 client 身份，否则令牌端点会以 invalid_client 拒绝。 */
+private fun McpOAuthCredential.registration(): OAuthClientRegistration = OAuthClientRegistration(
+    clientId = clientId,
+    clientSecret = clientSecret,
+    tokenEndpointAuthMethod = tokenEndpointAuthMethod,
+)
+
+/**
  * MCP OAuth 2.1 的运行时编排：把发现 / 注册 / PKCE / 回环回调 / 凭据仓库串成一次可调用的登录。
  *
  * 分工固定为：
@@ -94,22 +161,6 @@ internal object McpOAuthCoordinator {
         resource = metadata.resource,
         lastAuthorizedAtEpochSeconds = nowEpochSeconds,
     )
-
-    private fun metadataOf(credential: McpOAuthCredential): OAuthServerMetadata = OAuthServerMetadata(
-        resource = credential.resource,
-        issuer = credential.issuer,
-        authorizationEndpoint = credential.authorizationEndpoint,
-        tokenEndpoint = credential.tokenEndpoint,
-        registrationEndpoint = credential.registrationEndpoint.takeIf { it.isNotBlank() },
-        defaultScope = credential.scope,
-    )
-
-    private fun registrationOf(credential: McpOAuthCredential): OAuthClientRegistration =
-        OAuthClientRegistration(
-            clientId = credential.clientId,
-            clientSecret = credential.clientSecret,
-            tokenEndpointAuthMethod = credential.tokenEndpointAuthMethod,
-        )
 
     /**
      * 一次授权的完整生命周期：起回环接收器 → 发现并注册 → 打开浏览器 → 等回调 → 换令牌 → 落库。
@@ -204,27 +255,60 @@ internal object McpOAuthCoordinator {
     suspend fun refreshIfExpired(context: Context, serverId: String) {
         withContext(Dispatchers.IO) {
             val server = runCatching { McpServerRepository.serverById(serverId) }.getOrNull() ?: return@withContext
-            if (server.authorizationType != McpAuthorizationType.OAUTH) return@withContext
-            val store = runCatching { store(context) }.getOrNull() ?: return@withContext
-            val credential = runCatching { store.load(serverId) }.getOrNull() ?: return@withContext
-            if (!credential.isExpired(now())) return@withContext
-            if (credential.refreshToken.isBlank()) return@withContext
-            val flow = McpOAuthFlow(
-                transport = OkHttpOAuthTransport(httpClient),
-                credentials = OAuthCredentialSink { id, tokenSet, metadata, registration, now ->
-                    store.save(id, credentialOf(tokenSet, metadata, registration, now))
-                },
-                existing = { null },
-                nowEpochSeconds = ::now,
-                redirectUriProvider = { "" },
-            )
-            val tokenSet = runCatching {
-                flow.refresh(serverId, metadataOf(credential), registrationOf(credential))
-            }.getOrNull() ?: return@withContext
-            runCatching { store.save(serverId, credential.withTokens(tokenSet, now())) }
-            mirrorToRuntime(server, tokenSet)
+            runCatching { tokenRefresh(context).refresh(server, force = false) }
         }
     }
+
+    /**
+     * 强制刷新：不看 `expires_at`，直接拿 refresh_token 换新令牌并镜像回 [McpServerRepository]
+     * （MCP 运行时只从那里读 Bearer Token）。
+     *
+     * 返回 true 表示运行时已经拿到新令牌、可以用它重试一次；非 OAUTH 服务器、没有
+     * refresh_token、令牌端点失败一律返回 false 且不抛异常——调用方只需要决定「要不要重试」，
+     * 真正的失败原因仍由最初那次 401 报给用户。
+     */
+    suspend fun refreshNow(context: Context, server: McpServerSetting): Boolean =
+        withContext(Dispatchers.IO) {
+            if (server.id.isBlank()) return@withContext false
+            // 服务器可能刚被编辑过：以仓库里的最新设置为准，读不到才回落到调用方的快照。
+            val current = runCatching { McpServerRepository.serverById(server.id) }.getOrNull() ?: server
+            runCatching { tokenRefresh(context).refresh(current, force = true) }.getOrDefault(false)
+        }
+
+    /** 绑定到给定 Context 的刷新器：调用方只依赖接口，测试可以直接换替身。 */
+    fun refresher(context: Context): OAuthRefresher = object : OAuthRefresher {
+        override suspend fun refreshNow(server: McpServerSetting): Boolean =
+            McpOAuthCoordinator.refreshNow(context, server)
+    }
+
+    /** 真实依赖的组装：磁盘凭据 + OkHttp 换令牌 + 镜像回运行时。 */
+    private fun tokenRefresh(context: Context): McpOAuthTokenRefresh {
+        // 凭据目录不可用时按「没有凭据」处理：续期失败不能反过来打断调用方。
+        val store = runCatching { store(context) }.getOrNull()
+        return McpOAuthTokenRefresh(
+            loadCredential = { serverId -> store?.let { runCatching { it.load(serverId) }.getOrNull() } },
+            saveCredential = { serverId, credential -> store?.save(serverId, credential) },
+            exchange = { serverId, metadata, registration ->
+                store?.let { current -> flowFor(current).refresh(serverId, metadata, registration) }
+                    ?: throw McpOAuthException(
+                        McpOAuthErrorCodes.REFRESH_FAILED,
+                        "MCP OAuth 凭据目录不可用，无法刷新令牌。",
+                    )
+            },
+            publishRuntime = { server, tokenSet -> mirrorToRuntime(server, tokenSet) },
+            nowEpochSeconds = ::now,
+        )
+    }
+
+    private fun flowFor(store: McpOAuthStore): McpOAuthFlow = McpOAuthFlow(
+        transport = OkHttpOAuthTransport(httpClient),
+        credentials = OAuthCredentialSink { id, tokenSet, metadata, registration, now ->
+            store.save(id, credentialOf(tokenSet, metadata, registration, now))
+        },
+        existing = { null },
+        nowEpochSeconds = ::now,
+        redirectUriProvider = { "" },
+    )
 
     private suspend fun mirrorToRuntime(server: McpServerSetting, tokenSet: TokenSet?) {
         runCatching {

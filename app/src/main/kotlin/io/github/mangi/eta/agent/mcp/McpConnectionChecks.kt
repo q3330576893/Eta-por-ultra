@@ -1,6 +1,9 @@
 package io.github.mangi.eta.agent.mcp
 
 import android.content.Context
+import io.github.mangi.eta.agent.mcp.auth.McpOAuthCoordinator
+import io.github.mangi.eta.agent.mcp.auth.OAuthRefresher
+import io.github.mangi.eta.data.model.McpAuthorizationType
 import io.github.mangi.eta.data.repository.McpDiscoverySource
 import io.github.mangi.eta.data.repository.McpServerRepository
 import java.util.concurrent.ConcurrentHashMap
@@ -23,7 +26,10 @@ internal class McpConnectionChecks internal constructor(
     context: Context,
     private val sourceLookup: suspend (String) -> McpDiscoverySource = McpServerRepository::discoverySource,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    /** 401 之后的令牌续期入口；运行时绑定到 [McpOAuthCoordinator]，测试可以注入替身。 */
+    private val oauthRefresher: OAuthRefresher = McpOAuthCoordinator.refresher(context),
 ) {
+    private val authRetry = McpAuthRetry(oauthRefresher)
     private val preferences = context.applicationContext.getSharedPreferences("eta_mcp_health_v1", Context.MODE_PRIVATE)
     val journal = McpHealthJournal(readRecords(), ::persistRecords)
     val records get() = journal.records
@@ -48,7 +54,7 @@ internal class McpConnectionChecks internal constructor(
         clearEmptyCatalog(serverId)
         task.job = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                val source = sourceLookup(serverId)
+                var source = sourceLookup(serverId)
                 currentCoroutineContext().ensureActive()
                 journal.bindConnection(serverId, attempt.id, mcpHealthConnectionKey(source.server, source.bearerToken))
                 val observer = McpDiscoveryObserver { stage, status -> journal.stage(serverId, attempt.id, stage, status) }
@@ -58,11 +64,25 @@ internal class McpConnectionChecks internal constructor(
                 }
                 var emptyCatalog: McpEmptyCatalogException? = null
                 val result = try {
-                    if (operation == McpHealthOperation.TEST) {
-                        McpServerManager.discover(source.server, source.bearerToken, allowEmptyCatalog = true,
-                            discoveryIdentity = source.identity, observer = observer, clientReady = onClient)
-                    } else {
-                        McpServerManager.refresh(serverId, observer = observer, clientReady = onClient, capturedSource = source)
+                    authRetry.run(
+                        source = source,
+                        // 新令牌只能从仓库重新读：identity 与连接 version 必须跟着一起换，
+                        // 否则下面的发布阶段会把「自己刚续期出来的结果」判成配置已变更而丢弃。
+                        reload = { sourceLookup(serverId) },
+                        onRetrySource = { refreshed ->
+                            source = refreshed
+                            journal.bindConnection(serverId, attempt.id,
+                                mcpHealthConnectionKey(refreshed.server, refreshed.bearerToken))
+                        },
+                    ) { attemptSource ->
+                        if (operation == McpHealthOperation.TEST) {
+                            McpServerManager.discover(attemptSource.server, attemptSource.bearerToken,
+                                allowEmptyCatalog = true, discoveryIdentity = attemptSource.identity,
+                                observer = observer, clientReady = onClient)
+                        } else {
+                            McpServerManager.refresh(serverId, observer = observer,
+                                clientReady = onClient, capturedSource = attemptSource)
+                        }
                     }
                 } catch (empty: McpEmptyCatalogException) {
                     emptyCatalog = empty
@@ -189,5 +209,44 @@ internal class McpConnectionChecks internal constructor(
         fun get(context: Context): McpConnectionChecks = instance ?: synchronized(this) {
             instance ?: McpConnectionChecks(context).also { instance = it }
         }
+    }
+}
+
+/**
+ * 认证失败后的一次性自愈，供 [McpConnectionChecks] 的连接 / 发现路径复用。
+ *
+ * 只有两个条件同时成立才动手：失败类别是 [McpFailureKind.AUTHENTICATION]，且服务器声明
+ * `authorizationType == oauth`（静态 Bearer Token 无法刷新，重试只会再吃一次 401）。
+ * 动作固定为「强制刷新令牌 → 重新读连接源 → 重试一次」，没有循环，因此不会无限重试。
+ *
+ * 刷新失败、重新读源失败都以**最初那次失败**为准原样抛出：失败分类与提示文案不变，
+ * 用户看到的仍然是「请检查 Bearer Token」，而不是被续期失败盖掉的第二种原因。
+ * 依赖只有 [OAuthRefresher]，所以本类可以脱离 Android 在纯 JVM 上测试。
+ */
+internal class McpAuthRetry(private val refresher: OAuthRefresher) {
+
+    suspend fun <T> run(
+        source: McpDiscoverySource,
+        reload: suspend () -> McpDiscoverySource,
+        onRetrySource: (McpDiscoverySource) -> Unit = {},
+        attempt: suspend (McpDiscoverySource) -> T,
+    ): T = try {
+        attempt(source)
+    } catch (failure: Throwable) {
+        if (failure is CancellationException) throw failure
+        val recoverable = classifyFailure(failure) == McpFailureKind.AUTHENTICATION &&
+            source.server.authorizationType == McpAuthorizationType.OAUTH
+        if (!recoverable) throw failure
+        if (!refresher.refreshNow(source.server)) throw failure
+        val refreshed = try {
+            reload()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            // 拿不到新连接源就等于这次自愈没成功，原始 401 才是用户该看到的原因。
+            throw failure
+        }
+        onRetrySource(refreshed)
+        attempt(refreshed)
     }
 }

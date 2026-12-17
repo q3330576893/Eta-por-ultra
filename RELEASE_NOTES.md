@@ -1,5 +1,26 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.10.5
+
+本版让 MCP OAuth 令牌过期不再中断连接：服务器拒绝认证且该连接使用 OAuth 授权时，自动用 refresh_token 换新令牌并重试一次；静态 Bearer 或刷新失败仍保持原有失败提示。同时把 CI 的 Robolectric 运行包下载重试改为 6 次逐次退避，避免 Maven Central 限流被当成代码问题。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.10.5:start -->
+### v3.10.5
+
+#### 新功能
+
+- MCP OAuth 认证失败自动续期：HTTP 401/403/407 且服务器为 OAUTH 授权时刷新令牌并重试一次，新令牌同步镜像回运行时。
+
+#### 修复
+
+- CI Robolectric 运行包下载重试改为 6 次退避（15/30/60/90/120 秒），Maven Central 429 不再直接判失败。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；`McpOAuthRefreshOnAuthFailureTest`（7 例）与全量 `:app:testDebugUnitTest` 通过。
+
+<!-- eta-release:3.10.5:end -->
+
 ## 本次发布摘要 — v3.10.4
 
 本版给 MCP 远程服务器加上 OAuth 2.1 授权登录：服务器要求授权时自动完成元数据发现、动态客户端注册与 PKCE 授权码流程，回调由应用内 `127.0.0.1` 回环接收器接住，令牌保存在应用私有目录并支持过期自动刷新。设置页服务器详情新增「OAuth 授权」区块，启用后不必再手工粘贴 Bearer 令牌。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
