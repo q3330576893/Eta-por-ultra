@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.mcp
 
 import android.util.Base64
+import io.github.mangi.eta.agent.mcp.auth.OAuthRefresher
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentToolSchema
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -199,10 +200,18 @@ internal object McpSnapshotPolicy {
 
 internal class McpToolExecutor(
     private val snapshot: McpRunSnapshot,
+    /**
+     * 工具调用遇到 401 时的一次性续期入口。默认 null 表示不做自愈（纯 JVM 测试与旧调用点不受影响）。
+     * 运行时由 [io.github.mangi.eta.agent.runtime.AgentRuntimeRunExecutor] 注入，续期后必须重新读出令牌。
+     */
+    private val oauthRefresher: OAuthRefresher? = null,
+    /** 续期后从仓库重新读运行期令牌；仓库是唯一真源，空白等同没换好。 */
+    private val bearerTokenLookup: ((serverId: String) -> String?)? = null,
 ) : AgentModelClient.ToolExecutor, AutoCloseable {
     private val lifecycleLock = Any()
     private val clients = mutableMapOf<String, McpHttpClient>()
     private val clientLocks = mutableMapOf<String, Any>()
+    private val authRetry = oauthRefresher?.let(::McpToolAuthRetry)
     private var closed = false
 
     override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
@@ -263,28 +272,47 @@ internal class McpToolExecutor(
         runCatching {
             // McpHttpClient 内部使用单个 activeCall + legacy session，按 server 串行化调用，
             // 避免并发工具共享同一个客户端时互相覆盖 Mcp-Session-Id 或触发 activeCall 竞态。
-            val (clientLock, client) = synchronized(lifecycleLock) {
+            val clientLock = synchronized(lifecycleLock) {
                 if (closed) return failure("MCP_EXECUTOR_CLOSED", "MCP 工具执行器已关闭")
-                val lock = clientLocks.getOrPut(tool.server.id) { Any() }
-                val existing = clients[tool.server.id]
-                val created = if (existing != null) {
-                    existing
-                } else {
-                    McpHttpClient(
-                        server = tool.server,
-                        bearerToken = tool.bearerToken,
-                    ).also { clients[tool.server.id] = it }
-                }
-                lock to created
+                clientLocks.getOrPut(tool.server.id) { Any() }
             }
-            synchronized(clientLock) {
-                adaptResult(tool, client.callTool(tool.definition, arguments))
+            // 认证失败只续期一次：verify 用的令牌是本次运行的快照，过期后必须从仓库重新读，
+            // 并且要连同缓存客户端一起换掉，否则下一轮工具调用还会拿旧令牌去吃 401。
+            val retry = authRetry
+            val lookup = bearerTokenLookup
+            if (retry == null || lookup == null) {
+                synchronized(clientLock) {
+                    adaptResult(tool, clientFor(tool, tool.bearerToken).callTool(tool.definition, arguments))
+                }
+            } else {
+                retry.run(
+                    server = tool.server,
+                    bearerToken = tool.bearerToken,
+                    reload = { lookup(tool.server.id) },
+                ) { token ->
+                    synchronized(clientLock) {
+                        adaptResult(tool, clientFor(tool, token).callTool(tool.definition, arguments))
+                    }
+                }
             }
         }.getOrElse { throwable ->
             // 传输/协议失败按分类给出准确错误码，未知分类保持既有 MCP_CALL_FAILED。
             val kind = classifyFailure(throwable)
             failure(kind.toolFailureCode, kind.userHint())
         }
+
+    /**
+     * 取（或按新令牌重建）该服务器缓存的客户端。调用方必须持有该服务器的 [clientLock]。
+     * 令牌一变就关掉旧客户端，保证 `Authorization` 头与后续请求用的凭据一致。
+     */
+    private fun clientFor(tool: McpRunTool, bearerToken: String?): McpHttpClient {
+        val existing = clients[tool.server.id]
+        if (existing != null && bearerToken == tool.bearerToken) return existing
+        val created = McpHttpClient(server = tool.server, bearerToken = bearerToken)
+        clients[tool.server.id] = created
+        if (existing != null) runCatching { existing.close() }
+        return created
+    }
 
     override fun close() {
         val closing = synchronized(lifecycleLock) {

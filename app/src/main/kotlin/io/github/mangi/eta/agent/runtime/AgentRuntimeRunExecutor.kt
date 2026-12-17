@@ -40,6 +40,8 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
+import io.github.mangi.eta.data.repository.McpServerRepository
+import io.github.mangi.eta.agent.mcp.auth.McpOAuthCoordinator
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -288,7 +290,14 @@ internal class AgentRuntimeRunExecutor(
             )
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
-                mcp = McpToolExecutor(mcpSnapshot),
+                // MCP 工具调用也要能在令牌过期时自愈：续期走 OAuth 协调器，续期后从仓库重新读令牌。
+                mcp = McpToolExecutor(
+                    snapshot = mcpSnapshot,
+                    oauthRefresher = McpOAuthCoordinator.refresher(appContext),
+                    bearerTokenLookup = { serverId ->
+                        runBlocking { McpServerRepository.discoverySource(serverId) }.bearerToken
+                    },
+                ),
             )
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)

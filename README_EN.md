@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.7** stops long conversations from yanking you back to the bottom: scroll follow is decided by one rule set, so scrolling up keeps your position and pages in earlier messages at the top, while streaming output only follows when the view is already at the bottom; entering a conversation, the back-to-bottom button and search jumps still go straight to the newest message. MCP tool calls can also heal their own authentication: a 401 from an OAuth server forces one token refresh, a re-read and a single retry, and a failed refresh still reports the original reason.
+
 **3.10.6** lets `browser_use` drive elements by the ids a semantic snapshot hands out: pass `selector = "@e12"` to click, type, read text, find, scroll or wait, with explicit errors when the id went stale or the element lives in an iframe, while plain CSS selectors behave exactly as before. Terminals gain a one-line environment diagnosis on failure (mount failure / Linux not ready / missing BusyBox / PRoot unavailable / root required) and keep the raw stderr intact.
 
 **3.10.5** keeps MCP OAuth sessions alive across token expiry: when a server rejects authentication (HTTP 401/403/407) and the connection uses OAuth, Eta refreshes the token from the refresh token and retries once, mirroring the new token back into the runtime credential; static bearer servers and failed refreshes keep the original failure reason and hint.

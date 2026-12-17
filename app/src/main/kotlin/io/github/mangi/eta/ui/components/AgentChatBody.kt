@@ -120,6 +120,9 @@ import io.github.mangi.eta.ui.model.AgentCommand
 import io.github.mangi.eta.ui.model.CommandConfirmUi
 import io.github.mangi.eta.ui.model.CommandPaletteUi
 import io.github.mangi.eta.ui.model.CommandResultUi
+import io.github.mangi.eta.ui.model.HistoryScrollAction
+import io.github.mangi.eta.ui.model.HistoryScrollSnapshot
+import io.github.mangi.eta.ui.model.resolveHistoryScrollAction
 import io.github.mangi.eta.ui.model.ChatQuickActionUiState
 import io.github.mangi.eta.ui.model.AgentPaletteEntry
 import io.github.mangi.eta.ui.model.ToolAccessUiState
@@ -1008,16 +1011,43 @@ internal fun AgentConversationMessages(
     val requestEarlier by rememberUpdatedState(onLoadEarlierMessages)
     val currentHeadId by rememberUpdatedState(visibleMessages.firstOrNull()?.id)
     var requestedHeadId by remember(conversationKey) { mutableStateOf<String?>(null) }
+    // 滚动策略接线：把「列表位置 + 流式状态 + 是否已上翻离开底部」喂给 HistoryScrollDemand
+    // 的纯函数，下面的「加载更早」与「自动跟底」都只按这一次判定执行，策略不再散落各处。
+    // 「已上翻离开底部」直接复用既有的 keepBottomAnchored：用户拖动离开底部时它被
+    // resolveKeepBottomAnchored 置 false，回到（贴近）底部时恢复，语义与纯函数一致。
+    val historyTotalItems by rememberUpdatedState(bottomItemIndex)
+    val historyStreaming by rememberUpdatedState(isStreaming)
+    val historyHasMoreEarlier by rememberUpdatedState(canLoadEarlierMessages)
+    val historyScrolledAway by rememberUpdatedState(!keepBottomAnchored)
+    val historyScrollSnapshot by remember(scrollState) {
+        derivedStateOf {
+            HistoryScrollSnapshot(
+                firstVisibleItemIndex = scrollState.firstVisibleItemIndex,
+                firstVisibleItemScrollOffset = scrollState.firstVisibleItemScrollOffset,
+                totalItems = historyTotalItems,
+                isStreaming = historyStreaming,
+                userScrolledAwayFromBottom = historyScrolledAway,
+                // 「正在加载」沿用既有入口的 canLoadEarlierMessages + 头部 id 去重，
+                // 这里不另养一份容易和加载链路分叉的状态。
+                loadingEarlier = false,
+                hasMoreEarlier = historyHasMoreEarlier,
+            )
+        }
+    }
+    val historyScrollAction by remember(scrollState) {
+        derivedStateOf { resolveHistoryScrollAction(historyScrollSnapshot) }
+    }
     // Native LazyListState retains the visible message key/offset when rows are prepended.
     // Initial layout and programmatic jumps never trigger a database page.
+    // 加载更早历史：判据换成 LOAD_EARLIER（顶部阈值 + 还有更早 + 列表非空），再叠上原有的
+    // 「必须是用户自己拖到顶部」和「同一条头部只请求一次」两道去重，刚进会话不会被误翻页。
     LaunchedEffect(scrollState, conversationKey) {
         snapshotFlow {
-            val first = scrollState.layoutInfo.visibleItemsInfo.firstOrNull()
-            val atTop = first?.index == 0 && scrollState.firstVisibleItemScrollOffset == 0
-            Triple(atTop, isUserDragging, currentHeadId)
-        }.distinctUntilChanged().collect { (atTop, dragging, headId) ->
-            if (!atTop || !dragging) requestedHeadId = null
-            if (canPrepend && didJumpToLatest && atTop && dragging && headId != null && requestedHeadId != headId) {
+            Triple(historyScrollAction, isUserDragging, currentHeadId)
+        }.distinctUntilChanged().collect { (action, dragging, headId) ->
+            val wantsEarlier = action == HistoryScrollAction.LOAD_EARLIER && dragging
+            if (!wantsEarlier) requestedHeadId = null
+            if (canPrepend && didJumpToLatest && wantsEarlier && headId != null && requestedHeadId != headId) {
                 requestedHeadId = headId
                 onBottomAnchorChanged(false)
                 requestEarlier()
@@ -1118,13 +1148,25 @@ internal fun AgentConversationMessages(
         }
     }
 
+    // 策略闸门：流式期间只有 FOLLOW_LATEST 才允许「自动跟底」这一族滚动，KEEP_POSITION /
+    // NONE 一律不碰滚动 API，正在上翻历史的用户不会再被拽回底部。补一条：用户就贴在底部、
+    // 且没上翻过（短列表 firstVisibleItemIndex 恒为 0，判定会先命中 LOAD_EARLIER；
+    // 加载更早期间也是），跟进不会把人拽离历史，仍按原行为跟随，免得流式正文长出屏幕后
+    // 不再跟。非流式下纯函数不会返回 FOLLOW_LATEST，所以只在流式时收窄；新消息到达、
+    // 「回到底部」按钮、搜索跳转、发送后贴底这些显式动作都不经过这里。
+    val followLatestAllowed by rememberUpdatedState(
+        !isStreaming ||
+            historyScrollAction == HistoryScrollAction.FOLLOW_LATEST ||
+            (isAtBottom && !historyScrolledAway)
+    )
     val shouldFollowBottom by rememberUpdatedState(
-        resolveBottomFollowEnabled(
-            isStreaming = isStreaming,
-            keepBottomAnchored = keepBottomAnchored,
-            isUserDragging = isUserDragging,
-            isBottomSettling = isBottomSettling,
-        )
+        followLatestAllowed &&
+            resolveBottomFollowEnabled(
+                isStreaming = isStreaming,
+                keepBottomAnchored = keepBottomAnchored,
+                isUserDragging = isUserDragging,
+                isBottomSettling = isBottomSettling,
+            )
     )
     val currentBottomItemIndex by rememberUpdatedState(bottomItemIndex)
     val bottomFollowDecisions = remember(scrollState) {
@@ -1136,14 +1178,18 @@ internal fun AgentConversationMessages(
         keepBottomAnchored,
         isUserDragging,
         isStreaming,
+        // 判定翻转（例如上翻后回到底部）时补一次贴底，被策略挡掉后还能自愈。
+        historyScrollAction,
     ) {
-        if (shouldRequestInitialBottom(
-                isStreaming = isStreaming,
-                keepBottomAnchored = keepBottomAnchored,
-                isUserDragging = isUserDragging,
-            )
-        ) {
-            scrollState.requestScrollToItem(bottomItemIndex)
+        if (followLatestAllowed) {
+            if (shouldRequestInitialBottom(
+                    isStreaming = isStreaming,
+                    keepBottomAnchored = keepBottomAnchored,
+                    isUserDragging = isUserDragging,
+                )
+            ) {
+                scrollState.requestScrollToItem(bottomItemIndex)
+            }
         }
     }
 
