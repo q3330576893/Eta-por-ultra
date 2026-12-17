@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 终端环境诊断条：一句可照做的提示。受控标记（挂载 / BusyBox / PRoot）复用 strings_terminal_follow.xml 的 linux_launch_failed_*。 -->
+    <string name="terminal_diag_linux_not_ready">Linux 环境启动失败：工具环境未就绪，请先在环境页重新检查并安装 Linux 工具环境。</string>
+    <string name="terminal_diag_root_required">此操作需要 Root 授权，请先授予 Root 权限后重试。</string>
+</resources>

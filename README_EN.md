@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.6** lets `browser_use` drive elements by the ids a semantic snapshot hands out: pass `selector = "@e12"` to click, type, read text, find, scroll or wait, with explicit errors when the id went stale or the element lives in an iframe, while plain CSS selectors behave exactly as before. Terminals gain a one-line environment diagnosis on failure (mount failure / Linux not ready / missing BusyBox / PRoot unavailable / root required) and keep the raw stderr intact.
+
 **3.10.5** keeps MCP OAuth sessions alive across token expiry: when a server rejects authentication (HTTP 401/403/407) and the connection uses OAuth, Eta refreshes the token from the refresh token and retries once, mirroring the new token back into the runtime credential; static bearer servers and failed refreshes keep the original failure reason and hint.
 
 **3.10.4** brings OAuth 2.1 sign-in to remote MCP servers: when a server answers 401, Eta discovers the authorization server metadata, registers a client dynamically and runs the PKCE authorization-code flow, catching the callback in an in-app `127.0.0.1` loopback receiver and keeping tokens in private app storage with automatic expiry refresh. The server detail page gains an OAuth section (authorize / re-authorize / cancel / revoke, with expiry and failure reasons), so no hand-pasted bearer token is needed while MCP requests still travel with the standard `Authorization: Bearer` header.

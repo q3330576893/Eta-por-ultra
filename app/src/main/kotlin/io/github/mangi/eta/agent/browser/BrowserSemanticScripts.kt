@@ -462,3 +462,154 @@ object BrowserSemanticScripts {
         });
     """.trimIndent()
 }
+
+/**
+ * 工具参数里的选择器解析结果。
+ *
+ * - [Css]：普通 CSS，原样交给既有脚本；
+ * - [SnapshotRef]：`@e12` / `e12` 形式的快照编号，必须回页面确认还指着同一个元素；
+ * - [Invalid]：看着像编号却写错了，直接回可读错误，不猜。
+ */
+internal sealed interface BrowserSelectorResolution {
+    data class Css(val selector: String) : BrowserSelectorResolution
+    data class SnapshotRef(val ref: String) : BrowserSelectorResolution
+    data class Invalid(val message: String) : BrowserSelectorResolution
+}
+
+/** [BrowserRefSelector.probeScript] 的页内结果：编号是否还能用、是不是主文档里的元素。 */
+internal data class BrowserRefProbe(
+    val ref: String,
+    val found: Boolean,
+    val inMainDocument: Boolean,
+    val via: String,
+    val retagged: Boolean,
+    val snapshotId: String?,
+    val tag: String?,
+)
+
+/**
+ * 把语义快照的 `[e12]` 编号翻成真实元素定位，供 click / type / get_text 等动作复用。
+ *
+ * 编号只在"最近一次 snapshot 打下的 `data-eta-ref` 属性 + 页面内存登记"里有效：
+ * 页面重新渲染、换页或又拍了一次快照之后编号就会过期。此时必须回可读错误让模型重新 snapshot，
+ * 绝不静默退化成整页操作——点到不可预期的位置比直接报错危险得多。
+ *
+ * 纯 Kotlin，没有 Android/WebView 依赖，可单测；页内那半截逻辑见 [probeScript]。
+ */
+internal object BrowserRefSelector {
+    /** `@e12`、`e12`、`E12` 都是编号；`#e12`、`.e12`、`e12[type=text]` 仍是 CSS。 */
+    private val REF_PATTERN = Regex("^@?[eE][0-9]{1,4}$")
+
+    /**
+     * 解析工具参数里的选择器写法。
+     *
+     * `@` 开头但不是合法编号（`@`、`@e`、`@button`）判为 [BrowserSelectorResolution.Invalid]：
+     * `@` 不是合法的 CSS 选择器起始符，说明模型想按编号操作却写错了。
+     */
+    fun resolve(raw: String?): BrowserSelectorResolution {
+        val token = raw?.trim().orEmpty()
+        if (token.isEmpty()) {
+            return BrowserSelectorResolution.Invalid("缺少 CSS selector 或快照编号（如 @e12）")
+        }
+        if (REF_PATTERN.matches(token)) return BrowserSelectorResolution.SnapshotRef(normalizeRef(token))
+        if (token.startsWith("@")) {
+            return BrowserSelectorResolution.Invalid(
+                "快照编号格式无效：$token；请使用 snapshot 返回的编号，例如 selector=\"@e12\" 或 ref=\"e12\""
+            )
+        }
+        return BrowserSelectorResolution.Css(token)
+    }
+
+    /** `@E003` → `e3`：编号统一成快照脚本实际写进 `data-eta-ref` 的形态。 */
+    private fun normalizeRef(token: String): String {
+        val digits = token.trimStart('@').trimStart('e', 'E').trimStart('0')
+        return "e" + if (digits.isEmpty()) "0" else digits
+    }
+
+    /**
+     * 编号对应的 CSS 属性选择器。
+     *
+     * 反斜杠与控制字符先处理、双引号再转义，保证编号永远待在一对引号里，
+     * 拼进 JS/CSS 时不会把选择器拆成两段（选择器注入）。
+     */
+    fun attributeSelector(ref: String): String {
+        val escaped = ref.filterNot(Char::isISOControl)
+            .replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+        return "[" + BrowserSemanticScripts.REF_ATTRIBUTE + "=\"" + escaped + "\"]"
+    }
+
+    /**
+     * 页内探针：先按 `data-eta-ref` 属性找，再回落到内存登记的 Element。
+     *
+     * 元素还在、只是属性被页面框架重渲染掉了，就顺手把属性补写回去，后续脚本仍能用属性选择器定位。
+     * 编号在拼进脚本前必须已经过 [resolve]/[attributeSelector] 校验，这里再兜一层 [require]。
+     */
+    fun probeScript(ref: String): String {
+        require(!ref.startsWith("@") && REF_PATTERN.matches(ref)) { "invalid snapshot ref: $ref" }
+        val refLiteral = JSONObject.quote(ref)
+        return """
+        var REF = $refLiteral;
+        var ATTR = ${JSONObject.quote(BrowserSemanticScripts.REF_ATTRIBUTE)};
+        var STATE_KEY = ${JSONObject.quote(BrowserSemanticScripts.STATE_GLOBAL)};
+        var state = null;
+        var el = null;
+        var via = 'none';
+        try { state = globalThis[STATE_KEY]; } catch (e) { state = null; }
+        try { el = document.querySelector('[' + ATTR + '="' + REF + '"]'); } catch (e) { el = null; }
+        if (el) via = 'attribute';
+        if (!el) {
+          var entry = state && state.elements ? state.elements[REF] : null;
+          if (entry && entry.el) { el = entry.el; via = 'state'; }
+        }
+        var connected = !!el && el.isConnected === true;
+        var inMain = false;
+        var retagged = false;
+        if (connected) {
+          try { inMain = el.ownerDocument === document; } catch (e) { inMain = false; }
+          if (inMain && via !== 'attribute') {
+            try { el.setAttribute(ATTR, REF); retagged = true; } catch (e) { retagged = false; }
+          }
+        }
+        var snapshotId = null;
+        if (state && state.snapshotId) snapshotId = String(state.snapshotId);
+        var tag = null;
+        if (connected) { try { tag = String(el.tagName || '').toLowerCase(); } catch (e) { tag = null; } }
+        return {
+          ref: REF,
+          found: connected,
+          in_main_document: inMain,
+          via: via,
+          retagged: retagged,
+          snapshot_id: snapshotId,
+          tag: tag
+        };
+        """.trimIndent()
+    }
+
+    /** 解析 [probeScript] 的页内结果；字段缺失一律按"没找到"处理，不让解析异常冒到工具层。 */
+    fun parseProbe(value: JSONObject?): BrowserRefProbe {
+        if (value == null) return BrowserRefProbe("", false, false, "none", false, null, null)
+        return BrowserRefProbe(
+            ref = value.optString("ref", ""),
+            found = value.optBoolean("found", false),
+            inMainDocument = value.optBoolean("in_main_document", false),
+            via = value.optString("via", "none"),
+            retagged = value.optBoolean("retagged", false),
+            snapshotId = value.optString("snapshot_id", "").takeIf { it.isNotBlank() },
+            tag = value.optString("tag", "").takeIf { it.isNotBlank() },
+        )
+    }
+
+    /** 编号过期时的可读错误：点名编号并要求重新 snapshot，不给"退回整页操作"的暗示。 */
+    fun staleMessage(ref: String, snapshotId: String?): String =
+        if (snapshotId.isNullOrBlank()) {
+            "还没有可用的语义快照，无法按编号 $ref 操作；请先调用 snapshot 取得 [e1]…[eN] 编号"
+        } else {
+            "快照编号 $ref 已失效，请重新调用 snapshot 后再操作"
+        }
+
+    /** 编号指向子框架里的元素：主文档脚本定位不到，给出替代写法而不是硬点。 */
+    fun frameMessage(ref: String): String =
+        "快照编号 $ref 位于子框架（iframe）内，暂不能按编号操作；请改用 CSS selector 或 coordinate_x/coordinate_y"
+}

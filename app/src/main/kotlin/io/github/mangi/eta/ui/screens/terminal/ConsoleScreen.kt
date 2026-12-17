@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.LinuxLaunchDiagnostics
 import io.github.mangi.eta.agent.terminal.TerminalKey
 import io.github.mangi.eta.agent.terminal.TerminalModifiers
@@ -111,6 +112,8 @@ internal fun ConsoleScreen(
 ) {
     val state by store.uiState.collectAsState()
     val terminalState by terminalStore.uiState.collectAsState()
+    // Root 授权态与 Linux 就绪态都取自界面已有状态：RootAccess 是全局单例流，就绪态由入口页刷新的终端 store 提供。
+    val rootState by RootAccess.state.collectAsState()
     var showTasks by remember { mutableStateOf(false) }
     var showSessions by remember { mutableStateOf(false) }
     var composing by remember { mutableStateOf("") }
@@ -145,6 +148,37 @@ internal fun ConsoleScreen(
         store.setThemeColors(themeForeground.toArgb().toLong() and 0xFFFFFFFFL, themeBackground.toArgb().toLong() and 0xFFFFFFFFL)
     }
 
+    // PTY 会话是“先启动、后失败”：挂载/BusyBox 等受控标记随 stderr 打进屏幕，进程以 125/127 退出，
+    // 此时没有退出码可用，只能从退出画面的最后几行取证；会话根本打不开时则看控制器的失败文本。
+    val diagnosticText = remember(state.failMessage, state.exited, state.frame) {
+        when {
+            state.failMessage != null -> state.failMessage
+            state.exited -> state.frame.lines.takeLast(EXIT_DIAGNOSTIC_LINES)
+                .joinToString("") { line -> line.cells.joinToString("") { it.text } }
+            else -> null
+        }
+    }
+    // 受控标记点明了具体失败的启动阶段，比就绪态推断更具体，命中时优先采用。
+    val launchHintRes = remember(diagnosticText) {
+        LinuxLaunchDiagnostics.readableHintResource(diagnosticText)
+    }
+    val launchIssue = remember(launchHintRes, diagnosticText, state.environment, terminalState.linuxReady, rootState.isGranted) {
+        if (launchHintRes != null) {
+            null
+        } else {
+            diagnoseTerminalEnvironmentFailure(
+                text = diagnosticText,
+                exitCode = null,
+                environment = state.environment,
+                linuxReady = terminalState.linuxReady,
+                rootAvailable = rootState.isGranted,
+                allowPhraseEvidence = true,
+            )
+        }
+    }
+    val launchHintText = launchHintRes?.let { stringResource(it) }
+        ?: launchIssue?.let { stringResource(it.hintResource()) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -178,6 +212,10 @@ internal fun ConsoleScreen(
                 .consoleTextInput(inputSink, keyboard)
                 .pointerInput(keyboard) { detectTapGestures { keyboard.show() } },
         )
+        // 一行可照做的提示：贴在网格下方、分隔线上方，不新开弹窗也不挡住画面。
+        if (launchHintText != null) {
+            TerminalDiagnosticHint(text = launchHintText)
+        }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -235,6 +273,9 @@ internal fun ConsoleScreen(
 }
 
 private val GRID_HORIZONTAL_PADDING = 8.dp
+
+/** 会话退出后回溯的画面行数：受控启动标记紧跟在失败前，足够覆盖换行与提示符残留。 */
+private const val EXIT_DIAGNOSTIC_LINES = 40
 
 /** 软键盘动画期间网格高度逐帧变化；停稳后再同步尺寸，避免程序被连续的 SIGWINCH 反复重绘。 */
 private const val RESIZE_SETTLE_MS = 120L
@@ -325,14 +366,10 @@ private fun ConsoleGrid(
         }
 
         if (disconnected) {
-            val launchHintRes = LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
+            // 提示条已经给出可照做的建议，占位符只保留原始失败文本与重连入口，不再用提示顶替细节。
             TerminalPlaceholder(
                 icon = Icons.Rounded.Terminal,
-                message = if (launchHintRes != null) {
-                    stringResource(launchHintRes)
-                } else {
-                    state.failMessage ?: stringResource(R.string.terminal_session_closed)
-                },
+                message = state.failMessage ?: stringResource(R.string.terminal_session_closed),
                 actionText = stringResource(R.string.terminal_reconnect),
                 onAction = onReconnect,
                 secondaryActionText = state.failMessage?.let { stringResource(R.string.terminal_open_environment) },

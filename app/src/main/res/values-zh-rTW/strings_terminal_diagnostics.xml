@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 終端環境診斷條：一句可照做的提示。受控標記（掛載 / BusyBox / PRoot）沿用 strings_terminal_follow.xml 的 linux_launch_failed_*。 -->
+    <string name="terminal_diag_linux_not_ready">Linux 環境啟動失敗：工具環境尚未就緒，請先在環境頁重新檢查並安裝 Linux 工具環境。</string>
+    <string name="terminal_diag_root_required">此操作需要 Root 授權，請先授予 Root 權限後重試。</string>
+</resources>

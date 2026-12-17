@@ -1,5 +1,16 @@
 # 变更记录
 
+## 3.10.6 · 2026-12-17
+
+### 新功能
+
+- `browser_use` 支持直接按语义快照里的编号操作元素：`selector` 传 `@e12`（或 `e12` / `@E003`）即可点击、输入、取文本、查找、滚动与等待，不必自己拼 CSS。编号先用页面内探针确认（`data-eta-ref` 属性 → 快照登记的 Element → 主文档补写属性），确认后再交给原有脚本执行；编号失效返回「快照编号 e12 已失效，请重新调用 snapshot」，元素在 iframe 内返回独立错误，不会静默退化成整页操作。纯 CSS 选择器路径行为不变。
+- 终端新增可读环境诊断：命令失败时先看启动阶段标记（挂载失败 / Linux 未就绪 / BusyBox 缺失 / PRoot 不可用），再看「退出码非 0 且环境未就绪 / 缺 root」，用一行提示说明该做什么，原始 stderr 与 ANSI 输出仍原样保留在下方。控制台在 PTY 无退出码可读时，回溯画面末 40 行寻找失败标记；根权限状态取自 `RootAccess.state.isGranted`，Linux 就绪状态取自终端页已有的 `linuxReady`。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `BrowserRefSelectorTest`（4 例）；全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.5 · 2026-12-17
 
 ### 新功能

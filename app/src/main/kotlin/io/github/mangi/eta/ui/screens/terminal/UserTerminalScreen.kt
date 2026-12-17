@@ -67,7 +67,6 @@ import io.github.mangi.eta.agent.terminal.TerminalEnvironmentIssue
 import io.github.mangi.eta.agent.terminal.TerminalScrollToBottomButton
 import io.github.mangi.eta.agent.terminal.diagnose
 import io.github.mangi.eta.agent.terminal.isLinux
-import io.github.mangi.eta.agent.terminal.message
 import io.github.mangi.eta.agent.terminal.rememberTerminalAutoFollow
 import io.github.mangi.eta.ui.app.TerminalBlockUi
 import io.github.mangi.eta.ui.app.UserTerminalStore
@@ -136,19 +135,26 @@ internal fun UserTerminalScreen(
     }
 
     // 会话打不开时没有任何命令块，只能从失败文本推断环境原因；命令块内的启动失败由 CommandBlock 自己标注。
-    val launchIssue = remember(state.failMessage, state.environment, state.linuxReady, rootState.isGranted) {
-        diagnoseTerminalEnvironmentFailure(
-            text = state.failMessage,
-            exitCode = null,
-            environment = state.environment,
-            linuxReady = state.linuxReady,
-            rootAvailable = rootState.isGranted,
-            allowPhraseEvidence = true,
-        )
+    // 受控标记点明了具体失败的启动阶段，比就绪态推断更具体，命中时优先采用。
+    val launchHintRes = remember(state.failMessage) {
+        LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
     }
-    val launchHintRes = remember(launchIssue, state.failMessage) {
-        if (launchIssue != null) null else LinuxLaunchDiagnostics.readableHintResource(state.failMessage)
+    val launchIssue = remember(launchHintRes, state.failMessage, state.environment, state.linuxReady, rootState.isGranted) {
+        if (launchHintRes != null) {
+            null
+        } else {
+            diagnoseTerminalEnvironmentFailure(
+                text = state.failMessage,
+                exitCode = null,
+                environment = state.environment,
+                linuxReady = state.linuxReady,
+                rootAvailable = rootState.isGranted,
+                allowPhraseEvidence = true,
+            )
+        }
     }
+    val launchHintText = launchHintRes?.let { stringResource(it) }
+        ?: launchIssue?.let { stringResource(it.hintResource()) }
 
     Column(
         modifier = Modifier
@@ -189,12 +195,8 @@ internal fun UserTerminalScreen(
                 )
             }
         }
-        if (!showLinuxGuide) {
-            val issueText = launchIssue?.message()
-            when {
-                issueText != null -> LinuxLaunchDiagnosticHint(text = issueText)
-                launchHintRes != null -> LinuxLaunchDiagnosticHint(text = stringResource(launchHintRes))
-            }
+        if (!showLinuxGuide && launchHintText != null) {
+            TerminalDiagnosticHint(text = launchHintText)
         }
         if (!showLinuxGuide) {
             InputPanel(
@@ -304,9 +306,9 @@ private fun BlockList(
     }
 }
 
-/** Linux 启动/挂载失败的可读诊断条，位于终端输出与输入栏之间，不遮挡现有块内容。 */
+/** 终端环境诊断条：一句可照做的提示，位于终端输出与输入栏之间（控制台页放在网格下方），不遮挡现有内容。 */
 @Composable
-private fun LinuxLaunchDiagnosticHint(text: String) {
+internal fun TerminalDiagnosticHint(text: String) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -336,8 +338,12 @@ private fun CommandBlock(
     val exitCode = block.exitCode
     val failed = exitCode != null && exitCode != 0
     // 只认受控启动标记：普通命令报错（含 exit 125/127、command not found）保持原始输出，不猜环境原因。
-    val launchIssue = remember(block.output, exitCode, environment, linuxReady, rootAvailable) {
-        if (!failed) {
+    // 标记点明了具体失败的启动阶段，命中时优先于就绪态推断。
+    val launchHintRes = remember(block.output, failed) {
+        if (failed) LinuxLaunchDiagnostics.readableHintResource(block.output) else null
+    }
+    val launchIssue = remember(launchHintRes, block.output, exitCode, environment, linuxReady, rootAvailable) {
+        if (!failed || launchHintRes != null) {
             null
         } else {
             diagnoseTerminalEnvironmentFailure(
@@ -350,6 +356,8 @@ private fun CommandBlock(
             )
         }
     }
+    val hintText = launchHintRes?.let { stringResource(it) }
+        ?: launchIssue?.let { stringResource(it.hintResource()) }
     Box {
         Column(
             modifier = Modifier
@@ -376,11 +384,11 @@ private fun CommandBlock(
                 color = colors.onSurface,
                 modifier = Modifier.padding(top = 2.dp),
             )
-            if (block.output.isNotEmpty() || launchIssue != null) {
+            if (block.output.isNotEmpty() || hintText != null) {
                 // 原始输出含 ANSI 序列；整段重解析保证流式截断的序列在下一次到达后恢复。
-                val parsedOutput = remember(block.output, launchIssue) {
+                val parsedOutput = remember(block.output, hintText) {
                     val raw = ansiToAnnotatedString(block.output)
-                    if (launchIssue == null) raw else withDiagnosticPrefix(raw, launchIssue.message())
+                    if (hintText == null) raw else withDiagnosticPrefix(raw, hintText)
                 }
                 Text(
                     text = parsedOutput,
@@ -418,7 +426,7 @@ private fun withDiagnosticPrefix(raw: AnnotatedString, prefix: String): Annotate
 }
 
 /**
- * 把受控的终端环境启动失败收敛为 [TerminalEnvironmentIssue]，供界面用 [TerminalEnvironmentIssue.message] 顶替原始报错。
+ * 把受控的终端环境启动失败收敛为 [TerminalEnvironmentIssue]，界面再按 [hintResource] 取三语提示顶替原始报错。
  *
  * 只在能确认是“终端环境启动失败”时介入：受控标记（Supervisor 写入 stderr 的 ETA_* 常量）始终算证据；
  * [allowPhraseEvidence] 为 true 时额外接受控制器给环境失败专用的措辞（如“Linux 工具环境尚未安装”“Root 授权不可用”），
@@ -443,6 +451,20 @@ internal fun diagnoseTerminalEnvironmentFailure(
         linuxReady = !environment.isLinux || linuxReady,
         rootAvailable = rootAvailable,
     )
+}
+
+/**
+ * 诊断结论对应的提示字符串资源：一句可照做的建议。
+ *
+ * 标记类失败复用已有的 `linux_launch_failed_*`，就绪态与 Root 类失败用三语 `terminal_diag_*`；
+ * 界面只把这一句放在紧凑诊断条里，原始 stderr 仍留在命令块/会话失败文本中供排查。
+ */
+internal fun TerminalEnvironmentIssue.hintResource(): Int = when (this) {
+    TerminalEnvironmentIssue.LINUX_NOT_READY -> R.string.terminal_diag_linux_not_ready
+    TerminalEnvironmentIssue.ROOT_REQUIRED -> R.string.terminal_diag_root_required
+    TerminalEnvironmentIssue.BUSYBOX_MISSING -> R.string.linux_launch_failed_busybox
+    TerminalEnvironmentIssue.SHARED_MOUNT_FAILED -> R.string.linux_launch_failed_mount
+    TerminalEnvironmentIssue.PROOT_UNAVAILABLE -> R.string.linux_launch_failed_proot
 }
 
 /** Supervisor 写入 stderr 的启动失败标记；命中即说明失败发生在环境准备阶段。 */

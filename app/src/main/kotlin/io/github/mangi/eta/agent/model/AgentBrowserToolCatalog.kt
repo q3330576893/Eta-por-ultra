@@ -8,7 +8,7 @@ internal object AgentBrowserToolCatalog {
         tools.put(
             AgentToolSchema.function(
                 name = "browser_use",
-                description = "操作 Eta 共享的离屏 Agent 浏览器，不会切换到外部浏览器。一次调用只执行一个 action；网页浏览通常先 navigate，再用 get_readable 提取正文，或用 find_elements 查找可交互元素。需要精确点击或填写时先用 snapshot 取得带 [e1]…[eN] 编号的元素清单，再按编号操作。需要把 URI 显式交给外部应用时使用 open_uri。",
+                description = "操作 Eta 共享的离屏 Agent 浏览器，不会切换到外部浏览器。一次调用只执行一个 action；网页浏览通常先 navigate，再用 get_readable 提取正文，或用 find_elements 查找可交互元素。需要精确点击或填写时先用 snapshot 取得带 [e1]…[eN] 编号的元素清单，再按编号操作：click、type、get_text 等动作的 selector 可以直接写 @e12，或把编号 e12 传给 ref，不必自己拼 CSS 选择器；编号随页面刷新或重新 snapshot 失效，失效时会返回错误并要求重新 snapshot。需要把 URI 显式交给外部应用时使用 open_uri。",
                 parameters = JSONObject()
                     .put("type", "object")
                     .put(
@@ -48,7 +48,13 @@ internal object AgentBrowserToolCatalog {
                                 "selector",
                                 JSONObject()
                                     .put("type", "string")
-                                    .put("description", "click、type、get_text、find_elements 或 wait_for_selector 使用的 CSS selector。")
+                                    .put("description", "click、type、get_text、find_elements、scroll 或 wait_for_selector 使用的 CSS selector；也可直接传语义快照里的编号，例如 \"@e12\"，等价于 ref=\"e12\"。")
+                            )
+                            .put(
+                                "ref",
+                                JSONObject()
+                                    .put("type", "string")
+                                    .put("description", "snapshot 返回的元素编号（如 \"e12\"），用于 click、type、get_text 等动作按编号定位；等价于 selector=\"@e12\"。编号失效时重新 snapshot 后再试。")
                             )
                             .put(
                                 "text",

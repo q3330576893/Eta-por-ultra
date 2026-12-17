@@ -479,7 +479,11 @@ internal object AgentBrowserSession {
         val offset = args.optInt("offset", 0).coerceIn(0, 200_000)
         val maxChars = args.optInt("max_chars", DEFAULT_TEXT_CHARS)
             .coerceIn(256, MAX_TEXT_CHARS)
-        val selector = if (readable) null else validatedSelector(args, required = false)
+        val selector = if (readable) {
+            null
+        } else {
+            validatedSelector(args, required = false)?.let { resolveSelector(view, it) }
+        }
         val value = evaluateObject(
             view,
             if (readable) {
@@ -497,7 +501,7 @@ internal object AgentBrowserSession {
 
     private fun findElements(args: JSONObject): BrowserToolResult {
         val view = requirePage()
-        val selector = validatedSelector(args, required = false)
+        val selector = validatedSelector(args, required = false)?.let { resolveSelector(view, it) }
         val value = evaluateObject(view, BrowserDomScripts.findElements(selector))
         return toolResult(
             mergeValue(baseEnvelope("find_elements", true, "ok"), value)
@@ -505,9 +509,11 @@ internal object AgentBrowserSession {
     }
 
     private fun click(args: JSONObject): BrowserToolResult {
+        // 参数（含坐标）先校验，页面访问在后：坐标非法时不该碰网页。
         val target = targetFrom(args)
         val view = requirePage()
-        val value = evaluateObject(view, BrowserDomScripts.click(target.selector, target.x, target.y))
+        val selector = target.selector?.let { resolveSelector(view, it) }
+        val value = evaluateObject(view, BrowserDomScripts.click(selector, target.x, target.y))
         waitForPostAction()
         return toolResult(
             mergeValue(baseEnvelope("click", true, "ok"), value)
@@ -520,10 +526,11 @@ internal object AgentBrowserSession {
         val submit = args.optBoolean("submit", false)
         val target = targetFrom(args)
         val view = requirePage()
+        val selector = target.selector?.let { resolveSelector(view, it) }
         val value = evaluateObject(
             view,
             BrowserDomScripts.type(
-                selector = target.selector,
+                selector = selector,
                 x = target.x,
                 y = target.y,
                 text = inputText,
@@ -543,7 +550,7 @@ internal object AgentBrowserSession {
             .takeIf { it == "up" || it == "down" }
             ?: throw BrowserFailure("INVALID_ARGUMENT", "direction 仅支持 up 或 down")
         val amount = args.optInt("amount", 600).coerceIn(1, 5_000)
-        val selector = validatedSelector(args, required = false)
+        val selector = validatedSelector(args, required = false)?.let { resolveSelector(view, it) }
         val value = evaluateObject(view, BrowserDomScripts.scroll(selector, direction, amount))
         Thread.sleep(200)
         return toolResult(mergeValue(baseEnvelope("scroll", true, "ok"), value))
@@ -637,7 +644,7 @@ internal object AgentBrowserSession {
 
     private fun waitForSelector(args: JSONObject): BrowserToolResult {
         val view = requirePage()
-        val selector = validatedSelector(args, required = true)!!
+        val selector = validatedSelector(args, required = true)!!.let { resolveSelector(view, it) }
         val timeout = args.optLong("timeout_ms", 5_000L).coerceIn(500L, 30_000L)
         val deadline = System.currentTimeMillis() + timeout
         var state = JSONObject().put("found", false).put("visible", false)
@@ -667,7 +674,10 @@ internal object AgentBrowserSession {
             throw BrowserFailure("INVALID_ARGUMENT", "coordinate_x 与 coordinate_y 必须同时提供")
         }
         if (selector == null && !hasX) {
-            throw BrowserFailure("INVALID_ARGUMENT", "需要 selector 或 coordinate_x/coordinate_y")
+            throw BrowserFailure(
+                "INVALID_ARGUMENT",
+                "需要 selector（可直接写快照编号 @e12）/ref，或 coordinate_x/coordinate_y",
+            )
         }
         val x = if (hasX) coordinateFrom(args, "coordinate_x") else null
         val y = if (hasY) coordinateFrom(args, "coordinate_y") else null
@@ -686,13 +696,43 @@ internal object AgentBrowserSession {
         return value.toInt()
     }
 
+    /**
+     * 选择器参数：`selector` 可以是 CSS，也可以直接写语义快照里的编号（`@e12` / `e12`）；
+     * `ref` 是编号的显式写法。两个字段都空才当作没给选择器。
+     */
     private fun validatedSelector(args: JSONObject, required: Boolean): String? {
-        val selector = args.optString("selector").trim()
+        val selector = args.optString("selector").trim().ifBlank { args.optString("ref").trim() }
         if (selector.isBlank()) {
-            if (required) throw BrowserFailure("INVALID_ARGUMENT", "缺少 CSS selector")
+            if (required) throw BrowserFailure("INVALID_ARGUMENT", "缺少 CSS selector 或快照编号（如 @e12）")
             return null
         }
         return selector
+    }
+
+    /**
+     * 把快照编号换成页面上真实的元素定位：`@e12`/`e12` → `[data-eta-ref="e12"]`，普通 CSS 原样放行。
+     *
+     * 编号只在最近一次 snapshot 之后有效。定位不到就抛 [BrowserFailure] 让模型重新 snapshot，
+     * 绝不做整页退化——静默点到别处比直接报错危险得多。
+     */
+    private fun resolveSelector(view: WebView, selector: String): String =
+        when (val resolution = BrowserRefSelector.resolve(selector)) {
+            is BrowserSelectorResolution.Css -> resolution.selector
+            is BrowserSelectorResolution.Invalid ->
+                throw BrowserFailure("INVALID_ARGUMENT", resolution.message)
+            is BrowserSelectorResolution.SnapshotRef -> snapshotSelector(view, resolution.ref)
+        }
+
+    /** 回页面确认编号还指着同一个元素，再把编号换成属性选择器交给既有脚本。 */
+    private fun snapshotSelector(view: WebView, ref: String): String {
+        val probe = BrowserRefSelector.parseProbe(
+            evaluateObject(view, BrowserRefSelector.probeScript(ref))
+        )
+        if (probe.found && probe.inMainDocument) return BrowserRefSelector.attributeSelector(ref)
+        if (probe.found) {
+            throw BrowserFailure("SNAPSHOT_REF_IN_FRAME", BrowserRefSelector.frameMessage(ref))
+        }
+        throw BrowserFailure("SNAPSHOT_REF_STALE", BrowserRefSelector.staleMessage(ref, probe.snapshotId))
     }
 
     private fun requirePage(): WebView {

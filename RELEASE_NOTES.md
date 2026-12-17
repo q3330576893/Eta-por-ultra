@@ -1,5 +1,23 @@
 # Eta Ultra 发布说明
 
+## 本次发布摘要 — v3.10.6
+
+本版把两处「模型看得见、用户也看得见」的体验补齐：`browser_use` 可以直接按语义快照里的 `@e12` 编号点击、输入、取文本、查找、滚动与等待，编号失效或元素在 iframe 内会给出明确错误而不是整页乱操作；终端失败时给出一行可照做的环境诊断（挂载失败 / Linux 未就绪 / 缺 BusyBox / PRoot 不可用 / 需要 root），原始 stderr 仍完整保留。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。
+
+<!-- eta-release:3.10.6:start -->
+### v3.10.6
+
+#### 新功能
+
+- `browser_use` 支持快照编号：`selector = "@e12"` 即可操作快照里标注过的元素（click / type / get_text / find_elements / scroll / wait_for_selector），失效与 iframe 有独立错误。
+- 终端可读诊断：命令失败时先看启动阶段标记，再看「退出码非 0 + 环境未就绪」，一行提示说明下一步，原始输出不丢。
+
+#### 验证
+
+- `:app:compileDebugKotlin` 通过；`BrowserRefSelectorTest`（4 例）与全量 `:app:testDebugUnitTest` 通过。
+
+<!-- eta-release:3.10.6:end -->
+
 ## 本次发布摘要 — v3.10.5
 
 本版让 MCP OAuth 令牌过期不再中断连接：服务器拒绝认证且该连接使用 OAuth 授权时，自动用 refresh_token 换新令牌并重试一次；静态 Bearer 或刷新失败仍保持原有失败提示。同时把 CI 的 Robolectric 运行包下载重试改为 6 次逐次退避，避免 Maven Central 限流被当成代码问题。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确版本标记选取；历史条目保留在下方，不参与本次发布。

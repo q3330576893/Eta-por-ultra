@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Terminal environment diagnostics strip: one actionable sentence. Marker failures reuse linux_launch_failed_* from strings_terminal_follow.xml. -->
+    <string name="terminal_diag_linux_not_ready">Linux environment failed to start: the tool environment is not ready. Recheck and install the Linux tool environment on the environment page first.</string>
+    <string name="terminal_diag_root_required">This action needs Root. Grant Root access first, then try again.</string>
+</resources>
