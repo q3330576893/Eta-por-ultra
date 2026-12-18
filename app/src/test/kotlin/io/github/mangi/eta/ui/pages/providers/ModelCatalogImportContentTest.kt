@@ -49,15 +49,4 @@ class ModelCatalogImportContentTest {
         }
     }
 
-    @Test
-    fun provenancePanelKeepsUnknownSeparateFromADeclaredFalse() {
-        val model = Model("entry", "example", "Example", toolCall = false, source = ModelSource.REMOTE)
-        SettingsComposeTestHost(fontScale = 2f) { ModelCapabilityProvenancePanel(model) }.use { host ->
-            val allText = host.nodes().flatMap { it.config.getOrNull(SemanticsProperties.Text).orEmpty() }.joinToString { it.text }
-            val context = org.robolectric.RuntimeEnvironment.getApplication()
-            assertTrue(allText.contains(context.getString(io.github.mangi.eta.R.string.eta_t20_unknown)))
-            assertTrue(allText.contains(context.getString(io.github.mangi.eta.R.string.eta_t20_unsupported)))
-            assertTrue(allText.contains(context.getString(io.github.mangi.eta.R.string.eta_t20_source_server)))
-        }
-    }
 }

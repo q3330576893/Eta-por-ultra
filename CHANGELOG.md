@@ -1,5 +1,19 @@
 # 变更记录
 
+## 3.10.12 · 2026-12-18
+
+### 新功能
+
+- 上下文面板接入逐步骤用量：每条助手消息携带的服务商实测用量按出现顺序摊成「第 N 步 输入 / 缓存 / 输出」，末尾给合计与未展示步数。计数走 64 位并用饱和加法汇总，单步异常值不会把总量算成负数；面板最多列最近 8 步，历史再长也不会把弹层撑爆。
+
+### 调整
+
+- 编辑模型弹窗精简：删除「图片能力 / 能力与来源 / 最小能力实测 / 明确视觉模型 / 自动重试 / 自定义请求体」六个区块与其四个面板文件，只保留显示名、Model ID、上下文长度、思考档位与恢复/删除。服务商级「自定义请求头」与「自定义请求体」保持不动——重复的是模型级请求体，模型能力元数据（`CapabilityField`/`capabilityProvenance`）仍在，搜索语法 `vision:no`、`reasoning:yes` 照旧可用。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `SessionStepUsageTest`（6 例），`ProviderComponentsTest`、`ModelCatalogImportContentTest` 与全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.11 · 2026-12-18
 
 ### 内部基础

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Per-step token usage inside the context panel (read from each assistant message's provider usage) -->
+    <string name="step_usage_title">Usage per step</string>
+    <string name="step_usage_step">Step %1$d</string>
+    <string name="step_usage_input">in %1$s</string>
+    <string name="step_usage_cached">cached %1$s</string>
+    <string name="step_usage_output">out %1$s</string>
+    <string name="step_usage_total_label">Total</string>
+    <string name="step_usage_more">%1$d more step(s) hidden</string>
+</resources>

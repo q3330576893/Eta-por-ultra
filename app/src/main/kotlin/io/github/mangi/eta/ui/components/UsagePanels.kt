@@ -28,6 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
+import io.github.mangi.eta.ui.model.StepUsageRow
+import io.github.mangi.eta.ui.model.compactStepTokens
+import io.github.mangi.eta.ui.model.recentStepRows
+import io.github.mangi.eta.ui.model.stepUsageTotals
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
@@ -46,6 +50,7 @@ internal fun ContextUsagePanelContent(
     canCompact: Boolean,
     onCompact: () -> Unit,
     onDismiss: () -> Unit,
+    steps: List<StepUsageRow> = emptyList(),
 ) {
     val progress = usage.progress
     val legend = contextLegend(usage)
@@ -109,6 +114,62 @@ internal fun ContextUsagePanelContent(
                 )
             }
         }
+        if (steps.isNotEmpty()) {
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = stringResource(R.string.step_usage_title),
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            val visible = recentStepRows(steps)
+            visible.forEach { row ->
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.step_usage_step, row.index),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = buildString {
+                            append(stringResource(R.string.step_usage_input, compactStepTokens(row.inputTokens)))
+                            if (row.cachedInputTokens > 0) {
+                                append(" · ")
+                                append(stringResource(R.string.step_usage_cached, compactStepTokens(row.cachedInputTokens)))
+                            }
+                            append(" · ")
+                            append(stringResource(R.string.step_usage_output, compactStepTokens(row.outputTokens)))
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            val totals = stepUsageTotals(steps)
+            Spacer(Modifier.height(8.dp))
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.step_usage_total_label),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = compactStepTokens(totals.totalTokens),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+            }
+            if (steps.size > visible.size) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.step_usage_more, steps.size - visible.size),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                )
+            }
+        }
         if (canCompact) {
             Spacer(Modifier.height(12.dp))
             TextButton(
@@ -136,6 +197,7 @@ internal fun ContextUsageSheet(
     canCompact: Boolean,
     onCompact: () -> Unit,
     onDismiss: () -> Unit,
+    steps: List<StepUsageRow> = emptyList(),
 ) {
     CornerScaleDialog(
         show = show,
@@ -148,6 +210,7 @@ internal fun ContextUsageSheet(
             canCompact = canCompact,
             onCompact = onCompact,
             onDismiss = requestClose,
+            steps = steps,
         )
     }
 }
@@ -288,4 +351,3 @@ private fun trimZero(value: Double): String {
     val text = String.format(Locale.US, "%.1f", value)
     return if (text.endsWith(".0")) text.dropLast(2) else text
 }
-

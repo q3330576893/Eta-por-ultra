@@ -115,6 +115,7 @@ import io.github.mangi.eta.ui.model.CommandPaletteUi
 import io.github.mangi.eta.ui.model.commandPaletteEntries
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
+import io.github.mangi.eta.ui.model.StepUsageRow
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.MessageReferenceUi
@@ -160,6 +161,8 @@ internal fun AgentChatInputBar(
     modelPickerState: AgentModelPickerUiState,
     isCompacting: Boolean,
     contextUsage: AgentContextUsageUi,
+    /** 逐步骤用量（每条助手消息携带的单轮实测值），空列表时面板不显示该区块。 */
+    contextUsageSteps: List<StepUsageRow> = emptyList(),
     showContextUsage: Boolean,
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
@@ -728,6 +731,7 @@ internal fun AgentChatInputBar(
                     canCompact = canCompactContext && !isStreaming,
                     onCompact = onCompactContext,
                     onDismiss = { showContextSheet = false },
+                    steps = contextUsageSteps,
                 )
                 ToolAccessSheet(
                     show = showToolSheet,

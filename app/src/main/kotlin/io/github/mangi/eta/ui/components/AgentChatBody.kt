@@ -138,6 +138,8 @@ import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.ResumableRunUiState
+import io.github.mangi.eta.ui.model.StepUsageRow
+import io.github.mangi.eta.ui.model.stepUsageRows
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -347,6 +349,10 @@ internal fun AgentChatBody(
             previous = contextUsageProjection[0],
         ).also { contextUsageProjection[0] = it }.usage
     }
+    // 逐步骤用量：每条助手消息携带的是「那一轮」的服务商实测值，按出现顺序摊成步骤账本。
+    val contextUsageSteps = remember(displayedMessages) {
+        stepUsageRows(displayedMessages.mapNotNull { (it as? AgentMessageUi)?.usage })
+    }
 
     // 省掉的开销：无编辑目标时不再每个增量都做一次 O(n) 的 filterNot 全表拷贝；
     // 没有空白正文消息时直接返回上游 messages 本身，下游 remember 的 key 因此保持稳定。
@@ -447,6 +453,7 @@ internal fun AgentChatBody(
             modelPickerState = modelPickerState,
             isCompacting = isCompacting,
             contextUsage = contextUsage,
+            contextUsageSteps = contextUsageSteps,
             isStreaming = isStreaming,
             reasoningEffort = reasoningEffort,
             availableReasoningEfforts = availableReasoningEfforts,
@@ -558,6 +565,7 @@ private fun AgentChatScaffold(
     modelPickerState: AgentModelPickerUiState,
     isCompacting: Boolean,
     contextUsage: AgentContextUsageUi,
+    contextUsageSteps: List<StepUsageRow> = emptyList(),
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
@@ -673,9 +681,10 @@ private fun AgentChatScaffold(
                 input = input,
                 modelPickerState = modelPickerState,
                 onOpenModelProviders = onOpenModelProviders,
-                isCompacting = isCompacting,
-                contextUsage = contextUsage,
-                showContextUsage = hasMessages,
+            isCompacting = isCompacting,
+            contextUsage = contextUsage,
+            contextUsageSteps = contextUsageSteps,
+            showContextUsage = hasMessages,
                 isStreaming = isStreaming,
                 reasoningEffort = reasoningEffort,
                 availableReasoningEfforts = availableReasoningEfforts,
@@ -1794,6 +1803,7 @@ private fun AgentChatBottomBar(
     onOpenModelProviders: () -> Unit = {},
     isCompacting: Boolean,
     contextUsage: AgentContextUsageUi,
+    contextUsageSteps: List<StepUsageRow> = emptyList(),
     showContextUsage: Boolean,
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
@@ -2006,6 +2016,7 @@ private fun AgentChatBottomBar(
                 onOpenModelProviders = onOpenModelProviders,
                 isCompacting = isCompacting,
                 contextUsage = contextUsage,
+                contextUsageSteps = contextUsageSteps,
                 showContextUsage = showContextUsage,
                 isStreaming = isStreaming,
                 reasoningEffort = reasoningEffort,

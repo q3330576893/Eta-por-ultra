@@ -81,7 +81,6 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.auth.ProviderAuthException
-import io.github.mangi.eta.agent.model.CustomBodyFilter
 import io.github.mangi.eta.data.model.Model
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -126,7 +125,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.rounded.DeleteOutline
 import top.yukonga.miuix.kmp.squircle.squircleSurface
-/** Only editable fields enter saved state; catalog metadata stays in the repository. Custom body JSON is editable, so it is saved too. */
+/** Only editable fields enter saved state; catalog metadata stays in the repository. */
 internal data class ModelEditorDraft(
     val sourceModelId: String,
     val displayName: String,
@@ -135,15 +134,8 @@ internal data class ModelEditorDraft(
     val reasoningOverrideActive: Boolean,
     val reasoningEnabled: Boolean,
     val selectedReasoningEffortNames: Set<String>,
-    /** Tri-state: null = follow metadata, true/false = manual override written to [Model.visionOverride]. */
-    val visionOverride: Boolean? = null,
-    /** 模型级自定义请求体（JSON 文本）；非法输入不进入 [Model]，保存时回落到仓库原值。 */
-    val customBodyJson: String = "",
 ) {
     val isNew: Boolean get() = sourceModelId.isEmpty()
-
-    /** Derive both value and provenance after replacing the stored override, including AUTO. */
-    fun visionPreview(model: Model): Model = model.copy(visionOverride = visionOverride)
 
     fun toModel(model: Model, nativeGemini: Boolean, borrowedVendor: Boolean): Model {
         require(model.id == sourceModelId) { "Model editor identity changed" }
@@ -165,10 +157,6 @@ internal data class ModelEditorDraft(
             } else {
                 null
             },
-            visionOverride = visionOverride,
-            customBody = (CustomBodyFilter.parseJsonObject(customBodyJson) as? CustomBodyFilter.ParseResult.Valid)
-                ?.entries
-                ?: model.customBody,
         )
     }
 
@@ -188,8 +176,6 @@ internal data class ModelEditorDraft(
                 reasoningOverrideActive = model.reasoningOverride != null || model.reasoningCapabilitiesOverride != null || inferred != null,
                 reasoningEnabled = model.supportsReasoning || inferred != null,
                 selectedReasoningEffortNames = capabilities?.selectableEfforts?.map { it.name }?.toSet().orEmpty() + ReasoningEffort.DEFAULT.name,
-                visionOverride = model.visionOverride,
-                customBodyJson = CustomBodyFilter.formatJsonObject(model.customBody),
             )
         }
     }
@@ -215,19 +201,12 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                 draft.reasoningOverrideActive.toString(),
                 draft.reasoningEnabled.toString(),
                 draft.selectedReasoningEffortNames.joinToString(","),
-                // "auto" / "on" / "off" so a missing 9th entry (pre-upgrade saved state) restores as AUTO, not crash.
-                when (draft.visionOverride) {
-                    null -> "auto"
-                    true -> "on"
-                    false -> "off"
-                },
-                draft.customBodyJson,
             )
         }
     },
     restore = { values ->
         ModelEditorState(
-            if (values.size == 10 && values[0] == providerId) {
+            if (values.size == 8 && values[0] == providerId) {
                 runCatching {
                     ModelEditorDraft(
                         sourceModelId = values[1],
@@ -237,12 +216,6 @@ internal fun modelEditorStateSaver(providerId: String) = listSaver<ModelEditorSt
                         reasoningOverrideActive = values[5].toBooleanStrict(),
                         reasoningEnabled = values[6].toBooleanStrict(),
                         selectedReasoningEffortNames = values[7].split(',').filter(String::isNotEmpty).toSet(),
-                        visionOverride = when (values[8]) {
-                            "on" -> true
-                            "off" -> false
-                            else -> null
-                        },
-                        customBodyJson = values[9],
                     )
                 }.getOrNull()
             } else {
@@ -711,7 +684,6 @@ internal fun ProviderModelsTab(
             nativeGemini = provider is GeminiProviderSetting,
             borrowedVendor = ProviderAuthModes.isBorrowedVendor(provider.authMode),
             providerId = provider.id,
-            probeProvider = provider,
             model = model,
             draft = requireNotNull(editorDraft),
             onDraftChange = { editorState.draft = it },
@@ -1090,7 +1062,6 @@ private fun ModelEditDialog(
     nativeGemini: Boolean,
     borrowedVendor: Boolean,
     providerId: String,
-    probeProvider: ProviderSetting,
     model: Model,
     draft: ModelEditorDraft,
     onDraftChange: (ModelEditorDraft) -> Unit,
@@ -1129,13 +1100,6 @@ private fun ModelEditDialog(
         }
     }
     val geminiCapabilities = if (nativeGemini) GeminiModelCapabilities.requestReasoningCapabilities(modelId) else null
-    var customBodyExpanded by rememberSaveable(providerId, model.id) {
-        mutableStateOf(draft.customBodyJson.isNotBlank())
-    }
-    val customBodyParsed = remember(draft.customBodyJson) {
-        CustomBodyFilter.parseJsonObject(draft.customBodyJson)
-    }
-
     val selectedReasoningEfforts = remember(selectedReasoningEffortNames) {
         selectedReasoningEffortNames.mapNotNull { name ->
             ReasoningEffort.entries.firstOrNull { it.name == name }
@@ -1322,59 +1286,6 @@ private fun ModelEditDialog(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
-                Spacer(modifier = Modifier.height(16.dp))
-                EtaPreferenceDivider(hasLeading = false)
-                Spacer(modifier = Modifier.height(12.dp))
-                // 图片能力覆盖与来源；真实网络探针在相邻独立面板中显式执行，不改变覆盖值。
-                val visionPreview = draft.visionPreview(model)
-                ModelVisionCapabilityPanel(
-                    visionOverride = draft.visionOverride,
-                    effectiveVision = visionPreview.effectiveVision,
-                    source = visionPreview.visionCapabilitySource,
-                    providerId = providerId,
-                    modelId = draft.modelId.trim(),
-                    onOverrideChange = { override ->
-                        if (!isSaving) onDraftChange(draft.copy(visionOverride = override))
-                    },
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                EtaPreferenceDivider(hasLeading = false)
-                Spacer(modifier = Modifier.height(12.dp))
-                ModelCapabilityProvenancePanel(visionPreview)
-                Spacer(modifier = Modifier.height(12.dp))
-                ModelCapabilityProbePanel(
-                    provider = probeProvider,
-                    entryId = model.id,
-                    draftApiModelId = draft.modelId.trim(),
-                    enabled = !isSaving && !draft.isNew,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                EtaPreferenceDivider(hasLeading = false)
-                Spacer(modifier = Modifier.height(12.dp))
-                VisionRoutingPanel(providerId, model.id, !isSaving && !draft.isNew && draft.modelId.trim() == model.modelId.trim())
-                Spacer(modifier = Modifier.height(16.dp))
-                EtaPreferenceDivider(hasLeading = false)
-                Spacer(modifier = Modifier.height(12.dp))
-                // 重试策略（ETA09）：全局策略，保存即同步到 Hook 远端；独立于模型的「保存」按钮。
-                ModelRetryPolicyPanel(
-                    state = rememberRetryInputState(),
-                    enabled = !isSaving,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                EtaPreferenceDivider(hasLeading = false)
-                Spacer(modifier = Modifier.height(12.dp))
-                // 模型级自定义请求体：在服务商级之后合并，覆盖同名键；非法 JSON 时保留仓库原值。
-                ProviderCustomBodySection(
-                    customBodyJson = draft.customBodyJson,
-                    onCustomBodyJsonChange = { json ->
-                        if (!isSaving) onDraftChange(draft.copy(customBodyJson = json))
-                    },
-                    expanded = customBodyExpanded,
-                    onExpandedChange = { customBodyExpanded = it },
-                    summary = stringResource(R.string.provider_i18n_custom_body_model_summary),
-                    thinkingEnabled = reasoningEnabled,
-                    enabled = !isSaving,
-                )
                 error?.let { message ->
                     Text(
                         text = message,
@@ -1424,8 +1335,7 @@ private fun ModelEditDialog(
             confirmEnabled = !isSaving &&
                 displayName.isNotBlank() &&
                 modelId.isNotBlank() &&
-                contextError == null &&
-                customBodyParsed is CustomBodyFilter.ParseResult.Valid,
+                contextError == null,
             cancelEnabled = !isSaving,
             onCancel = onDismiss,
             onConfirm = { onSubmit(draft.toModel(model, nativeGemini, borrowedVendor)) },
@@ -1448,62 +1358,4 @@ private fun capabilityTags(model: Model): List<String> {
     )
     if (model.supportsReasoning) add(context.getString(R.string.page_support_thinking_5b9e4c))
     }
-}
-
-
-/** Explicit saved-entry selection; opening this panel never invokes a model. */
-@Composable
-internal fun VisionRoutingPanel(
-    providerId: String,
-    entryId: String,
-    enabled: Boolean,
-    repositoryOverride: io.github.mangi.eta.data.repository.VisionRoutingRepository? = null,
-) {
-    val repository = remember(repositoryOverride) {
-        repositoryOverride ?: io.github.mangi.eta.data.repository.VisionRoutingRepository.default()
-    }
-    val scope = rememberCoroutineScope()
-    var version by remember { mutableStateOf(0) }
-    var selected by remember { mutableStateOf<io.github.mangi.eta.data.repository.VisionRoutingSelection?>(null) }
-    var target by remember { mutableStateOf<io.github.mangi.eta.agent.model.AgentModelClient.ModelConfig?>(null) }
-    var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
-    androidx.compose.runtime.DisposableEffect(repository) {
-        val binding = repository.observeSelection { scope.launch { version += 1 } }
-        onDispose { binding.close() }
-    }
-    LaunchedEffect(repository, providerId, entryId, version) {
-        selected = repository.selection()
-        target = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.currentTarget() }
-    }
-    Text(stringResource(R.string.vision_router_title), style = MiuixTheme.textStyles.subtitle)
-    Text(stringResource(R.string.vision_router_details), style = MiuixTheme.textStyles.footnote2)
-    Text(
-        when {
-            selected == null -> stringResource(R.string.vision_router_off)
-            target?.visionSupport != true -> stringResource(R.string.vision_router_unavailable)
-            else -> stringResource(R.string.vision_router_target, target!!.providerName, target!!.model,
-                selected!!.providerId, selected!!.entryId)
-        },
-        style = MiuixTheme.textStyles.footnote2,
-    )
-    io.github.mangi.eta.ui.components.EtaTextButton(
-        text = stringResource(R.string.vision_router_use_current),
-        enabled = enabled && !busy,
-        onClick = {
-            busy = true
-            scope.launch {
-                try {
-                    failed = !kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repository.select(providerId, entryId) }
-                    version += 1
-                } finally { busy = false }
-            }
-        },
-    )
-    io.github.mangi.eta.ui.components.EtaTextButton(
-        text = stringResource(R.string.vision_router_clear),
-        enabled = !busy && selected != null,
-        onClick = { failed = !repository.clear(); version += 1 },
-    )
-    if (failed) Text(stringResource(R.string.vision_router_save_failed), style = MiuixTheme.textStyles.footnote2)
 }
