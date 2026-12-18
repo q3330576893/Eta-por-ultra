@@ -1,5 +1,17 @@
 # 变更记录
 
+## 3.10.9 · 2026-12-18
+
+### 新功能
+
+- 聊天输入框上方真正挂出了灵屏接管面板：`AgentChatBody` 新增 `liveTakeoverAvailable` / `onRequestLiveTakeover` / `onReturnToChat` 三个入口参数，面板状态经 `LiveScreenTakeoverPolicy` 解析后由组合本地量下发到底部输入区，手机上作为贴输入框的横条、平板上作为右侧竖栏；用户点「返回对话」按会话收起，灵屏不可用时自动复位，下次有会话入口会重新出现。面板文案新增三语 `live_takeover_title` / `live_takeover_streaming_hint` / `live_takeover_idle_hint`。
+- 浏览器实时画面补齐渲染层：新增 `BrowserLiveFrameSurface` 与等比居中几何函数 `fitBrowserFrame`，可直接把 `screenshot` 动作拿到的 `data:image/...;base64` 帧解码上屏，无帧时显示占位标题，底部叠一行 `BrowserLiveTelemetry.summarize` 状态条，失败态用错误色；超大编码串与损坏 base64 一律按「没有画面」处理，不会卡在主线程。
+- Gemini 请求构造按上游 v4.0.2 分层：单体 `GeminiHistoryFormatter` 从 413 行降到 49 行只留委托入口，`contents` 投影统一收敛到 `VertexContentHistory`（只此一份实现），新增 `VertexGenerateContentRequest` 与 `GeminiGenerateContentRequest` 两个方言构造器，字段顺序、系统指令位置、`tools[0].functionDeclarations`、`thinkingConfig` 重写与压缩时的 `toolConfig.…mode="NONE"` 全部逐字保留；功能调用与响应的配对修复、`thought`/`thoughtSignature` 透传、thinking 预算表都各有用例锁定。本地缺少端点级原生回放与 provider 元数据，因此未搬「按 run-start 折叠非原生历史」与 `maxOutputTokens`/`supportsTemperature` 分支，Vertex 档位校验改为「模型声明优先、其次内置目录、都缺不拦」。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `BrowserLiveFrameGeometryTest`（17 例）与 `GeminiRequestSplitTest`（10 例），连同 `BrowserLiveSurfaceStateTest`（16 例）、`LiveScreenTakeoverHostTest`（12 例）与既有 `Gemini*` 用例定向复跑通过。
+
 ## 3.10.8 · 2026-12-18
 
 ### 新功能

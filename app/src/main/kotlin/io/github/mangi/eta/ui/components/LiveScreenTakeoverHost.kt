@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import kotlin.math.roundToInt
 
@@ -34,6 +35,33 @@ internal data class LiveScreenTakeoverState(
     val title: String,
     val hint: String,
 )
+
+/**
+ * 面板的三个点击回落动作。
+ *
+ * 与状态分开建一个 CompositionLocal，是因为底部输入区由 [AgentChatScaffold] 再往下拆了两层，
+ * 逐层透传四个参数会把 `AgentChatBody` 的签名撑得更长；状态与动作都只由 `AgentChatBody`
+ * 一处提供，底部条只读，不存在跨页面共享的问题。
+ */
+internal data class LiveScreenTakeoverActions(
+    val request: () -> Unit = {},
+    val returnToChat: () -> Unit = {},
+    val collapse: () -> Unit = {},
+)
+
+/** 当前聊天页的灵屏接管面板状态；没有人提供时保持不可见，底部条照常渲染。 */
+internal val LocalLiveScreenTakeoverState = staticCompositionLocalOf {
+    LiveScreenTakeoverState(
+        visible = false,
+        active = false,
+        placement = LiveScreenTakeoverPlacement.PHONE_ABOVE_INPUT,
+        title = "",
+        hint = "",
+    )
+}
+
+/** 当前聊天页的面板动作；默认全是空动作，避免未接线时出现可点但无效的入口。 */
+internal val LocalLiveScreenTakeoverActions = staticCompositionLocalOf { LiveScreenTakeoverActions() }
 
 /**
  * 「何时显示、显示成什么状态」的唯一判定入口；纯函数，不碰 Android / 会话单例。

@@ -29,6 +29,7 @@ REQUIRED_SUITES = {
     "McpToolAuthRetryTest",
     # 3.10.8：实时接管宿主、浏览器实时画面状态机与流式输出估算都必须有独立用例守卫。
     "LiveScreenTakeoverHostTest", "BrowserLiveSurfaceStateTest",
+    "BrowserLiveFrameGeometryTest", "GeminiRequestSplitTest",
     "AgentChatRenderProjectionsTest",
     "EtaSettingsGlassTest", "EtaSettingsControlsTest", "OnboardingRetirementTest",
     "ConnectorCatalogTest", "ConnectorEndpointValidatorTest", "PluginCatalogTest",

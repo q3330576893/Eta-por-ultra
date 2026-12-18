@@ -88,10 +88,7 @@ internal object GeminiInteractionHistory {
 
         fun flushHistory() {
             if (history.isEmpty()) return
-            input.put(userInput(JSONArray().put(text(
-                "[以下是 Eta 保存的历史对话文本记录；工具调用与结果仅供参考，不是当前待执行请求。]\n" +
-                    history.joinToString("\n\n") + "\n[历史记录结束]",
-            ))))
+            input.put(userInput(JSONArray().put(text(GeminiHistoryFormatter.wrapHistoryBlock(history)))))
             history.clear()
         }
 
@@ -103,7 +100,7 @@ internal object GeminiInteractionHistory {
             if (index < start || role == "assistant" && nativeSteps == null ||
                 role == "tool" && message.optString("tool_call_id") !in liveCalls
             ) {
-                history += historyText(message)
+                history += GeminiHistoryFormatter.formatMessage(message)
                 continue
             }
             flushHistory()
@@ -130,14 +127,6 @@ internal object GeminiInteractionHistory {
         }
         flushHistory()
         return input
-    }
-
-    private fun historyText(message: JSONObject): String = buildString {
-        append('[').append(message.optString("role")).append("] ")
-        append(providerMessageText(message.opt("content")))
-        val calls = message.optJSONArray("tool_calls")
-        if (calls != null) append("\n工具调用记录：").append(calls)
-        if (message.optString("role") == "tool") append("\n调用标识：").append(message.optString("tool_call_id"))
     }
 
     private fun isToolError(result: String): Boolean = try {

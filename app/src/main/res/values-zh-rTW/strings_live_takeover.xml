@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 聊天內靈屏接管面板（LiveScreenTakeoverPanel）的文案。 -->
+    <string name="live_takeover_title">靈屏</string>
+    <string name="live_takeover_streaming_hint">模型正在靈屏中操作，點一下進入接管</string>
+    <string name="live_takeover_idle_hint">靈屏已就緒，點一下進入接管</string>
+</resources>

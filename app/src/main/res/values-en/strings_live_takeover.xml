@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Copy for the in-chat live screen takeover panel (LiveScreenTakeoverPanel). -->
+    <string name="live_takeover_title">Live screen</string>
+    <string name="live_takeover_streaming_hint">The model is working on the live screen - tap to take over</string>
+    <string name="live_takeover_idle_hint">Live screen is ready - tap to take over</string>
+</resources>

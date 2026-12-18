@@ -91,6 +91,7 @@ import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
@@ -231,6 +232,12 @@ internal fun AgentChatBody(
     onForkMessage: ((String) -> Unit)? = null,
     onSuggestionClick: (String) -> Unit,
     onOpenBrowser: () -> Unit,
+    /** 灵屏（虚拟屏）会话当前是否可接管：为 true 时聊天列会在输入框上方挂出接管面板。 */
+    liveTakeoverAvailable: Boolean = false,
+    /** 点面板进入手动接管；由调用方决定打开灵屏查看器还是别的入口。 */
+    onRequestLiveTakeover: () -> Unit = {},
+    /** 接管中点「返回对话」：先收起面板，再执行调用方的回落动作。 */
+    onReturnToChat: () -> Unit = {},
     /** 跳到别的会话：点「另一个会话在等你回答」用。 */
     onOpenConversation: ((String) -> Unit)? = null,
     /** 空状态卡与输入框提示条上的「去接入」：跳到模型服务页。 */
@@ -302,6 +309,24 @@ internal fun AgentChatBody(
     val density = LocalDensity.current
     val imeBottomPx = WindowInsets.ime.getBottom(density)
     val isKeyboardVisible = imeBottomPx > 0
+    // 灵屏接管面板：可用性由调用方给出；收起状态按会话记忆，灵屏不可用时自动复位，
+    // 这样下一次有灵屏会话时入口会重新出现，不用用户手动找回。
+    var takeoverCollapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(liveTakeoverAvailable) {
+        if (!liveTakeoverAvailable) takeoverCollapsed = false
+    }
+    val takeoverConfiguration = LocalConfiguration.current
+    val takeoverState = LiveScreenTakeoverPolicy.resolve(
+        available = liveTakeoverAvailable,
+        sessionActive = liveTakeoverAvailable,
+        userCollapsed = takeoverCollapsed,
+        screenWidthDp = takeoverConfiguration.screenWidthDp.toFloat(),
+        screenHeightDp = takeoverConfiguration.screenHeightDp.toFloat(),
+        streaming = isStreaming,
+        title = stringResource(R.string.live_takeover_title),
+        streamingHint = stringResource(R.string.live_takeover_streaming_hint),
+        idleHint = stringResource(R.string.live_takeover_idle_hint),
+    )
     val browserSnapshot by AgentBrowserSession.snapshots.collectAsStateWithLifecycle()
     // 省掉的开销：流式正文增量不会改 usage，因此「提供用量的那条消息」实例不变时
     // 直接复用上一次的 AgentContextUsageUi，不再每个增量做两次反向扫描并新建对象，
@@ -401,7 +426,15 @@ internal fun AgentChatBody(
 
     SpeechPlaybackHost {
         SpeechAutoReadAloud(messages = displayedMessages, isStreaming = isStreaming)
-        CompositionLocalProvider(LocalRichMarkdownHost provides richMarkdownHost) {
+        CompositionLocalProvider(
+            LocalRichMarkdownHost provides richMarkdownHost,
+            LocalLiveScreenTakeoverState provides takeoverState,
+            LocalLiveScreenTakeoverActions provides LiveScreenTakeoverActions(
+                request = onRequestLiveTakeover,
+                returnToChat = onReturnToChat,
+                collapse = { takeoverCollapsed = true },
+            ),
+        ) {
         AgentChatScaffold(
             visibleMessages = visibleMessages,
             draftKey = draftKey,
@@ -1941,6 +1974,18 @@ private fun AgentChatBottomBar(
                     }
                 }
             }
+            val takeoverActions = LocalLiveScreenTakeoverActions.current
+            LiveScreenTakeoverHost(
+                state = LocalLiveScreenTakeoverState.current,
+                onRequestTakeover = takeoverActions.request,
+                onReturnToChat = {
+                    takeoverActions.collapse()
+                    takeoverActions.returnToChat()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 8.dp),
+            ) {}
             ChatNavigatorHandle(onOpen = onOpenNavigator)
             AgentChatInputBar(
                 input = input,
