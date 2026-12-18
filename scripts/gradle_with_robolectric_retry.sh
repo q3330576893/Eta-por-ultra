@@ -67,7 +67,10 @@ while :; do
   if [ "$status" -eq 0 ]; then
     break
   fi
-  if grep -q 'Failed to fetch maven artifact org.robolectric:android-all-instrumented' "$log_file" \
+  # Gradle 的控制台输出会按列宽折行，`Failed to fetch maven artifact org.robolectric:...`
+  # 可能被拆成两行，所以别匹配整句，只要求两个片段各自出现。
+  if grep -q 'android-all-instrumented' "$log_file" \
+    && grep -q 'Failed to fetch' "$log_file" \
     && [ "$attempt" -lt "$max_attempts" ]; then
     case "$attempt" in
       1) delay=15 ;;
