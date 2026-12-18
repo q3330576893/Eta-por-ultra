@@ -283,6 +283,14 @@ internal data class ContextUsageProjection(
     val witnessIsCompaction: Boolean,
     val lastUsage: TokenUsageUi?,
     val selectedModel: AgentModelOptionUi?,
+    /**
+     * 流式回答的估算输出 token（4 字 ≈ 1 token，与回答下方小字同一口径）。
+     *
+     * 只在这一轮还没有服务商实测 `outputTokens` 时有值；估算 ≤0（正文还是空的）或
+     * 已经封口时都是 null。它不进 [AgentContextUsageUi]——那个对象要按实例复用，
+     * 估算每帧都在变，塞进去会把输入栏整棵子树的重组拖下水。
+     */
+    val estimatedOutputTokens: Int? = null,
     val usage: AgentContextUsageUi,
 )
 
@@ -298,6 +306,11 @@ internal fun projectContextUsage(
     selectedModel: AgentModelOptionUi?,
     previous: ContextUsageProjection?,
 ): ContextUsageProjection {
+    val estimatedOutputTokens = streamingOutputEstimate(messages)
+    // 把估算值交给输入栏的 chip。chip 的调用点在 AgentChatInputBar、展示模型在 ui/model，
+    // 都不在本轮可改的文件里；这个单槽快照状态是「实时刷新」与「usage 实例复用」两者
+    // 都不牺牲的唯一通道（写入口幂等，值没变不会触发快照失效）。
+    StreamingContextUsageEstimate.publish(estimatedOutputTokens)
     var lastUsage: TokenUsageUi? = null
     var witnessMessage: AgentMessageUi? = null
     var witnessNotice: SystemNoticeMessageUi? = null
@@ -327,14 +340,18 @@ internal fun projectContextUsage(
     val witnessUsage = witnessMessage?.usage
     val witnessId = witnessMessage?.id ?: witnessNotice?.id
     val witnessIsCompaction = witnessNotice != null
-    if (previous != null &&
-        previous.witnessUsage === witnessUsage &&
-        previous.witnessId == witnessId &&
-        previous.witnessIsCompaction == witnessIsCompaction &&
-        previous.lastUsage === lastUsage &&
-        previous.selectedModel == selectedModel
+    val cached = previous
+    if (cached != null &&
+        cached.witnessUsage === witnessUsage &&
+        cached.witnessId == witnessId &&
+        cached.witnessIsCompaction == witnessIsCompaction &&
+        cached.lastUsage === lastUsage &&
+        cached.selectedModel == selectedModel
     ) {
-        return previous
+        if (cached.estimatedOutputTokens == estimatedOutputTokens) return cached
+        // 只有流式估算在涨：沿用上一版的全部派生结果（包括 usage 同一实例），
+        // 只换估算字段。chip 读到新数字，其余读 usage 的地方按实例跳过重组。
+        return cached.copy(estimatedOutputTokens = estimatedOutputTokens)
     }
 
     val base = if (witnessUsage != null) {
@@ -361,8 +378,44 @@ internal fun projectContextUsage(
         witnessIsCompaction = witnessIsCompaction,
         lastUsage = lastUsage,
         selectedModel = selectedModel,
+        estimatedOutputTokens = estimatedOutputTokens,
         usage = usage,
     )
+}
+
+/**
+ * 流式回答的估算输出 token，口径与 `ChatMessageItem.kt` 里回答下方那行小字一致：
+ * 只看**最后一条 Agent 正文**，已封口或已经拿到服务商 `outputTokens` 时不给估算。
+ *
+ * 只做「从尾部往前找到第一条 Agent 正文」这一段扫描（通常 0–2 步、零分配），
+ * 不遍历正文、不做正则，所以每个流式增量跑一次也不会成为热点。
+ */
+private fun streamingOutputEstimate(messages: List<AgentChatMessageUi>): Int? {
+    for (index in messages.lastIndex downTo 0) {
+        val message = messages[index]
+        if (message !is AgentMessageUi) continue
+        // 正文已经封口，或这一轮已经有实测输出 token：以真实值为准，不给估算。
+        if (!message.isStreaming || message.usage?.outputTokens != null) return null
+        // 正文还是空的（刚起本轮）时返回 0：chip 据此保持「暂无实测用量」的原样。
+        if (message.content.isBlank()) return 0
+        return estimatedStreamingTokens(message.content.length)
+    }
+    return null
+}
+
+/**
+ * chip 展示用的「实时用量」：把流式估算并进上下文 token 数，让圆环在生成期间逐步长。
+ *
+ * 口径：[AgentContextUsageUi.contextTokens] 是上一轮请求的上下文水位（不含本轮输出），
+ * 加上本轮已流出字符的估算，就是「这条回答说完之后大约会用掉多少」。
+ * 估算 ≤0（或空）时原样返回 [usage] 同一实例，chip 不做任何额外重组。
+ */
+internal fun withStreamingOutputEstimate(
+    usage: AgentContextUsageUi,
+    estimatedOutputTokens: Int?,
+): AgentContextUsageUi {
+    val estimate = estimatedOutputTokens?.takeIf { it > 0 } ?: return usage
+    return usage.copy(contextTokens = (usage.contextTokens ?: 0) + estimate)
 }
 
 // ── @ 引用候选 ───────────────────────────────────────────────────────

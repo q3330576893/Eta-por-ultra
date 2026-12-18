@@ -90,6 +90,7 @@ import io.github.mangi.eta.agent.mcp.McpDiscoveryChange
 import io.github.mangi.eta.agent.mcp.McpEmptyCatalogException
 import io.github.mangi.eta.agent.mcp.McpGatewayGuide
 import io.github.mangi.eta.agent.mcp.McpProtocolStatus
+import io.github.mangi.eta.agent.mcp.McpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpServerManager
 import io.github.mangi.eta.agent.mcp.validateMcpEndpoint
 import io.github.mangi.eta.data.model.ConnectorCatalog
@@ -969,6 +970,20 @@ internal fun McpServerDetailScreen(
         }
         item(key = "tools") {
             EtaPreferenceGroupTitle(stringResource(R.string.mcp_tools_count, server.tools.size))
+            // 启用数超过直连上限后，运行期换成「先搜后调」的目录模式。这里必须讲清楚，
+            // 否则用户会在工具列表里看到几十个开关，却发现模型侧的调用方式已经变了。
+            val catalogModeThreshold = McpRunSnapshot.DIRECT_TOOL_LIMIT
+            if (server.enabledToolNames.size > catalogModeThreshold) {
+                EtaPreferenceGroup(modifier = Modifier.padding(bottom = 8.dp)) {
+                    EtaPreference(
+                        title = stringResource(R.string.mcp_catalog_mode_title),
+                        summary = stringResource(
+                            R.string.mcp_catalog_mode_hint,
+                            server.enabledToolNames.size,
+                        ),
+                    )
+                }
+            }
             EtaPreferenceGroup {
                 if (server.tools.isEmpty()) {
                     // 「从没握手成功」与「握手成功但服务端没有工具」是两种完全不同的处境：

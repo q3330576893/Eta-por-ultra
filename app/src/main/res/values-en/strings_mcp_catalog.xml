@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- On-demand retrieval mode: enabled tools above the direct limit are exposed through
+         mcp_search_tools / mcp_call_tool instead of one schema per tool. -->
+    <string name="mcp_catalog_mode_title">On-demand retrieval enabled</string>
+    <string name="mcp_catalog_mode_hint">This server enables %1$d tools, above the direct limit, so runs switch to on-demand retrieval: search with mcp_search_tools first, then call with mcp_call_tool. Every tool is still available; they just stop taking one schema each in the context.</string>
+</resources>

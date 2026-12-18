@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      目录检索模式的说明：启用工具超过直连上限（McpRunSnapshot.DIRECT_TOOL_LIMIT）后，
+      运行期不再把每个工具都塞进模型工具数组，而是换成 mcp_search_tools / mcp_call_tool 两个入口。
+      这里只解释这件事，不做开关——阈值属于运行时契约，界面上不给用户改。
+    -->
+    <string name="mcp_catalog_mode_title">按需检索已启用</string>
+    <string name="mcp_catalog_mode_hint">该服务器启用了 %1$d 个工具，超过直连上限，运行时改为按需检索：先用 mcp_search_tools 搜索，再用 mcp_call_tool 调用。工具仍然全部可用，只是不再逐个占用上下文。</string>
+</resources>

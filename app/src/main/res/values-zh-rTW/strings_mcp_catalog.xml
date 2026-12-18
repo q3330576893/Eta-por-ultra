@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 目錄檢索模式：啟用工具超過直連上限後，改用 mcp_search_tools / mcp_call_tool 兩個入口。 -->
+    <string name="mcp_catalog_mode_title">已啟用按需檢索</string>
+    <string name="mcp_catalog_mode_hint">此伺服器啟用了 %1$d 個工具，超過直連上限，執行時改為按需檢索：先用 mcp_search_tools 搜尋，再用 mcp_call_tool 呼叫。工具仍然全部可用，只是不再逐一佔用上下文。</string>
+</resources>

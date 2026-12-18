@@ -17,6 +17,7 @@ import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.model.latestContextUsage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -563,6 +564,119 @@ class AgentChatRenderProjectionsTest {
             // usage 没变 ⇒ 结果对象必须复用，输入框的 token chip 不重组。
             assertSame(first.usage, previous.usage)
         }
+    }
+
+    // ── 流式输出估算（输入栏 chip 在生成期间逐步刷新） ────────────────
+
+    @Test
+    fun projectContextUsage_estimatesStreamingOutputTokensFromVisibleChars() {
+        val streaming = AgentMessageUi(id = "a1", content = "字".repeat(10), isStreaming = true)
+        val projection = projectContextUsage(
+            messages = listOf(UserMessageUi(id = "u1", content = "问"), streaming),
+            selectedModel = null,
+            previous = null,
+        )
+        // 口径与回答下方那行小字一致：4 字 ≈ 1 token，向上取整（10 字 ⇒ 3）。
+        assertEquals(estimatedStreamingTokens(10), projection.estimatedOutputTokens ?: -1)
+        assertEquals(3, projection.estimatedOutputTokens ?: -1)
+    }
+
+    @Test
+    fun projectContextUsage_keepsRealOutputUsageOverEstimate() {
+        val streaming = AgentMessageUi(
+            id = "a1",
+            content = "字".repeat(400),
+            isStreaming = true,
+            usage = TokenUsageUi(outputTokens = 500, requestDurationMs = 1_000),
+        )
+        val projection = projectContextUsage(
+            messages = listOf(UserMessageUi(id = "u1", content = "问"), streaming),
+            selectedModel = null,
+            previous = null,
+        )
+        // 服务商已经给了实测输出 token：以真实值为准，不再给估算。
+        assertNull(projection.estimatedOutputTokens)
+    }
+
+    @Test
+    fun projectContextUsage_estimateTracksEachStreamingIncrementWithoutReplacingUsage() {
+        val base = listOf(UserMessageUi(id = "u1", content = "问"))
+        var previous: ContextUsageProjection? = null
+        var firstUsage: AgentContextUsageUi? = null
+        var lastEstimate = -1
+        for (step in 0..40) {
+            val streaming = AgentMessageUi(id = "a1", content = "字".repeat(step), isStreaming = true)
+            val projection = projectContextUsage(base + streaming, null, previous)
+            val estimate = projection.estimatedOutputTokens ?: -1
+            // 每来一个字都按同一口径重算；正文还空着时是 0，不显示估算。
+            assertEquals("step=$step", estimatedStreamingTokens(step), estimate)
+            assertTrue("step=$step", estimate >= lastEstimate)
+            lastEstimate = estimate
+            // 估算变化只换投影里的字段：chip 依赖的 usage 仍是同一实例，不触发重组。
+            firstUsage?.let { assertSame(it, projection.usage) }
+            if (firstUsage == null) firstUsage = projection.usage
+            previous = projection
+        }
+    }
+
+    @Test
+    fun projectContextUsage_dropsEstimateOnceStreamingSettles() {
+        val user = UserMessageUi(id = "u1", content = "问")
+        val streaming = AgentMessageUi(id = "a1", content = "字".repeat(20), isStreaming = true)
+        val live = projectContextUsage(listOf(user, streaming), null, null)
+        assertEquals(5, live.estimatedOutputTokens ?: -1)
+        val settled = projectContextUsage(listOf(user, streaming.copy(isStreaming = false)), null, live)
+        // 回合结束：估算退场，chip 回到「上轮实测用量」口径。
+        assertNull(settled.estimatedOutputTokens)
+    }
+
+    @Test
+    fun projectContextUsage_ignoresThinkingTextWhenEstimating() {
+        val answer = AgentMessageUi(id = "a1", content = "答")
+        val thinking = ThinkingMessageUi(id = "think-1", content = "分析".repeat(100), isStreaming = true)
+        val projection = projectContextUsage(
+            messages = listOf(UserMessageUi(id = "u1", content = "问"), answer, thinking),
+            selectedModel = null,
+            previous = null,
+        )
+        // 思考流只算工作过程，不进回答的输出估算；最后一条回答已封口 ⇒ 没有估算。
+        assertNull(projection.estimatedOutputTokens)
+    }
+
+    @Test
+    fun withStreamingOutputEstimate_foldsEstimateIntoContextTokens() {
+        val measured = AgentContextUsageUi(contextTokens = 10_000, contextWindow = 100_000)
+        val live = withStreamingOutputEstimate(measured, 2_000)
+        assertEquals(12_000, live.contextTokens ?: -1)
+        assertEquals(measured.contextWindow, live.contextWindow)
+        assertTrue((live.progress ?: 0f) > (measured.progress ?: 0f))
+        // 还没有上轮实测水位时，估算自己撑起一个可读的进度。
+        val cold = withStreamingOutputEstimate(
+            AgentContextUsageUi(contextTokens = null, contextWindow = 100_000),
+            500,
+        )
+        assertEquals(500, cold.contextTokens ?: -1)
+    }
+
+    @Test
+    fun withStreamingOutputEstimate_keepsInstanceWhenNothingToAdd() {
+        val measured = AgentContextUsageUi(contextTokens = 10_000, contextWindow = 100_000)
+        // 没有估算（无流式正文 / 正文还空着）时不能产生新对象，否则 chip 白重组一次。
+        assertSame(measured, withStreamingOutputEstimate(measured, null))
+        assertSame(measured, withStreamingOutputEstimate(measured, 0))
+        assertSame(measured, withStreamingOutputEstimate(measured, -5))
+    }
+
+    @Test
+    fun projectContextUsage_publishesEstimateForInputBarChip() {
+        // chip 的调用点不在本次可改文件范围内：投影通过单槽快照状态把估算交给它。
+        val user = UserMessageUi(id = "u1", content = "问")
+        val streaming = AgentMessageUi(id = "a1", content = "字".repeat(12), isStreaming = true)
+        projectContextUsage(listOf(user, streaming), null, null)
+        assertEquals(3, StreamingContextUsageEstimate.outputTokens ?: -1)
+        // 回合结束后再投影一次，chip 侧的快照必须跟着回落。
+        projectContextUsage(listOf(user, streaming.copy(isStreaming = false)), null, null)
+        assertNull(StreamingContextUsageEstimate.outputTokens)
     }
 
     // ── 原始实现（改动前的代码，作为等价性基准） ──────────────────────
