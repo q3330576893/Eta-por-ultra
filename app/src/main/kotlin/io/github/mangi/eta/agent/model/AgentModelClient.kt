@@ -437,6 +437,8 @@ internal object AgentModelClient {
         val systemPrompt: String,
         val anthropicVersion: String = AnthropicProviderSetting.DEFAULT_ANTHROPIC_VERSION,
         val openAiEndpointMode: String = OpenAiEndpointMode.CHAT_COMPLETIONS,
+        /** Gemini 请求方言；空串表示按 baseUrl 推断（见 GeminiDialect）。 */
+        val geminiDialect: String = "",
         val hostedWebSearchEnabled: Boolean = false,
         val supportsSearchSuggestions: Boolean = false,
         val terminalTools: Boolean = false,

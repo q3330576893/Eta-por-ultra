@@ -1,23 +1,23 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.10.12
+## 本次发布摘要 — v3.10.13
 
-本版把 3.10.11 落下的逐步骤用量真正接进界面：上下文弹层里每条助手消息携带的服务商实测值按出现顺序摊成「第 N 步 输入 / 缓存 / 输出」，末尾给合计与未展示步数，计数走 64 位、汇总用饱和加法，单步异常值不会把总量算成负数。同一版里编辑模型弹窗完成瘦身——图片能力、能力与来源、最小能力实测、明确视觉模型、自动重试、自定义请求体六个区块连同四个面板文件一并删除，避免与服务商级请求头/请求体重复；模型能力元数据与搜索语法保留，`vision:no`、`reasoning:yes` 照旧可用。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.12:start -->
-### v3.10.12
+本版补齐模型协议请求体拆分的第二半：Gemini 现在有 `generateContent` 方言，按 `…/models/{model}:streamGenerateContent?alt=sse` 请求，第三方中转与 Google Developer API 都能直接用；思考片段、工具调用、四路用量计数、`MAX_TOKENS` 截断与安全拦截各自走对应终态，不会被当成正常回答。方言按地址自动判定，旧配置的 `interactions` 与 Vertex 端点行为不变，无需改设置。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.13:start -->
+### v3.10.13
 
 #### 新功能
 
-- 上下文面板逐步骤用量：每条助手消息的服务商实测用量摊成步骤账本，显示输入 / 缓存命中 / 输出与合计；64 位计数、饱和汇总，最多列最近 8 步。
+- Gemini `generateContent` 方言：SSE 解析 `thought`/`functionCall`/`usageMetadata`，工具参数整块下发，用量映射输入/输出/思考/缓存；地址拼接对 `v1beta`、`v1/models`、网关前缀都只补一次，模型名百分号编码。
 
 #### 调整
 
-- 编辑模型弹窗删除图片能力、能力与来源、最小能力实测、明确视觉模型、自动重试、自定义请求体六个区块及其四个面板文件，只保留显示名、Model ID、上下文长度与思考档位；服务商级自定义请求头/请求体保持不变。
+- 方言自动判定：显式值优先；Developer API 与普通网关走 `generateContent`，显式 `interactions` 与 Vertex 保持原方言，空地址维持旧行为。
 
 #### 验证
 
-- `:app:compileDebugKotlin` 通过；新增 `SessionStepUsageTest`，全量 `:app:testDebugUnitTest` 无失败。
+- `:app:compileDebugKotlin` 通过；新增 `GeminiGenerateContentStreamTest`、`GeminiGenerateContentProviderTest`、`GeminiDialectTest`，全量 `:app:testDebugUnitTest` 无失败。
 
-<!-- eta-release:3.10.12:end -->
+<!-- eta-release:3.10.13:end -->
 版本标记选取；历史条目保留在下方，不参与本次发布。
 <!-- eta-release:3.10.11:start -->
 ### v3.10.11

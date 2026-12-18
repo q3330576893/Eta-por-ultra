@@ -24,7 +24,10 @@ internal object ProviderClientFactory {
                 else -> OpenAiChatCompletionsProvider
             }
             ProviderTypes.ANTHROPIC -> AnthropicMessagesProvider
-            ProviderTypes.GEMINI -> GeminiInteractionsProvider
+            ProviderTypes.GEMINI -> when (GeminiDialect.resolve(config)) {
+                GeminiDialect.GENERATE_CONTENT -> GeminiGenerateContentProvider
+                else -> GeminiInteractionsProvider
+            }
             else -> error("不支持的 Provider 协议类型：${config.providerType}")
         }
     }

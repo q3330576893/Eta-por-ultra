@@ -1,5 +1,19 @@
 # 变更记录
 
+## 3.10.13 · 2026-12-18
+
+### 新功能
+
+- 模型协议请求体拆分完成第二半：新增 Gemini `generateContent` 方言（`…/models/{model}:streamGenerateContent?alt=sse`），与既有 `interactions` 方言并列。SSE 解析把 `thought:true` 片段落成思考块、`functionCall` 一次下发完整参数并就地闭合工具块、`usageMetadata` 映射成输入/输出/思考/缓存四路计数；`MAX_TOKENS` 与安全拦截分别报 `MODEL_OUTPUT_LIMIT` 与 `content_filter`，不把截断当成功回答。地址拼接对 `…/v1beta`、`…/v1/models`、自定义网关前缀都只补一次版本段与 `models` 段，模型名按路径段百分号编码。
+
+### 调整
+
+- 方言选择不新增设置项：`GeminiDialect` 先看显式值，再按地址判定——Google Developer API 与普通网关走 `generateContent`（第三方中转普遍只认这一个），显式 `…/interactions` 与 Vertex 端点保持交互式方言，空地址维持旧行为。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `GeminiGenerateContentStreamTest`（12 例）、`GeminiGenerateContentProviderTest`（URL 拼接 + 本地 HttpServer 传输契约）、`GeminiDialectTest`（8 例），全量 `:app:testDebugUnitTest` 无失败。
+
 ## 3.10.12 · 2026-12-18
 
 ### 新功能
