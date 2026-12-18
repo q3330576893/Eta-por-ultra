@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.components
 
 import android.os.SystemClock
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -37,8 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
+import io.github.mangi.eta.agent.browser.BrowserLivePhase
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.overlay.toolDisplayName
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
@@ -62,11 +61,11 @@ import io.github.mangi.eta.ui.components.chat.extractTerminalExitCode
 import io.github.mangi.eta.ui.components.chat.extractTerminalFirstCommand
 import io.github.mangi.eta.ui.components.chat.rememberFileActivityRowPresentation
 import io.github.mangi.eta.ui.components.chat.terminalFailureDetailLine
+import io.github.mangi.eta.ui.components.browser.BrowserLiveFrameSurface
+import io.github.mangi.eta.ui.components.browser.rememberBrowserLiveFrame
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityStatusUi
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -535,23 +534,24 @@ private const val MAX_RESULT_LINES = 12
 /**
  * 浏览器工具的实时页面预览：迷你地址条 + 当前视口截图。
  *
- * 截图只在页面加载中或内容稳定后的低频节拍刷新；组合销毁即停止，
- * 不做后台轮询。截图不可用时退化为图标占位。
+ * 画面走 [rememberBrowserLiveFrame]：取帧泵负责节流与编码，宿主只把最新的状态与帧摆出来。
+ * 组合销毁即停止，不做后台轮询；还没抓到帧时退化为图标占位。
  */
 @Composable
 private fun BrowserPagePreview(
     snapshot: BrowserSessionSnapshot,
     modifier: Modifier = Modifier,
 ) {
-    var preview by remember(snapshot.url) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(snapshot.url, snapshot.isLoading) {
-        while (true) {
-            val image = withContext(Dispatchers.IO) {
-                AgentBrowserSession.capturePreview()?.let { decodeDataUrlBitmap(it.dataUrl) }
-            }
-            if (image != null) preview = image
-            delay(if (snapshot.isLoading) 1_200L else 4_000L)
-        }
+    val live = rememberBrowserLiveFrame(
+        active = true,
+        url = snapshot.url,
+        title = snapshot.title,
+        isLoading = snapshot.isLoading,
+    )
+    val liveColor = when (live.state.phase) {
+        BrowserLivePhase.FAILED -> StatusError
+        BrowserLivePhase.IDLE -> StatusSuccess
+        else -> StatusRunning
     }
 
     Column(
@@ -570,7 +570,7 @@ private fun BrowserPagePreview(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(if (snapshot.isLoading) StatusRunning else StatusSuccess),
+                    .background(liveColor),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
@@ -581,13 +581,14 @@ private fun BrowserPagePreview(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        val image = preview
-        if (image != null) {
-            Image(
-                bitmap = image,
-                contentDescription = stringResource(R.string.tool_browser_preview),
-                modifier = Modifier.fillMaxWidth(),
-                contentScale = ContentScale.FillWidth,
+        val frame = live.bitmap
+        if (frame != null) {
+            BrowserLiveFrameSurface(
+                state = live.state,
+                frame = frame,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 10f),
             )
         } else {
             Box(
