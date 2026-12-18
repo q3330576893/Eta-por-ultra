@@ -1,5 +1,17 @@
 # 变更记录
 
+## 3.10.10 · 2026-12-18
+
+### 新功能
+
+- 新增设备工具 `app_runtime_inspect`（运行时透视）：零注入读前台应用的视图树、窗口栈、可点击列表并按文字反查节点，不需要截图就能说出「第几行、什么控件、什么文案」；所有取值先过一层脱敏，密码框固定显示为圆点，`Bearer`/JWT/`sk-`/`ghp_`/`AKIA` 形态的串与 `cookie`/`set-cookie` 整行抹掉。工具按档位取动作：只读档给 `view_tree`/`windows`/`list`/`find`/`self_check`，`heap_instances` 属深度档，既要用户打开设置里的总闸，工具调用里还要显式带确认参数，两者缺一即拒绝。
+- 设置「权限与设备」新增深度透视开关，默认关闭；关掉后模型工具表里连 `heap_instances` 这个动作都不出现，打开才进枚举。
+- 聊天输入框上方的灵屏接管面板接入真实入口：灵屏会话进行中且本会话未被收起时，手机贴输入框浮出、平板右侧分栏，点「返回对话」只收起当前会话，会话结束后占位一起消失。
+
+### 验证
+
+- `:app:compileDebugKotlin` 通过；新增 `ViewHierarchyParserTest`（17 例）与 `RuntimeInspectionEngineTest`（19 例），连同 `ToolCatalogUiTest`、`AgentLocalToolsPermissionTest`、`*AgentToolRequirements*` 等目录类用例定向复跑通过。
+
 ## 3.10.9 · 2026-12-18
 
 ### 新功能

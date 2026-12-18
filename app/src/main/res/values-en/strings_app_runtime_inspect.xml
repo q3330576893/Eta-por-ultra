@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_app_runtime_inspect">Runtime inspection</string>
+    <string name="tool_app_runtime_inspect_description">Reads the foreground app\'s view tree and window stack without injecting into it, masking password fields and auth values; deep inspection asks for confirmation first.</string>
+    <string name="ui_enable_app_runtime_inspect_deep_tools">Allow deep runtime inspection (heap introspection)</string>
+</resources>

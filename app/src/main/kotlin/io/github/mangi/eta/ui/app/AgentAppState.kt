@@ -264,6 +264,7 @@ internal class AgentAppState(
             deviceDirectTools = agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
             deviceSensitiveReadTools = agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
             deviceSensitiveActionTools = agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+            appRuntimeInspectDeep = agentBooleanForUi(Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS),
             subagentTools = agentBooleanForUi(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
             thinkingEnabled = permittedEffort.enablesReasoning,
             reasoningEffort = permittedEffort,

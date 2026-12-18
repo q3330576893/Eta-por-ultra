@@ -115,6 +115,12 @@ internal object AgentToolCatalogIndex {
         Entry("device_control", GROUP_DEVICE, "调节音量、媒体播放、手电筒、亮度、息屏、铃声、勿扰、热点、系统开关与设置、应用状态。", "音量 媒体 播放 手电筒 亮度 息屏 铃声 静音 震动 勿扰 热点 开关 设置 应用状态 停止 冻结 volume media flashlight brightness dnd hotspot control"),
         Entry("read_credentials", GROUP_DEVICE, "提取最近短信验证码或读取已保存的 Wi-Fi 密码。", "验证码 短信验证码 无线 密码 wifi credentials otp"),
         Entry("inspect_app", GROUP_DEVICE, "读取应用版本、UID、安装来源与权限。", "应用信息 查看应用 inspect app"),
+        Entry(
+            "app_runtime_inspect",
+            GROUP_DEVICE,
+            "读取前台应用的视图树、窗口栈或按文字找节点；有 Root 时零注入。",
+            "运行时透视 视图树 界面结构 view tree 控件",
+        ),
         Entry("set_alarm", GROUP_DEVICE, "直接创建系统闹钟。", "闹钟 新建闹钟 alarm"),
         Entry("set_timer", GROUP_DEVICE, "直接创建系统计时器。", "计时器 定时器 倒计时 timer"),
         Entry("device_status", GROUP_DEVICE, "读取电池、内存、存储、版本、开机时长。", "设备状态 电量 电池 status"),

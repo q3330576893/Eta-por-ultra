@@ -11,6 +11,7 @@ internal object AgentToolCatalog {
         deviceDirectTools: Boolean = true,
         deviceSensitiveReadTools: Boolean = false,
         deviceSensitiveActionTools: Boolean = false,
+        appRuntimeInspectDeep: Boolean = false,
         skillGitHubDiscovery: Boolean = false,
         skillGitHubInstall: Boolean = false,
         memoryTools: Boolean = false,
@@ -34,6 +35,9 @@ internal object AgentToolCatalog {
                 sensitiveReadTools = deviceSensitiveReadTools,
                 sensitiveActionTools = deviceSensitiveActionTools,
             )
+            if (deviceDirectTools) {
+                AppRuntimeInspectToolCatalog.appendTo(tools, deepEnabled = appRuntimeInspectDeep)
+            }
             if (browserTools) {
                 AgentWebToolCatalog.appendTo(tools, includeSearch = localWebSearch)
                 AgentBrowserToolCatalog.appendTo(tools)

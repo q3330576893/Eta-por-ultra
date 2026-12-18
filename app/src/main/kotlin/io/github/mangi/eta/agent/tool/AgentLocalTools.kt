@@ -1780,6 +1780,7 @@ internal class AgentLocalTools(
             "set_timer",
             "device_status",
             "inspect_app",
+            "app_runtime_inspect",
             "network_info",
             "top_memory_apps",
             "top_storage_apps",

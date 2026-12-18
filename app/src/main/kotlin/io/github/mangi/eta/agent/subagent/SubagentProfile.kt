@@ -180,6 +180,7 @@ internal data class SubagentProfile(
             "get_current_context",
             "search_apps",
             "inspect_app",
+            "app_runtime_inspect",
             "device_status",
             "network_info",
             "top_memory_apps",

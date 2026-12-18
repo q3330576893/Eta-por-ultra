@@ -47,6 +47,7 @@ internal class AgentTraceFormatter {
             "glob_files" -> "按路径查找文件"
             "grep_files" -> "搜索文件内容"
             "inspect_app" -> "检查应用"
+            "app_runtime_inspect" -> "读取视图树"
             "type_text" -> summarizeTypeText(toolCall.argumentsJson)
             "input_text" -> summarizeTextLength("输入文本", toolCall.argumentsJson, "text")
             "replace_text" -> summarizeTextLength("替换文本", toolCall.argumentsJson, "text")

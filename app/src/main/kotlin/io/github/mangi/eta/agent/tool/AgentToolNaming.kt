@@ -80,6 +80,7 @@ internal object AgentToolNaming {
         "press_key" to "屏幕与界面|按系统键",
         "virtual_screen" to "屏幕与界面|灵屏控制",
         "inspect_app" to "屏幕与界面|查看应用信息",
+        "app_runtime_inspect" to "屏幕与界面|运行时透视",
         "app_state_control" to "屏幕与界面|停用或冻结应用",
 
         // 应用与设备

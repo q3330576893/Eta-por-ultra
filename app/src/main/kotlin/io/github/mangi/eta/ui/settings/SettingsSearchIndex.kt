@@ -112,6 +112,8 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         "敏感 信息 資訊 读取 讀取 device sensitive read"),
     inline("permissions.sensitive_action", SettingsSection.PERMISSIONS_DEVICES, R.string.ui_allow_sensitive_device_operation_3d42ea,
         "敏感 操作 device sensitive action"),
+    inline("permissions.runtime_inspect_deep", SettingsSection.PERMISSIONS_DEVICES, R.string.ui_enable_app_runtime_inspect_deep_tools,
+        "运行时 執行時 透视 透視 视图树 視圖樹 界面结构 app runtime inspect view tree heap"),
     inline("permissions.terminal", SettingsSection.PERMISSIONS_DEVICES, R.string.ui_enable_terminal_file_tools_18bb43,
         "终端 終端 文件 檔案 terminal shell file"),
     page("system.enhance", SettingsSection.SYSTEM_INTEGRATION, R.string.capability_enhancements,

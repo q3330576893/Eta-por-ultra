@@ -27,11 +27,13 @@ import io.github.mangi.eta.agent.device.DeviceToolContract
 import io.github.mangi.eta.agent.device.FlashlightController
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.model.AgentModelClient
+import io.github.mangi.eta.agent.model.AppRuntimeInspectToolCatalog
 import io.github.mangi.eta.agent.phone.PhoneAppTools
 import io.github.mangi.eta.agent.phone.PhoneOperation
 import io.github.mangi.eta.agent.phone.PhoneOperationFailure
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.data.repository.NotificationHistoryRepository
+import io.github.mangi.eta.config.Prefs
 import java.util.Calendar
 import java.util.Locale
 import org.json.JSONArray
@@ -65,6 +67,12 @@ internal class AgentStructuredDeviceTools(
     private val stateMutations =
         DeviceStateMutations(context) { root.execute(it, maxOutputBytes = 32 * 1024) }
     private val logcatQuery = LogcatQuery { root.execute(it, maxOutputBytes = 512 * 1024) }
+    private val runtimeInspection by lazy {
+        AppRuntimeInspectTool(root) {
+            runCatching { Prefs.isEnabled(Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS) }
+                .getOrDefault(false)
+        }
+    }
 
     fun execute(name: String, args: JSONObject): AgentModelClient.ToolResult? {
         val canonical = PersonalSearchTools.canonical(name)
@@ -98,6 +106,7 @@ internal class AgentStructuredDeviceTools(
                 ?: privateDatabaseTools.execute(canonical, args)
                 ?: chatImages.execute(canonical, args)
                 ?: when (canonical) {
+                    AppRuntimeInspectToolCatalog.TOOL_NAME -> runtimeInspection.execute(args)
                     "get_flashlight" ->
                         sensitive(FlashlightController.get(context).state().toString())
                     "set_flashlight" ->

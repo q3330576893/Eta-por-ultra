@@ -14,6 +14,7 @@ REQUIRED_SUITES = {
     "UapiWeatherCacheTest", "WeatherWidgetProviderTest", "DailyIntentRouterTest",
     "RetiredFeaturesTest", "FullBackupRetirementTest", "ScreenObservationToolContractTest", "AgentTaskSchedulerTest", "AgentRunArchiveStoreTest",
     "AgentLocalToolsPermissionTest", "AgentSensitiveTranscriptTest", "MarkdownInlineTest",
+    "ViewHierarchyParserTest", "RuntimeInspectionEngineTest", "AppRuntimeInspectToolCatalogTest",
     "LinuxApkAnalysisInstallerTest", "EtaReverseSkillPackageTest",
     "EtaDatabaseMigrationTest",
     "SubagentModelSelectionTest", "SubagentModelSelectionContractTest", "SubagentModelDispatchTest", "ProviderComponentsTest", "DiagnosticsAutoExportPolicyTest",

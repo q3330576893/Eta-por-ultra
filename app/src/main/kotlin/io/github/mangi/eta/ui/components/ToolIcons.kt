@@ -56,6 +56,7 @@ import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TravelExplore
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.WebAsset
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -119,6 +120,7 @@ internal fun iconForTool(toolId: String): ImageVector = when (toolId) {
     "top_memory_apps", "top_storage_apps" -> Icons.Rounded.Layers
     "recent_notifications", "search_notification_history" -> Icons.Rounded.Notifications
     "inspect_app", "app_state_control" -> Icons.Rounded.AdminPanelSettings
+    "app_runtime_inspect" -> Icons.Rounded.Visibility
     "get_logcat" -> Icons.Rounded.Description
     "get_current_location", "search_saved_places" -> Icons.Rounded.LocationOn
     "search_contacts" -> Icons.Rounded.Contacts

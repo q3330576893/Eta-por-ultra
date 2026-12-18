@@ -199,6 +199,11 @@ fun AgentAppRoot(
     }
     val resources = LocalResources.current
     val uiScope = rememberCoroutineScope()
+    // 灵屏接管：只有真有虚拟屏会话时，聊天输入区上方才出现接管面板。
+    val virtualScreenViewer by
+        io.github.mangi.eta.agent.display.VirtualScreenSession.state.collectAsStateWithLifecycle()
+    val virtualScreenEntries =
+        io.github.mangi.eta.ui.components.rememberVirtualScreenMenuEntries()
     val backStack = rememberNavBackStack<AppRoute>(AppRoute.Home)
     val navigator = remember(backStack) { AgentNavigator(backStack) }
     // 静默检更：启动延迟后按 12h 冷却检查一次，有新版本时点亮设置页红点。
@@ -713,6 +718,14 @@ fun AgentAppRoot(
                             taskPlanRunId = agentState.taskPlanRunId,
                             canLoadEarlierMessages = agentState.canLoadEarlierMessages,
                             onLoadEarlierMessages = agentState::loadEarlierMessages,
+                            liveTakeoverAvailable = virtualScreenViewer.display != null,
+                            onRequestLiveTakeover = {
+                                io.github.mangi.eta.ui.components.openVirtualScreen(
+                                    context,
+                                    uiScope,
+                                    virtualScreenEntries.firstOrNull()?.component,
+                                )
+                            },
                             isPaused = agentState.runPaused,
                             state = agentState.homeState,
                             modelPickerState = agentState.modelPickerState,

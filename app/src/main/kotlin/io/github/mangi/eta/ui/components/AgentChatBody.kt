@@ -318,7 +318,9 @@ internal fun AgentChatBody(
     val takeoverConfiguration = LocalConfiguration.current
     val takeoverState = LiveScreenTakeoverPolicy.resolve(
         available = liveTakeoverAvailable,
-        sessionActive = liveTakeoverAvailable,
+        // 这里的 available 就是「灵屏会话活着」。是否已经在查看器里接管由查看器自己管，
+        // 聊天页只作为入口：点开就跳查看器，回来仍是入口卡片，避免误显示「接管中」。
+        sessionActive = false,
         userCollapsed = takeoverCollapsed,
         screenWidthDp = takeoverConfiguration.screenWidthDp.toFloat(),
         screenHeightDp = takeoverConfiguration.screenHeightDp.toFloat(),
@@ -1975,8 +1977,9 @@ private fun AgentChatBottomBar(
                 }
             }
             val takeoverActions = LocalLiveScreenTakeoverActions.current
+            val takeoverHostState = LocalLiveScreenTakeoverState.current
             LiveScreenTakeoverHost(
-                state = LocalLiveScreenTakeoverState.current,
+                state = takeoverHostState,
                 onRequestTakeover = takeoverActions.request,
                 onReturnToChat = {
                     takeoverActions.collapse()
@@ -1985,7 +1988,16 @@ private fun AgentChatBottomBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
-            ) {}
+            ) {
+                // 接管中把标题与提示画在画面位上；未接管时留空，底部入口条自己带文案。
+                if (takeoverHostState.active) {
+                    LiveScreenTakeoverPlaceholder(
+                        title = takeoverHostState.title,
+                        hint = takeoverHostState.hint,
+                        active = true,
+                    )
+                }
+            }
             ChatNavigatorHandle(onOpen = onOpenNavigator)
             AgentChatInputBar(
                 input = input,

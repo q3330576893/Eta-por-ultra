@@ -68,6 +68,8 @@ internal object AgentModelClient {
                         Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
                     deviceSensitiveActionTools =
                         Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+                    appRuntimeInspectDeep =
+                        Prefs.isEnabled(Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS),
                     thinkingEnabled = effort.enablesReasoning,
                     reasoningEffort = effort,
                     autoCompactionEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED),
@@ -104,6 +106,8 @@ internal object AgentModelClient {
                 Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
             deviceSensitiveActionTools =
                 Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+            appRuntimeInspectDeep =
+                Prefs.isEnabled(Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS),
             thinkingEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED),
             reasoningEffort = ReasoningEffort.fromLegacy(
                 Prefs.isEnabled(Prefs.Keys.AGENT_THINKING_ENABLED)
@@ -229,6 +233,7 @@ internal object AgentModelClient {
                 deviceDirectTools = config.deviceDirectTools,
                 deviceSensitiveReadTools = config.deviceSensitiveReadTools,
                 deviceSensitiveActionTools = config.deviceSensitiveActionTools,
+                appRuntimeInspectDeep = config.appRuntimeInspectDeep,
                 skillGitHubDiscovery = true,
                 skillGitHubInstall = true,
                 memoryTools = memoryContext.enabled,
@@ -439,6 +444,8 @@ internal object AgentModelClient {
         val deviceDirectTools: Boolean = true,
         val deviceSensitiveReadTools: Boolean = false,
         val deviceSensitiveActionTools: Boolean = false,
+        /** 应用运行时透视深度档；关闭时 `app_runtime_inspect` 只暴露只读动作。 */
+        val appRuntimeInspectDeep: Boolean = false,
         val thinkingEnabled: Boolean = false,
         val reasoningEffort: ReasoningEffort? = null,
         val reasoningCapabilities: ModelReasoningCapabilities? = null,

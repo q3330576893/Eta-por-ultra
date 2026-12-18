@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_app_runtime_inspect">运行时透视</string>
+    <string name="tool_app_runtime_inspect_description">读取前台应用的视图树与窗口栈，密码框和鉴权字段自动脱敏；深度透视需要额外确认。</string>
+    <string name="ui_enable_app_runtime_inspect_deep_tools">允许应用运行时深度透视（堆内省）</string>
+</resources>

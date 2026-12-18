@@ -157,6 +157,7 @@ internal object RuntimeConfigRepository {
         deviceDirectTools = Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
         deviceSensitiveReadTools = Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
         deviceSensitiveActionTools = Prefs.isEnabled(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+        appRuntimeInspectDeep = Prefs.isEnabled(Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS),
         subagentTools = Prefs.isEnabled(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
     )
 

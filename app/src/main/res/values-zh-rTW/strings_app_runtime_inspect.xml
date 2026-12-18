@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tool_app_runtime_inspect">執行時透視</string>
+    <string name="tool_app_runtime_inspect_description">讀取前景應用的檢視樹與視窗堆疊，密碼框與驗證欄位自動遮罩；深度透視需要額外確認。</string>
+    <string name="ui_enable_app_runtime_inspect_deep_tools">允許應用程式執行時深度透視（堆積內省）</string>
+</resources>

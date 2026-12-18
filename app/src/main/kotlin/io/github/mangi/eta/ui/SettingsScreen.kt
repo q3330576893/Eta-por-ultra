@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.Extension
@@ -895,6 +896,19 @@ private fun SettingsPageContent(
                                 key = Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS,
                                 icon = Icons.Rounded.GppMaybe,
                                 iconTint = EtaPreferenceColors.Orange,
+                            )
+                        }
+
+                        // 运行时透视默认只读视图树；堆内省需要单独确认，这里再给用户一个总闸。
+                        EtaPreferenceDivider()
+                        SettingsInlineTarget("permissions.runtime_inspect_deep", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.ui_enable_app_runtime_inspect_deep_tools),
+                                key = Prefs.Keys.AGENT_APP_RUNTIME_INSPECT_DEEP_TOOLS,
+                                icon = Icons.Rounded.DocumentScanner,
+                                iconTint = EtaPreferenceColors.Yellow,
                             )
                         }
 
