@@ -1,24 +1,23 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.10.14
+## 本次发布摘要 — v3.10.15
 
-本版把「聊天页实时画面」从占位卡片变成真出帧：接管面板复用灵屏既有的帧通道，约 1.4 fps 拉 JPEG、下采样到 720 宽后铺满面板，坏帧保持上一张成功画面，从没取到过才退回占位。同一版落下浏览器实时画面的桥接层——JPEG 编码器带 320 KB 预算与逐级降质/缩放、滑动 60 秒配额节流（变化帧 500 ms、静止帧 2 秒保活、每分钟 30 帧），以及按 16 像素步长抽样的画面签名，为后续 WebView 抓帧接线做好准备。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.14:start -->
-### v3.10.14
+本版把浏览器实时画面补到「可挂载」：新增取帧泵，调用方只注入一个抓 Bitmap 的挂起函数，节流、编码、失败上报与上一帧保留全由泵负责；抓帧失败和编码超预算都产出明确的失败事件，编码成功后 `lastDataUrl` 直接可渲染。泵按变化帧的最短间隔保守放行，静止保活交给既有节流器组合，暂停、恢复与重置互不影响。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.15:start -->
+### v3.10.15
 
 #### 新功能
 
-- 聊天页接管面板真出帧：走 `observeForViewer` 帧通道轮询、按需下采样，失败保持上一帧，从未成功才显示占位。
-- 浏览器实时帧桥接层：JPEG 编码器（320 KB 预算、降质到 25、两次缩放）、滑动窗口节流（500 ms / 2 s 保活 / 30 帧每分钟）与 16 像素抽样签名。
+- 浏览器实时画面取帧泵：注入抓帧函数即可获得节流、编码、`FrameCaptured` / `CaptureFailed` 事件与可渲染的 `lastDataUrl`；失败不覆盖上一张成功帧。
 
 #### 调整
 
-- 预览解码抽成 `LiveScreenFrameDecoder`：只认成功信封，最小 2 的幂下采样，空载荷与异常回落占位。
+- 帧泵按变化帧档位保守放行，静止画面的保活刷新由 `BrowserFrameThrottle` 的 idle 档位供上层组合。
 
 #### 验证
 
-- `:app:compileDebugKotlin` 通过；新增 `LiveScreenFrameDecoderTest`、`BrowserFrameBridgeTest`，全量 `:app:testDebugUnitTest` 无失败。
+- 新增 `BrowserLiveFramePumpTest`（6 例），全量 `:app:testDebugUnitTest` 无失败。
 
-<!-- eta-release:3.10.14:end -->
+<!-- eta-release:3.10.15:end -->
 版本标记选取；历史条目保留在下方，不参与本次发布。
 <!-- eta-release:3.10.11:start -->
 ### v3.10.11
