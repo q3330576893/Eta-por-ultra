@@ -20,6 +20,47 @@ log_file="${GRADLE_RETRY_LOG:-$(mktemp -t gradle-robolectric-retry.XXXXXX.log)}"
 max_attempts="${GRADLE_RETRY_ATTEMPTS:-6}"
 attempt=1
 
+# Gradle 失败时只打印「There were failing tests」，具体用例名要到 XML 里才有。
+# CI 日志是唯一能回看的现场，所以这里在退出前把失败用例逐条打出来。
+print_failing_cases() {
+  report_dir="${GRADLE_TEST_REPORT_DIR:-app/build/test-results/testDebugUnitTest}"
+  [ -d "$report_dir" ] || return 0
+  python_bin=""
+  if command -v python3 >/dev/null 2>&1; then
+    python_bin=python3
+  elif command -v python >/dev/null 2>&1; then
+    python_bin=python
+  fi
+  if [ -z "$python_bin" ]; then
+    # 没有 Python 时退回 grep：至少能指出是哪几个测试类挂了。
+    grep -l -e '<failure' -e '<error' "$report_dir"/*.xml 2>/dev/null || echo "（无 Python，且未找到失败用例 XML）"
+    return 0
+  fi
+  "$python_bin" - "$report_dir" <<'PY' || true
+import glob
+import sys
+import xml.etree.ElementTree as ET
+
+report_dir = sys.argv[1]
+printed = False
+for path in sorted(glob.glob(report_dir + "/*.xml")):
+    try:
+        root = ET.parse(path).getroot()
+    except Exception:
+        continue
+    for case in root.iter("testcase"):
+        bad = [child for child in case if child.tag in ("failure", "error")]
+        if not bad:
+            continue
+        message = (bad[0].get("message") or bad[0].text or "").strip()
+        first_line = message.splitlines()[0] if message else "(no message)"
+        print("FAILED %s.%s :: %s" % (case.get("classname"), case.get("name"), first_line))
+        printed = True
+if not printed:
+    print("（未找到失败用例 XML，可能是编译期失败）")
+PY
+}
+
 while :; do
   "$@" 2>&1 | tee "$log_file"
   status=${PIPESTATUS[0]}
@@ -40,5 +81,8 @@ while :; do
     sleep "$delay"
     continue
   fi
+  echo "::group::Failed test cases"
+  print_failing_cases
+  echo "::endgroup::"
   exit "$status"
 done
