@@ -15,6 +15,7 @@ REQUIRED_SUITES = {
     "RetiredFeaturesTest", "FullBackupRetirementTest", "ScreenObservationToolContractTest", "AgentTaskSchedulerTest", "AgentRunArchiveStoreTest",
     "AgentLocalToolsPermissionTest", "AgentSensitiveTranscriptTest", "MarkdownInlineTest",
     "ViewHierarchyParserTest", "RuntimeInspectionEngineTest", "AppRuntimeInspectToolCatalogTest",
+    "StepUsageLedgerTest", "TerminalScrollbackWindowTest",
     "LinuxApkAnalysisInstallerTest", "EtaReverseSkillPackageTest",
     "EtaDatabaseMigrationTest",
     "SubagentModelSelectionTest", "SubagentModelSelectionContractTest", "SubagentModelDispatchTest", "ProviderComponentsTest", "DiagnosticsAutoExportPolicyTest",
