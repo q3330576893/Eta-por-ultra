@@ -7,13 +7,13 @@ A system-level AI agent and voice assistant for Android: a transparent bottom ca
 ## Download
 
 <!-- release-info:start -->
-**Latest stable release: [3.10.13.110](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.10.13.110)** · Android 13+ · ARM64
+**Latest stable release: [3.10.14.111](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.10.14.111)** · Android 13+ · ARM64
 
-[Download signed Release APK](https://github.com/q3330576893/Eta-por-ultra/releases/latest/download/Eta-Ultra.apk) · [All releases](https://github.com/q3330576893/Eta-por-ultra/releases) · [Release notes](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.10.13.110)
+[Download signed Release APK](https://github.com/q3330576893/Eta-por-ultra/releases/latest/download/Eta-Ultra.apk) · [All releases](https://github.com/q3330576893/Eta-por-ultra/releases) · [Release notes](https://github.com/q3330576893/Eta-por-ultra/releases/tag/v3.10.14.111)
 
-Source: [`2f9d643`](https://github.com/q3330576893/Eta-por-ultra/commit/2f9d643f0a2ca5db8f97d5822d686152c595d6a7) · versionCode `2026125010`
+Source: [`59c3b7a`](https://github.com/q3330576893/Eta-por-ultra/commit/59c3b7a04c528545d56ad39ba5ef3916af8e5ec0) · versionCode `2026125311`
 
-SHA-256: `2eb0dad5f31918ca1635dc0c8c2fa5769f44661b6676d16e23a651f87d8e86d0`
+SHA-256: `ad0543d8556e48c32d3cd0c4b28caa608ad575d73c9c81a3278e1bdcb3f115b4`
 <!-- release-info:end -->
 
 Install `Eta-Ultra.apk` directly. The release keeps application ID `io.github.mangi.eta`; in-place upgrades depend on that ID, the signing certificate and an increasing `versionCode`.
