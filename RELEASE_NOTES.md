@@ -1,23 +1,24 @@
 # Eta Ultra 发布说明
 
-## 本次发布摘要 — v3.10.13
+## 本次发布摘要 — v3.10.14
 
-本版补齐模型协议请求体拆分的第二半：Gemini 现在有 `generateContent` 方言，按 `…/models/{model}:streamGenerateContent?alt=sse` 请求，第三方中转与 Google Developer API 都能直接用；思考片段、工具调用、四路用量计数、`MAX_TOKENS` 截断与安全拦截各自走对应终态，不会被当成正常回答。方言按地址自动判定，旧配置的 `interactions` 与 Vertex 端点行为不变，无需改设置。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.13:start -->
-### v3.10.13
+本版把「聊天页实时画面」从占位卡片变成真出帧：接管面板复用灵屏既有的帧通道，约 1.4 fps 拉 JPEG、下采样到 720 宽后铺满面板，坏帧保持上一张成功画面，从没取到过才退回占位。同一版落下浏览器实时画面的桥接层——JPEG 编码器带 320 KB 预算与逐级降质/缩放、滑动 60 秒配额节流（变化帧 500 ms、静止帧 2 秒保活、每分钟 30 帧），以及按 16 像素步长抽样的画面签名，为后续 WebView 抓帧接线做好准备。实际签名版本、来源提交与资产校验值以对应 GitHub Release 为准。正文按精确<!-- eta-release:3.10.14:start -->
+### v3.10.14
 
 #### 新功能
 
-- Gemini `generateContent` 方言：SSE 解析 `thought`/`functionCall`/`usageMetadata`，工具参数整块下发，用量映射输入/输出/思考/缓存；地址拼接对 `v1beta`、`v1/models`、网关前缀都只补一次，模型名百分号编码。
+- 聊天页接管面板真出帧：走 `observeForViewer` 帧通道轮询、按需下采样，失败保持上一帧，从未成功才显示占位。
+- 浏览器实时帧桥接层：JPEG 编码器（320 KB 预算、降质到 25、两次缩放）、滑动窗口节流（500 ms / 2 s 保活 / 30 帧每分钟）与 16 像素抽样签名。
 
 #### 调整
 
-- 方言自动判定：显式值优先；Developer API 与普通网关走 `generateContent`，显式 `interactions` 与 Vertex 保持原方言，空地址维持旧行为。
+- 预览解码抽成 `LiveScreenFrameDecoder`：只认成功信封，最小 2 的幂下采样，空载荷与异常回落占位。
 
 #### 验证
 
-- `:app:compileDebugKotlin` 通过；新增 `GeminiGenerateContentStreamTest`、`GeminiGenerateContentProviderTest`、`GeminiDialectTest`，全量 `:app:testDebugUnitTest` 无失败。
+- `:app:compileDebugKotlin` 通过；新增 `LiveScreenFrameDecoderTest`、`BrowserFrameBridgeTest`，全量 `:app:testDebugUnitTest` 无失败。
 
-<!-- eta-release:3.10.13:end -->
+<!-- eta-release:3.10.14:end -->
 版本标记选取；历史条目保留在下方，不参与本次发布。
 <!-- eta-release:3.10.11:start -->
 ### v3.10.11

@@ -86,6 +86,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -1999,13 +2000,24 @@ private fun AgentChatBottomBar(
                     .fillMaxWidth()
                     .padding(bottom = 8.dp),
             ) {
-                // 接管中把标题与提示画在画面位上；未接管时留空，底部入口条自己带文案。
+                // 接管中把灵屏真实画面铺在面板里；取不到帧才退回占位卡片。
+                // 未接管时留空，底部入口条自己带文案。
                 if (takeoverHostState.active) {
-                    LiveScreenTakeoverPlaceholder(
-                        title = takeoverHostState.title,
-                        hint = takeoverHostState.hint,
-                        active = true,
-                    )
+                    val liveFrame = rememberLiveScreenFrame(active = true)
+                    if (liveFrame != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = liveFrame.asImageBitmap(),
+                            contentDescription = takeoverHostState.title,
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().clipToBounds(),
+                        )
+                    } else {
+                        LiveScreenTakeoverPlaceholder(
+                            title = takeoverHostState.title,
+                            hint = takeoverHostState.hint,
+                            active = true,
+                        )
+                    }
                 }
             }
             ChatNavigatorHandle(onOpen = onOpenNavigator)

@@ -33,6 +33,7 @@ REQUIRED_SUITES = {
     "LiveScreenTakeoverHostTest", "BrowserLiveSurfaceStateTest",
     "BrowserLiveFrameGeometryTest", "GeminiRequestSplitTest",
     "GeminiDialectTest", "GeminiGenerateContentProviderTest", "GeminiGenerateContentStreamTest",
+    "LiveScreenFrameDecoderTest", "BrowserFrameBridgeTest",
     "AgentChatRenderProjectionsTest",
     "EtaSettingsGlassTest", "EtaSettingsControlsTest", "OnboardingRetirementTest",
     "ConnectorCatalogTest", "ConnectorEndpointValidatorTest", "PluginCatalogTest",
