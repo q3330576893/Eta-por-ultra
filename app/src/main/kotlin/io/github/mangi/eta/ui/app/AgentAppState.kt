@@ -3599,8 +3599,10 @@ internal class AgentAppState(
                     continuationStart.prepare(request)
                         ?: error(appContext.getString(R.string.chat_completion_recovery_missing))
                 } else request
-                val result = runInterruptible {
-                    AgentRuntimeClient(appContext, AndroidAgentLogger).run(
+                // runDetachable：侧滑返回 / 入口 Activity 被系统销毁只会中断这里的等待，
+                // 不再连带取消模块进程里的运行——否则用户回到桌面就丢了一轮任务。
+                val outcome = runInterruptible {
+                    AgentRuntimeClient(appContext, AndroidAgentLogger).runDetachable(
                         request = prepared,
                         onEvent = { event ->
                             if (event is AgentEvent.RunStarted &&
@@ -3627,8 +3629,15 @@ internal class AgentAppState(
                     )
                 }
                 acknowledgeStartJob?.join()
-                withContext(Dispatchers.Main) {
-                    applyRunResult(runId, result, acknowledgeRuntimeResult = true)
+                when (outcome) {
+                    is AgentRuntimeClient.RunOutcome.Completed -> withContext(Dispatchers.Main) {
+                        applyRunResult(runId, outcome.result, acknowledgeRuntimeResult = true)
+                    }
+                    // 观察者已脱离：后台仍由模块进程运行，结果走 Runtime 的结果邮箱，
+                    // 下次进入时由 attachRun 补齐，这里不写失败、也不改会话状态。
+                    AgentRuntimeClient.RunOutcome.Detached -> AndroidAgentLogger.info(
+                        "Agent run observer detached; run continues in runtime",
+                    )
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled

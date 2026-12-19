@@ -25,6 +25,18 @@ internal class AgentRuntimeClient(
     private val logger: AgentLogger,
     private val onExecutionTarget: (Boolean) -> Unit = {},
 ) {
+    /**
+     * `run` 的两种结局。
+     *
+     * [Detached] 表示「等待结束，但后台运行仍在继续」——用户从流体云/通知等入口进来后
+     * 侧滑返回、Activity 被系统销毁，viewModelScope 取消会中断等待线程。此时若按失败上报，
+     * 界面会显示一条「等待被中断」的错误，而后台其实还在跑；用户再进来时看到的是同一轮任务。
+     */
+    sealed interface RunOutcome {
+        data class Completed(val result: AgentRuntimeWire.RunResult) : RunOutcome
+        data object Detached : RunOutcome
+    }
+
     sealed interface AttachOutcome {
         data class Completed(val result: AgentRuntimeWire.RunResult) : AttachOutcome
         data object NotActive : AttachOutcome
@@ -49,18 +61,48 @@ internal class AgentRuntimeClient(
         onEvent: (AgentEvent) -> Unit,
     ): AgentRuntimeWire.RunResult = run(request, cancelOnInterrupt = true, onEvent = onEvent)
 
+    /**
+     * 可脱离的等待：中断只代表观察者离开，不取消后台运行。
+     *
+     * 显式停止统一走 [cancelRun]。
+     */
+    fun runDetachable(
+        request: AgentRuntimeWire.RunRequest,
+        onEvent: (AgentEvent) -> Unit,
+    ): RunOutcome = runCore(request, detachOnInterrupt = true, onEvent = onEvent)
+
     /** A transient observer may detach on interruption without stopping its already-submitted run. */
     fun run(
         request: AgentRuntimeWire.RunRequest,
         cancelOnInterrupt: Boolean,
         onEvent: (AgentEvent) -> Unit,
-    ): AgentRuntimeWire.RunResult {
+    ): AgentRuntimeWire.RunResult = when (
+        val outcome = runCore(request, detachOnInterrupt = !cancelOnInterrupt, onEvent = onEvent)
+    ) {
+        is RunOutcome.Completed -> outcome.result
+        // 旧签名没有「脱离」这个返回值：调用方在此语义下本来就不关心结果，给一条可读收尾即可。
+        RunOutcome.Detached -> AgentRuntimeWire.RunResult(
+            request.runId,
+            false,
+            "",
+            "Agent Runtime 等待被中断",
+            contextSnapshotRef = request.runId,
+        )
+    }
+
+    private fun runCore(
+        request: AgentRuntimeWire.RunRequest,
+        detachOnInterrupt: Boolean,
+        onEvent: (AgentEvent) -> Unit,
+    ): RunOutcome {
         val resultLatch = CountDownLatch(1)
         val resultRef = AgentResultMailbox()
         val preparedImagesRef = AtomicReference<AgentRuntimeImageTransfer.PreparedImages?>()
+        // 脱离后必须立刻静音：事件回调可能来自主线程队列，此时 UI 作用域已销毁。
+        val activeOnEvent = AtomicReference<((AgentEvent) -> Unit)?>(onEvent)
         val clientMessenger = Messenger(
             ClientHandler(
-                onEvent = onEvent,
+                onEvent = { event -> activeOnEvent.get()?.invoke(event) },
                 onExecutionTarget = onExecutionTarget,
                 onResult = { result ->
                     resultRef.set(result)
@@ -73,7 +115,9 @@ internal class AgentRuntimeClient(
         )
 
         val lease = AgentRuntimeConnection.acquire(context, logger)
-            ?: return AgentRuntimeWire.RunResult("", false, "", "Agent Runtime 服务绑定失败")
+            ?: return RunOutcome.Completed(
+                AgentRuntimeWire.RunResult("", false, "", "Agent Runtime 服务绑定失败"),
+            )
         val serviceMessenger = lease.messenger
         val deathRecipient = IBinder.DeathRecipient {
             if (resultRef.get() == null) {
@@ -94,16 +138,21 @@ internal class AgentRuntimeClient(
             AgentWireText.send(serviceMessenger, msg)
             // 最终结果或 Binder 断连负责唤醒；正常长任务不因客户端等待时长被取消。
             resultLatch.await()
-            return resultRef.get()?.let(AgentRuntimeWire::runResultFromBundle) ?: AgentRuntimeWire.RunResult("", false, "", "Agent Runtime 未返回结果")
+            return RunOutcome.Completed(
+                resultRef.get()?.let(AgentRuntimeWire::runResultFromBundle)
+                    ?: AgentRuntimeWire.RunResult("", false, "", "Agent Runtime 未返回结果"),
+            )
         } catch (interrupted: InterruptedException) {
-            return interruptedRuntimeWait(request.runId, cancelOnInterrupt) {
+            Thread.currentThread().interrupt()
+            if (detachOnInterrupt) return RunOutcome.Detached
+            return RunOutcome.Completed(interruptedRuntimeWait(request.runId, true) {
                 val cancelMessage = Message.obtain(null, AgentRuntimeWire.MSG_CANCEL)
                 cancelMessage.data = AgentRuntimeWire.ackBundle(request.runId)
                 serviceMessenger.send(cancelMessage)
-            }
+            })
         } catch (throwable: Throwable) {
             logger.warn("Agent runtime start request failed: type=${throwable.safeLogType()}")
-            return AgentRuntimeWire.RunResult(
+            return RunOutcome.Completed(AgentRuntimeWire.RunResult(
                 runId = request.runId,
                 contextSnapshotRef = request.runId,
                 ok = false,
@@ -113,8 +162,9 @@ internal class AgentRuntimeClient(
                     is AgentRuntimeImageTransfer.ImageTransferException -> throwable.message
                     else -> "Agent Runtime 请求发送失败（${throwable.safeLogType()}）"
                 },
-            )
+            ))
         } finally {
+            activeOnEvent.set(null)
             resultRef.close()
             preparedImagesRef.getAndSet(null)?.close()
             runCatching { lease.binder.unlinkToDeath(deathRecipient, 0) }

@@ -53,11 +53,95 @@ internal class AgentModelFailure(
         private val transientStatus = setOf(408, 429, 500, 502, 503, 504, 524, 529)
         private val permanentCodes = setOf(
             "insufficient_quota", "quota_exceeded", "billing_error", "usage_limit_reached",
+            "gousagelimiterror", "freeusagelimiterror",
+            "subscription_sharing_usage_limit_exceeded",
+            "subscription_sharing_workplace_individual_usage_limit_exceeded",
         )
+
+        /**
+         * 瞬时（可重试）错误码。
+         *
+         * 全部小写存放，比较前也把上游字段小写化：供应商与网关对同一个错误有
+         * `overloaded_error` / `overloaded` / `Overloaded` / `__overloaded_error` 等多种写法，
+         * 原样字符串比较会漏判，用户看到的就是「明明 503 却不重试」。
+         */
         private val transientCodes = setOf(
-            "rate_limit_exceeded", "rate_limit_error", "overloaded_error", "server_error",
-            "api_error", "internal_error", "provider_unavailable", "service_unavailable",
-            "RESOURCE_EXHAUSTED", "UNAVAILABLE", "INTERNAL", "DEADLINE_EXCEEDED",
+            "rate_limit_exceeded", "rate_limit_error", "too_many_requests",
+            "overloaded", "overloaded_error", "model_overloaded", "capacity_exceeded", "slow_down",
+            "server_error", "internal_server_error", "internal_error", "api_error",
+            "provider_unavailable", "service_unavailable", "service_unavailable_error", "upstream_unavailable",
+            "upstream_error", "upstream_stream_read_error", "bad_gateway", "gateway_timeout",
+            "request_timeout", "timeout",
+            "resource_exhausted", "unavailable", "internal", "deadline_exceeded", "aborted",
+        )
+
+        /**
+         * 只给 code 不给 code 形态、正文里才写「过载 / 断流」的网关。
+         *
+         * 这类响应码往往是 200 里的 SSE error 事件（`{"error":{"message":"upstream stream failed"}}`），
+         * 没有可比的错误码，只能按短语判可重试——否则一次网络抖动就会把整轮任务判死。
+         */
+        private val transientMessagePattern = Regex(
+            listOf(
+                "overloaded",
+                "server_busy",
+                "servers are currently busy",
+                "currently experiencing high demand",
+                "model is at capacity",
+                "rate.?limit",
+                "too many requests",
+                "service.?(?:is.?)?(?:temporarily.?)?unavailable",
+                "provider.?(?:is.?)?temporarily.?unavailable",
+                "upstream.?(?:sse.?)?(?:stream|request).?failed",
+                "unable to forward upstream",
+                "stream disconnected before completion",
+                "stream was interrupted",
+                "connection.?(?:closed|reset|lost|refused)",
+                "socket hang up",
+                "please retry your request",
+                "try your request again",
+                "you can retry your request",
+            ).joinToString("|"),
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** 上下文超限的错误码（小写比较）。 */
+        private val overflowCodes = setOf(
+            "context_length_exceeded",
+            "context_window_exceeded",
+            "model_context_window_exceeded",
+            "prompt_too_long",
+            "input_too_long",
+            "request_too_large",
+        )
+
+        /** 命中即排除超限判定：这些是限流/过载/服务不可用，不该去压缩历史。 */
+        private val nonOverflowPattern = Regex(
+            "rate.?limit|too many requests|throttling|service.?unavailable|overloaded",
+            RegexOption.IGNORE_CASE,
+        )
+
+        /** 各家的上下文超限正文写法。 */
+        private val overflowMessagePattern = Regex(
+            listOf(
+                "maximum context length",
+                "prompt (?:is )?too long",
+                "prompt exceeds max length",
+                "input is too long",
+                "exceeds the context window",
+                "context window exceeded",
+                "context window exceeds",
+                "model_context_window_exceeded",
+                "exceeded model token limit",
+                "token limit exceeded",
+                "too many tokens",
+                "request payload size exceeds",
+                "decoded body exceeds \\d+ bytes",
+                "range of input length should be",
+                "(?:input|total|prompt) token(?: count)?.*exceed",
+                "exceeds the maximum.*input tokens",
+            ).joinToString("|"),
+            RegexOption.IGNORE_CASE,
         )
 
         /** 上下文超限错误码：上层据此给出压缩或新开会话的建议。 */
@@ -103,6 +187,9 @@ internal class AgentModelFailure(
             "exceeded your current quota",
             "insufficient balance",
             "insufficient_balance",
+            "available balance",
+            "gousagelimiterror",
+            "freeusagelimiterror",
             "credit balance is too low",
             "payment required",
             "out of budget",
@@ -196,11 +283,20 @@ internal class AgentModelFailure(
                 error.optString("type"),
                 error.optString("status"),
                 error.optJSONObject("metadata")?.optString("error_type").orEmpty(),
-            )
+            ).map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+            val errorMessage = error.optString("message")
             return AgentModelFailure(
                 code = "PROVIDER_STREAM_ERROR",
-                retryable = !isPermanent(error, error.optString("message")) &&
-                    codes.any { it in transientCodes || it.toIntOrNull() in transientStatus },
+                retryable = !isPermanent(error, errorMessage) &&
+                    (
+                        // 部分网关把错误码加前缀（`__overloaded_error`），去前缀后再比一次。
+                        codes.any {
+                            it in transientCodes ||
+                                it.trimStart('_') in transientCodes ||
+                                it.toIntOrNull() in transientStatus
+                        } ||
+                            transientMessagePattern.containsMatchIn(errorMessage)
+                        ),
                 // 上游常常只给 code 不给 message（例如 `{"error":{"type":"server_error"}}`）。
                 // 直接把空串透出去，用户会看到一条没有任何文字的失败提示。
                 message = message.ifBlank { defaultModelFailureMessage("PROVIDER_STREAM_ERROR") },
@@ -354,15 +450,23 @@ internal class AgentModelFailure(
             )
         }
 
+        /**
+         * 上下文超限判定。
+         *
+         * 判定顺序是「错误码 → 排除瞬时文案 → 短语匹配」，三步都不能少：
+         * - 只看短语时，`rate limit exceeded` 这类正文会被 `token limit exceeded` 之类的
+         *   宽松短语误判成上下文超限，于是循环去压缩历史，而真正原因是限流；
+         * - 只看错误码时，很多网关把超限写成 HTTP 400 + 自然语言正文。
+         * 因此先按码锁定，再用 [nonOverflowPattern] 排除限流/过载/服务不可用，最后才匹配短语。
+         */
         private fun isContextOverflow(error: JSONObject?): Boolean {
             if (error == null) return false
-            if (listOf(error.optString("code"), error.optString("type")).any {
-                it in setOf("context_length_exceeded", "context_window_exceeded", "prompt_too_long", "input_too_long")
-            }) return true
-            val message = error.optString("message").lowercase()
-            return message.contains("maximum context length") || message.contains("prompt is too long") ||
-                message.contains("exceeds the context window") || message.contains("input token count exceeds") ||
-                message.contains("input token count") && message.contains("exceeds the maximum")
+            val code = error.optString("code").trim().lowercase()
+            val type = error.optString("type").trim().lowercase()
+            if (code in overflowCodes || type in overflowCodes) return true
+            val message = error.optString("message")
+            if (message.isBlank() || nonOverflowPattern.containsMatchIn(message)) return false
+            return overflowMessagePattern.containsMatchIn(message)
         }
 
         private fun authenticationFailure(error: JSONObject?): AgentModelFailure? {
@@ -388,8 +492,10 @@ internal class AgentModelFailure(
          * 3) `billing` / `usage limit` 紧邻失败语境的写法。
          */
         private fun isPermanent(error: JSONObject?, body: String): Boolean {
-            val code = error?.optString("code").orEmpty()
-            val type = error?.optString("type").orEmpty()
+            // 上游同一错误码大小写混用（`GoUsageLimitError` / `gousagelimiterror`），
+            // 原样比较会漏判成可重试，于是用户被同一个「额度用尽」反复重试。
+            val code = error?.optString("code").orEmpty().trim().lowercase()
+            val type = error?.optString("type").orEmpty().trim().lowercase()
             if (code in permanentCodes || type in permanentCodes) return true
             // 正文可能很长（HTML 错误页）；只有短正文才当作错误说明来读。
             val haystack = buildString {

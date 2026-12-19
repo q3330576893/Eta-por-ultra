@@ -1,5 +1,23 @@
 # 变更记录
 
+## 3.10.18 · 2026-12-19
+
+### 修复
+
+- 瞬时错误识别大幅补全：过载/容量不足/断流/网关超时等错误码不再因大小写或 `__` 前缀（如 `__overloaded_error`）被漏判；只给自然语言正文的网关（`upstream stream failed`、`model is at capacity`、`socket hang up` 等）也按可重试处理，不再一次抖动就判死整轮任务。
+- 限流不再被误判为上下文超限：`rate limit exceeded`、`throttling`、`service unavailable` 等正文会先被排除，避免循环去压缩历史而真正原因只是限流。
+- 额度类永久失败补齐：`GoUsageLimitError` / `FreeUsageLimitError` / `subscription_sharing_*` 与 `available balance` 一律判为不可重试，用户不会再被同一个「额度用尽」反复重试三轮。
+- 侧滑返回不再取消后台运行：从流体云、通知等入口进入后退出只让观察者脱离（新增 `RunOutcome.Detached`），模块进程继续跑完并把结果放进结果邮箱，下次进入由 `attachRun` 补齐；显式停止仍走 `cancelRun`。
+- 子智能体卡片在模型退避重试期间显示「还要等多久、第几次」，不再停在上一句「正在思考…」看起来像卡死。
+
+### 验证
+
+- 新增 `AgentModelTransientRetryClassificationTest`（12 例，覆盖过载码大小写/前缀、无码断流正文、限流与超限互斥、额度类永久失败）；`AgentModelRetryTest`、`AgentModelPermanentFailureClassificationTest`、`AgentRuntimeClientInterruptionTest`、`SubagentTest` 与全量 `:app:testDebugUnitTest` 均通过。
+
+### 说明
+
+- 上游 4.0.2 的「上下文压缩准确性重构」涉及 25 个文件与一处数据库列，本轮未合入；「贴边半隐态顶栏胶囊图标泄漏」修复依赖本仓库不存在的 `AgentOverlayDockModel`，不适用。
+
 ## 3.10.17 · 2026-12-19
 
 ### 新功能

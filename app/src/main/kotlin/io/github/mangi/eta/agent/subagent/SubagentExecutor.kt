@@ -696,6 +696,15 @@ internal class SubagentExecutor(
                     true
                 }
 
+                // 模型侧正在退避重试：卡片必须显示「还要等多久、第几次」，
+                // 否则子智能体卡片会一直停在上一句「正在思考…」，看起来像卡死。
+                is AgentEvent.ModelRetryScheduled -> {
+                    val delaySeconds = (event.delayMs / 1_000).coerceAtLeast(1)
+                    val reason = event.reasonLabel
+                    currentAction = "模型暂时不可用（$reason），${delaySeconds} 秒后重试（${event.attempt}/${event.maxAttempts}）…"
+                    true
+                }
+
                 else -> false
             }
         }
