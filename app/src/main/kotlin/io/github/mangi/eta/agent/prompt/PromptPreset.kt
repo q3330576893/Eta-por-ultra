@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.prompt
 
 import io.github.mangi.eta.agent.model.EndpointKind
+import io.github.mangi.eta.agent.model.ModelOutputLimits
 import kotlinx.serialization.Serializable
 import org.json.JSONObject
 
@@ -151,7 +152,10 @@ internal data class SessionSamplingOverride(
         fun fromJson(json: JSONObject): SessionSamplingOverride = SessionSamplingOverride(
             temperature = json.optDouble("temperature").takeIf { !it.isNaN() && json.has("temperature") && !json.isNull("temperature") },
             topP = json.optDouble("top_p").takeIf { !it.isNaN() && json.has("top_p") && !json.isNull("top_p") },
-            maxOutputTokens = json.optInt("max_output_tokens", 0).takeIf { it > 0 && json.has("max_output_tokens") },
+            // 载入时统一收敛到 ModelOutputLimits 的区间：历史数据可能超出上界，注入前必须归一。
+            maxOutputTokens = json.optInt("max_output_tokens", 0)
+                .takeIf { it > 0 && json.has("max_output_tokens") && !json.isNull("max_output_tokens") }
+                ?.let(ModelOutputLimits::sanitize),
             instructTemplate = json.optString("instruct_template").take(INSTRUCT_MAX_CHARS),
             rolePresetName = json.optString("role_preset_name").take(120),
         )

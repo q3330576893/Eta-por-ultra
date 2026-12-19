@@ -12,6 +12,7 @@
 - 新增 `ModelOutputLimits`：输出上限的清洗与裁剪（1..200000，按上下文窗口收敛，区分用户覆盖 / 模型目录 / 服务商默认 / 未指定四种来源）。
 - 新增 `TerminalLineAccumulator`：把分片输出拼成整行，CRLF 只算一次换行，单行超长立即切分不丢字符。
 - 新增 `CompactionHandoff`：摘要骨架的渲染与解析，超预算按整条丢弃并标注剩余条数。
+- 会话采样面板与 `SessionSamplingOverride.fromJson` 统一走 `ModelOutputLimits.sanitize`，历史超限值在注入前被归一。
 
 ### 修复
 

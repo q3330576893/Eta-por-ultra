@@ -11,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.prompt.SessionSamplingOverride
+import io.github.mangi.eta.agent.model.ModelOutputLimits
 import io.github.mangi.eta.ui.components.EtaSwitch
 import io.github.mangi.eta.ui.components.EtaTextButton
 import top.yukonga.miuix.kmp.basic.Slider
@@ -41,7 +42,7 @@ internal fun SessionSamplingPanel(
         TextField(value = current.maxOutputTokens?.toString().orEmpty(),
             onValueChange = { raw ->
                 if (raw.isBlank()) onChange(current.copy(maxOutputTokens = null))
-                else raw.toIntOrNull()?.takeIf { it in 1..1_000_000 }?.let { onChange(current.copy(maxOutputTokens = it)) }
+                else ModelOutputLimits.sanitize(raw.toIntOrNull())?.let { onChange(current.copy(maxOutputTokens = it)) }
             }, label = stringResource(R.string.conversation_sampling_max_output), singleLine = true)
         TextField(value = current.instructTemplate,
             onValueChange = { onChange(current.copy(instructTemplate = it.take(SessionSamplingOverride.INSTRUCT_MAX_CHARS))) },

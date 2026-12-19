@@ -15,6 +15,7 @@
 #### 内部基础
 
 - 新增 `ModelOutputLimits`（输出上限清洗与裁剪）、`TerminalLineAccumulator`（分片拼行）、`CompactionHandoff`（骨架渲染与解析）。
+- 会话采样的最大输出 token 统一走同一套区间收敛，历史超限值在注入请求前被归一。
 
 #### 修复
 
