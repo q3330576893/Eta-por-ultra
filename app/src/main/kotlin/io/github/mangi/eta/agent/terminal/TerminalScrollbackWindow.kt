@@ -224,6 +224,30 @@ data class TerminalScrollbackWindow(
             }
             return bytes
         }
+
+        /**
+         * 截取文本的尾部窗口：保留最后 [maxBytes] 字节以内的完整行，并在前面标注省略了多少行。
+         *
+         * 工具回传的终端输出用 `take(n)` 砍头会丢掉错误现场（报错几乎都在末尾），还会把 emoji /
+         * 中文切成半个代理项。这里先按行对齐（[TerminalLineAccumulator] 补全半行），再走 [apply]
+         * 的字节预算，保证结果一定能被 UTF-8 解码。
+         *
+         * 未超预算时原样返回入参，调用方可据此判断「无需提示」。
+         */
+        fun tail(text: String, maxBytes: Int = DEFAULT_MAX_BYTES): String {
+            if (text.isEmpty()) return text
+            val limit = maxBytes.coerceAtLeast(0)
+            if (utf8ByteCount(text) <= limit) return text
+            val accumulator = TerminalLineAccumulator()
+            val lines = ArrayList<String>()
+            lines.addAll(accumulator.feed(text))
+            accumulator.flush()?.let { lines.add(it) }
+            if (lines.isEmpty()) return ""
+            val window = apply(EMPTY, lines.joinToString("\n"), limit)
+            val body = window.lines.joinToString("\n") { it.text }
+            if (window.droppedLines <= 0) return body
+            return "…（前 ${window.droppedLines} 行已省略）\n$body"
+        }
     }
 }
 

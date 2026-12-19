@@ -32,6 +32,9 @@ internal class RootShellTerminalController(
         const val MAX_TIMEOUT_SECONDS = 180
         const val MAX_OUTPUT_CHARS = 16_000
         const val MAX_COMMAND_OUTPUT_BYTES = 256 * 1024
+
+        /** 回传模型的输出按 32 KB 字节预算保留尾部。 */
+        const val TRUNCATE_OUTPUT_BYTES = 32 * 1024
     }
 
     private val sessions = linkedMapOf<String, TerminalSession>()
@@ -801,8 +804,13 @@ internal class RootShellTerminalController(
             maxOutputBytes = maxOutputBytes,
         )
 
-    private fun String.truncateForJson(): String =
-        if (length <= MAX_OUTPUT_CHARS) this else take(MAX_OUTPUT_CHARS) + "\n...[truncated]"
+    /**
+     * 回传前裁剪终端输出：保留尾部而不是头部。
+     *
+     * 报错几乎都在末尾，砍头会把现场丢掉；[TerminalScrollbackWindow.tail] 按字节预算保留完整行，
+     * 也不会把中文/emoji 切成半个字符。
+     */
+    private fun String.truncateForJson(): String = TerminalScrollbackWindow.tail(this, TRUNCATE_OUTPUT_BYTES)
 
     private fun errorJson(code: String, message: String): String =
         JSONObject()

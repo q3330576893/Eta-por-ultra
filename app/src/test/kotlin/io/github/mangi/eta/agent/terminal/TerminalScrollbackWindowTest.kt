@@ -454,4 +454,40 @@ class TerminalScrollbackWindowTest {
         }
         return false
     }
+
+    @Test
+    fun tailReturnsShortTextUnchanged() {
+        val text = "构建成功\n"
+        assertEquals(text, TerminalScrollbackWindow.tail(text, maxBytes = 4096))
+    }
+
+    @Test
+    fun tailKeepsTheEndAndMarksOmittedLines() {
+        val text = (1..50).joinToString("\n") { "line-$it" } + "\nERROR: boom\n"
+        val trimmed = TerminalScrollbackWindow.tail(text, maxBytes = 80)
+        assertTrue(trimmed.contains("ERROR: boom"))
+        assertFalse(trimmed.contains("line-1\n"))
+        assertTrue(trimmed.startsWith("…（前 "))
+        assertTrue(trimmed.contains("行已省略）"))
+    }
+
+    @Test
+    fun tailNeverSplitsMultiByteCharacters() {
+        val text = (1..40).joinToString("\n") { "第 $it 行：终端输出测试 🚀" }
+        val trimmed = TerminalScrollbackWindow.tail(text, maxBytes = 200)
+        assertFalse(hasUnpairedSurrogate(trimmed))
+        assertFalse(trimmed.contains('\uFFFD'))
+    }
+
+    @Test
+    fun tailKeepsTrailingPartialLine() {
+        val text = "a".repeat(200) + "\n" + "没有换行的尾巴"
+        val trimmed = TerminalScrollbackWindow.tail(text, maxBytes = 60)
+        assertTrue(trimmed.endsWith("没有换行的尾巴"))
+    }
+
+    @Test
+    fun tailOfEmptyTextIsEmpty() {
+        assertEquals("", TerminalScrollbackWindow.tail("", maxBytes = 16))
+    }
 }

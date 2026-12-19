@@ -16,6 +16,7 @@ REQUIRED_SUITES = {
     "AgentLocalToolsPermissionTest", "AgentSensitiveTranscriptTest", "MarkdownInlineTest",
     "ViewHierarchyParserTest", "RuntimeInspectionEngineTest", "AppRuntimeInspectToolCatalogTest",
     "StepUsageLedgerTest", "TerminalScrollbackWindowTest",
+    "ModelOutputLimitsTest", "TerminalLineAccumulatorTest", "CompactionHandoffTest",
     "LinuxApkAnalysisInstallerTest", "EtaReverseSkillPackageTest",
     "EtaDatabaseMigrationTest",
     "SubagentModelSelectionTest", "SubagentModelSelectionContractTest", "SubagentModelDispatchTest", "ProviderComponentsTest", "DiagnosticsAutoExportPolicyTest",
