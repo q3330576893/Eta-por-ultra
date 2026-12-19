@@ -88,7 +88,10 @@ class AgentContextCompactionTest {
         assertEquals(listOf("完成最新请求"), result.transcript.map { it.content })
         val snapshot = checkNotNull(result.contextSnapshot)
         assertTrue(snapshot.messages.any { it.contextSummary })
-        assertEquals("最新请求必须保留", snapshot.messages.last().content)
+        // 压缩发生在本次请求尚未作答时，所以这条活跃请求必须原样保留在摘要之后；
+        // 但它后面会跟着本轮回答，不再要求它恰好是最后一条。
+        assertTrue(snapshot.messages.any { it.role == "user" && it.content == "最新请求必须保留" })
+        assertEquals("完成最新请求", snapshot.messages.last().content)
         assertEquals(9, snapshot.consumedUserTurns)
         assertTrue(events.filterIsInstance<AgentEvent.ContextCompaction>().any { it.phase == "completed" })
         assertTrue(snapshots.all { AgentContextSnapshot.decode(it.encode()) == it })
@@ -228,13 +231,41 @@ class AgentContextCompactionTest {
         messages.put(JSONObject().put("role", "assistant").put("content", "查询完成"))
         messages.put(AgentConversationCodec.userTextMessage("新的问题"))
 
+        // 关闭热尾保留，直接验证「前缀改变后旧 Anthropic 签名必须丢弃」这一条不变式。
         val compacted = AgentContextCompactor(config, provider { _, _ ->
             response("此前任务已完成。")
-        }, AgentRunController()).compact(messages, 1, emptySet())
+        }, AgentRunController()).compact(messages, 1, emptySet(), retainRecentTail = false)
 
         assertFalse(compacted.toString().contains("STALE_SIGNATURE"))
         assertTrue(compacted.toString().contains("新的问题"))
         assertFalse(compacted.toString().contains("toolu_old"))
+    }
+
+    @Test
+    fun compactionKeepsRecentTailInsideBudgetAndFoldsEverythingWhenDisabled() {
+        val messages = JSONArray().put(JSONObject().put("role", "system").put("content", "系统"))
+        repeat(24) { turn ->
+            messages.put(AgentConversationCodec.userTextMessage("任务 $turn"))
+            messages.put(JSONObject().put("role", "assistant").put("content", "结果 $turn ".repeat(40)))
+        }
+        // 末尾补一条已答完的轮次：新边界选法只保护「尚未答完」的活跃请求。
+        messages.put(AgentConversationCodec.userTextMessage("最后一个问题"))
+        messages.put(JSONObject().put("role", "assistant").put("content", "最后一个回答"))
+
+        val keeping = AgentContextCompactor(config, provider { _, _ ->
+            response("此前任务已完成。")
+        }, AgentRunController()).compact(messages, 1, emptySet())
+
+        assertTrue(keeping.toString().contains("最后一个回答"))
+        assertTrue(keeping.toString().contains("此前任务已完成", ignoreCase = true) ||
+            keeping.toString().contains("上下文摘要"))
+
+        val folded = AgentContextCompactor(config, provider { _, _ ->
+            response("此前任务已完成。")
+        }, AgentRunController()).compact(messages, 1, emptySet(), retainRecentTail = false)
+
+        assertFalse(folded.toString().contains("最后一个回答"))
+        assertTrue(folded.toString().contains("上下文摘要"))
     }
 
     @Test

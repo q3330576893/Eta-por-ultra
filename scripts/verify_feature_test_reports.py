@@ -36,6 +36,8 @@ REQUIRED_SUITES = {
     "LiveScreenTakeoverHostTest", "BrowserLiveSurfaceStateTest",
     "BrowserLiveFrameGeometryTest", "GeminiRequestSplitTest",
     "GeminiDialectTest", "GeminiGenerateContentProviderTest", "GeminiGenerateContentStreamTest",
+    # 3.10.19：压缩边界（热尾保留 / 活跃请求保护）必须有独立用例守卫。
+    "AgentContextCompactionTest", "AgentContextSummarizerPromptTest",
     "LiveScreenFrameDecoderTest", "BrowserFrameBridgeTest",
     "BrowserLiveFramePumpTest",
     "AgentChatRenderProjectionsTest",

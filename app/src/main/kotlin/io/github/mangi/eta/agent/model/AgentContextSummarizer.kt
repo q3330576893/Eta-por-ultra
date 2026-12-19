@@ -24,6 +24,8 @@ internal class AgentContextSummarizer(
     private val controller: AgentRunController,
     private val roleplay: Boolean,
     private val onUsage: (io.github.mangi.eta.agent.runtime.AgentTokenUsage) -> Unit = {},
+    private val hasProtectedUser: Boolean = false,
+    private val hasRetainedTail: Boolean = false,
 ) {
     fun summarize(history: List<AgentModelClient.ConversationMessage>): String {
         controller.throwIfCancelled()
@@ -31,6 +33,12 @@ internal class AgentContextSummarizer(
             .put(AgentConversationCodec.userTextMessage(buildString {
                 append("待整理的历史：\n")
                 history.forEach { append(AgentConversationCodec.toJsonObject(it)).append('\n') }
+                // 热尾会原样留在上下文尾部：不提示的话模型会把后续轮次也复述一遍，摘要里于是出现两份互相矛盾的「最新状态」。
+                if (hasRetainedTail) {
+                    append("注意：此范围之后的最近轮次将原样保留在上下文尾部，请专注概括以上较早历史，勿重复抄录后续内容。")
+                } else if (hasProtectedUser) {
+                    append("注意：最新一条用户请求将在摘要后原样保留，请重点概括此前已完成操作、真实结果、关键线索与后续所需事实。")
+                }
             }))
         var startedAt = System.nanoTime()
         var usage: io.github.mangi.eta.agent.runtime.AgentTokenUsage? = null
