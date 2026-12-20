@@ -124,6 +124,7 @@ import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.ToolSummaryMessageUi
+import io.github.mangi.eta.ui.model.usageDetailRows
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.voice.SpeechReadAloudButton
 import kotlinx.coroutines.delay
@@ -1215,11 +1216,20 @@ private fun AgentUsageBadge(
         }
     }
     if (label.isEmpty()) return
+    // 小字只放得下「速度 · 耗时 · 输出」；点一下展开缓存命中、首 token、工具耗时等完整数字。
+    var showDetail by remember(usage) { mutableStateOf(false) }
     Text(
         text = label,
         style = MiuixTheme.textStyles.footnote2,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.7f),
-        modifier = Modifier.padding(top = 2.dp, start = 2.dp),
+        modifier = Modifier
+            .padding(top = 2.dp, start = 2.dp)
+            .clickable { showDetail = true },
+    )
+    MessageUsageDialog(
+        show = showDetail,
+        rows = usageDetailRows(usage, estimate),
+        onDismiss = { showDetail = false },
     )
 }
 

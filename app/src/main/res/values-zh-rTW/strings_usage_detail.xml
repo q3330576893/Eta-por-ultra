@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_detail_title">本次回答用量</string>
+    <string name="usage_detail_input">輸入</string>
+    <string name="usage_detail_cached">快取命中</string>
+    <string name="usage_detail_output">輸出</string>
+    <string name="usage_detail_reasoning">推理</string>
+    <string name="usage_detail_context">上下文</string>
+    <string name="usage_detail_speed">生成速度</string>
+    <string name="usage_detail_duration">請求耗時</string>
+    <string name="usage_detail_first_token">首 token</string>
+    <string name="usage_detail_tool_time">工具耗時</string>
+    <string name="usage_detail_requests">請求次數</string>
+    <string name="usage_detail_close">關閉</string>
+</resources>

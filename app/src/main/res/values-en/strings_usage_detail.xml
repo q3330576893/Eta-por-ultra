@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="usage_detail_title">Usage for this reply</string>
+    <string name="usage_detail_input">Input</string>
+    <string name="usage_detail_cached">Cached</string>
+    <string name="usage_detail_output">Output</string>
+    <string name="usage_detail_reasoning">Reasoning</string>
+    <string name="usage_detail_context">Context</string>
+    <string name="usage_detail_speed">Speed</string>
+    <string name="usage_detail_duration">Request time</string>
+    <string name="usage_detail_first_token">First token</string>
+    <string name="usage_detail_tool_time">Tool time</string>
+    <string name="usage_detail_requests">Requests</string>
+    <string name="usage_detail_close">Close</string>
+</resources>

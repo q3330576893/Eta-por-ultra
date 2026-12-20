@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.27** Tap the usage line under a reply to see its full breakdown: input, cached, output, reasoning, context, speed, request time, first token, tool time and request count. Only fields with real numbers appear, and while streaming the output row shows an ~N tok estimate that is replaced by the exact value once the provider reports usage.
+
 **3.10.26** One shared foreground check now drives background-sensitive work: the memory capsule used to poll ActivityManager every second after the user switched away, and now refreshes only while the lifecycle is RESUMED (catching up immediately on return). STARTED -- visible but covered by another activity -- counts as background, and live frames follow the same rule.
 
 **3.10.25** Per-step usage can now be expanded: the panel still lists the latest 8 steps by default and ends with a "Show all N steps" button; expanding puts the full list in its own scroll area (capped at 320dp, so the panel never grows off-screen) and "Collapse" returns to the default view, letting long tasks check every step's input/output. Live frames now only refresh while the UI is in the foreground: the live-screen takeover preview and the browser live view used to keep capturing, redrawing and decoding every 700 ms / 300 ms after the user switched away; they now skip capture, keep the last frame, and resume automatically on return.

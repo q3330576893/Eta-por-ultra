@@ -44,6 +44,7 @@ REQUIRED_SUITES = {
     "AgentChatRenderProjectionsTest",
     "ChatUsageEstimateTest",
     "ForegroundStateTest",
+    "UsageDetailRowsTest",
     "StepUsageRowsCacheTest",
     "EtaSettingsGlassTest", "EtaSettingsControlsTest", "OnboardingRetirementTest",
     "ConnectorCatalogTest", "ConnectorEndpointValidatorTest", "PluginCatalogTest",
