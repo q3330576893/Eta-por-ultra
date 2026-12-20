@@ -131,48 +131,11 @@ jobs:
           done
           printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/eta-ultra-release.p12"
           chmod 600 "$RUNNER_TEMP/eta-ultra-release.p12"
-      - name: Check voice, screen context and update regressions
-        run: |
-          set -o pipefail
-          bash scripts/gradle_with_robolectric_retry.sh \
-            ./gradlew --no-daemon --no-configuration-cache :app:testDebugUnitTest \
-            --tests '*EtaVoicePanelTouchTest' \
-            --tests '*EtaAssistantScreenContextTest' \
-            --tests '*AppUpdateCheckerTest' \
-            --tests '*EnhancementSettingsHistoryTest' \
-            --tests '*AppRouteSerializationTest' \
-            --tests 'io.github.mangi.eta.agent.voice.*' \
-            --tests 'io.github.mangi.eta.ui.voice.*' \
-            --tests 'io.github.mangi.eta.agent.quickactions.*' \
-            --tests 'io.github.mangi.eta.agent.device.*' \
-            --tests 'io.github.mangi.eta.agent.planning.*' \
-            --tests '*Approval*Test' \
-            --tests '*AgentChatQuickActionsTest' \
-            --tests '*AgentChatContinuationStartTest' \
-            --tests '*AssistantSessionRecoveryTest' \
-            --tests '*AssistantBindingTest' \
-            --tests '*UserMessage*Test' \
-            --tests '*MemoryReview*Test' \
-            --tests '*MemoryRecallProjectionTest' \
-            --tests '*SettingsSectionsTest' \
-            --tests '*ScreenObservationToolContractTest' \
-            --tests '*RetiredFeaturesTest' \
-            --tests '*AgentTaskSchedulerTest' \
-            --tests '*AgentRunArchiveStoreTest' \
-            --tests '*FullBackupRetirementTest' \
-            --tests '*AgentLocalToolsPermissionTest' \
-            --tests '*AgentSensitiveTranscriptTest' \
-            --tests '*MarkdownInlineTest' \
-            --tests '*SessionSampling*Test' \
-            --tests '*AgentMultiModelFanoutTest' \
-            --tests '*FanoutReadOnlyTest' \
-            --tests '*ExperienceReviewPolicyTest' \
-            --tests '*ConversationCheckpointIntegrityTest' \
-            --tests '*ProviderRepositoryTest' \
-            --tests '*LinuxApkAnalysisInstallerTest' \
-            --tests '*AlpineEnvironmentInstallerTest' \
-            --tests '*EtaReverseSkillPackageTest' \
-            --tests '*GatewayAccessFailureTest'
+      # 这里曾重复跑 37 个测试 pattern。它们全部包含在 verify job 的
+      # `:app:testDebugUnitTest` 里，而 publish 又 needs: [verify, build-release]：
+      # 重复一趟既多花几分钟，还让同一个 Robolectric 抖动点出现两次（历史上
+      # 两次「CI 假红」都出在这一步，rerun 即绿）。测试门禁交给 verify，
+      # 本 job 只负责签名构建与产物校验。
       - name: Build optimized stable Release
         env:
           ETA_RELEASE_STORE_FILE: ${{ runner.temp }}/eta-ultra-release.p12

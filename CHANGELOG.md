@@ -1,5 +1,15 @@
 # 变更记录
 
+## 3.10.24 · 2026-12-21
+
+### 持续集成
+
+- 发布流水线去掉重复的测试门禁：`build-release` job 里的 37 个 `--tests` pattern 与 verify job 的 `:app:testDebugUnitTest` 完全重叠，而发布步骤本来就 `needs: [verify, build-release]`。删掉这一段后每次发版少跑一趟测试（数分钟），也少了一个已知的 Robolectric 抖动点——历史上两次「CI 假红」都出在这一步，rerun 即绿。测试门禁仍由 verify 的全量单测与 lint 负责。
+
+### 验证
+
+- `python -c yaml.safe_load` 解析工作流通过，`jobs` 仍为 verify / build-release / publish；`check_text_encoding.py`、`check_release_consistency.py` 通过，随本版 CI 实跑验证新流水线。
+
 ## 3.10.23 · 2026-12-21
 
 ### 优化

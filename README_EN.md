@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.24** The release pipeline no longer runs the same tests twice: the 37 --tests patterns in the uild-release job duplicated the verify job's full unit-test suite, and publishing already required both to pass. Removing that step saves several minutes per release and drops a known Robolectric flake -- both historical false-red runs came from it and cleared on rerun. Test gating stays with the verify job's full suite plus lint.
+
 **3.10.23** The step-usage table is now cached by usage reference: every streamed token swaps in a fresh message list, and the old code rebuilt the whole table each increment -- hundreds of allocations per frame in long chats. A zero-allocation reference comparison now reuses the previous result whenever usage is unchanged, keeping the usage panel and input-bar parameters stable. Numbers and behaviour are unchanged.
 
 **3.10.22** Streaming token estimates are now content-aware: CJK characters, full-width punctuation and emoji count as roughly one token each while other characters stay at four per token. The old flat characters / 4 rule under-reported Chinese answers by ~4x, so a long reply could sit at single digits; the line under the answer and the input-bar chip now share the new rule and climb character by character, switching to the measured value once the turn settles.
