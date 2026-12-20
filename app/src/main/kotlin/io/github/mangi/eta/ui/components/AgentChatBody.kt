@@ -140,7 +140,7 @@ import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.ResumableRunUiState
 import io.github.mangi.eta.ui.model.StepUsageRow
-import io.github.mangi.eta.ui.model.stepUsageRows
+import io.github.mangi.eta.ui.model.StepUsageRowsCache
 import io.github.mangi.eta.ui.model.ThinkingMessageUi
 import io.github.mangi.eta.ui.model.ToolActivityMessageUi
 import io.github.mangi.eta.ui.model.UserMessageUi
@@ -353,8 +353,11 @@ internal fun AgentChatBody(
         ).also { contextUsageProjection[0] = it }.usage
     }
     // 逐步骤用量：每条助手消息携带的是「那一轮」的服务商实测值，按出现顺序摊成步骤账本。
+    // 缓存按 usage 引用比对：流式增量只改正文不改 usage，因此每个 token 都命中缓存，
+    // 不再重建整张步骤表，下游 remember(rows) 也不会跟着失效。
+    val stepUsageCache = remember { StepUsageRowsCache() }
     val contextUsageSteps = remember(displayedMessages) {
-        stepUsageRows(displayedMessages.mapNotNull { (it as? AgentMessageUi)?.usage })
+        stepUsageCache.rows(displayedMessages)
     }
 
     // 省掉的开销：无编辑目标时不再每个增量都做一次 O(n) 的 filterNot 全表拷贝；

@@ -69,6 +69,42 @@ internal fun stepUsageTotals(rows: List<StepUsageRow>): StepUsageTotals {
 internal fun recentStepRows(rows: List<StepUsageRow>, limit: Int = DEFAULT_VISIBLE_STEPS): List<StepUsageRow> =
     if (limit <= 0 || rows.size <= limit) rows else rows.subList(rows.size - limit, rows.size)
 
+/**
+ * 流式期间的逐步骤用量缓存。
+ *
+ * 聊天正文每来一个 token 都会换一个新的消息列表实例，`remember(messages)` 因此每次重组
+ * 都要跑一遍 `mapNotNull { usage }` 并新建 N 个 [StepUsageRow]；而这一步真正的输入是
+ * 「带用量的那些消息的 usage 实例」——正文在流式，usage 只在回合结束时才落地。
+ * 这里按引用做一次零分配比较：没变就直接复用上一次的列表实例，下游 `remember(rows)`
+ * 随之保持稳定，用量面板与输入栏不会每个增量都跟着换参数。
+ */
+internal class StepUsageRowsCache {
+    private var usages: List<TokenUsageUi?> = emptyList()
+    private var rows: List<StepUsageRow> = emptyList()
+
+    fun rows(messages: List<AgentChatMessageUi>): List<StepUsageRow> {
+        if (unchanged(messages)) return rows
+        val collected = ArrayList<TokenUsageUi>(messages.size)
+        for (message in messages) {
+            val usage = (message as? AgentMessageUi)?.usage ?: continue
+            collected += usage
+        }
+        usages = collected
+        rows = stepUsageRows(collected)
+        return rows
+    }
+
+    private fun unchanged(messages: List<AgentChatMessageUi>): Boolean {
+        var index = 0
+        for (message in messages) {
+            val usage = (message as? AgentMessageUi)?.usage ?: continue
+            if (index >= usages.size || usages[index] !== usage) return false
+            index++
+        }
+        return index == usages.size
+    }
+}
+
 internal const val DEFAULT_VISIBLE_STEPS = 8
 
 /**
