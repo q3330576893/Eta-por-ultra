@@ -9,9 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.currentStateAsState
+import io.github.mangi.eta.ui.components.rememberIsForeground
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserLiveEvent
 import io.github.mangi.eta.agent.browser.BrowserLiveFramePump
@@ -69,8 +67,7 @@ internal fun rememberBrowserLiveFrame(
     }
     var snapshot by remember { mutableStateOf(BrowserLiveFrame()) }
     // 只在界面前台取帧：面板留在组合里但用户切走时，别让 WebView 继续画图、编码、跨线程解码。
-    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val foreground by rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
+    val foreground by rememberUpdatedState(rememberIsForeground().value)
 
     LaunchedEffect(active) {
         if (active) pump.resume() else pump.pause()

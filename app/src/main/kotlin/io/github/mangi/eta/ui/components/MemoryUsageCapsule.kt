@@ -27,9 +27,12 @@ internal fun MemoryUsageCapsule(compact: Boolean = false) {
     val context = LocalContext.current
     var usage by remember { mutableStateOf(readMemoryUsage(context)) }
     var showMenu by remember { mutableStateOf(false) }
+    // 内存读数只给顶栏看：后台时没必要每秒问一次 ActivityManager，也免得那一次重组
+    // 落在不可见的界面上。
+    val foreground = rememberIsForeground()
     LaunchedEffect(context) {
         while (true) {
-            usage = readMemoryUsage(context)
+            if (foreground.value) usage = readMemoryUsage(context)
             delay(MEMORY_REFRESH_MILLIS)
         }
     }

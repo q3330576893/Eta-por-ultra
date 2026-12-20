@@ -1,5 +1,16 @@
 # 变更记录
 
+## 3.10.26 · 2026-12-21
+
+### 性能
+
+- 顶栏内存胶囊只在界面前台刷新。它过去每秒问一次 `ActivityManager` 并把结果写进状态，用户切到别的应用、或被全屏页面压住时照样在跑，读数没人看、重组落在不可见界面上。现在统一走新的 `rememberIsForeground()`：注册一个生命周期观察者，只有状态到 `RESUMED` 才更新，回前台立刻补一次。
+- 前台判据收在一处（`isForegroundState`），实时画面与内存胶囊共用同一口径；`STARTED`（被别的 Activity 盖住但仍可见）明确算后台——那时继续出帧、继续采样，用户一个像素都看不到。
+
+### 验证
+
+- 新增 `ForegroundStateTest`（5 例：`RESUMED` 是唯一前台档，`STARTED`/`CREATED`/`DESTROYED`/`INITIALIZED` 都算后台）；`:app:compileDebugKotlin` 与定向测试通过；编码与发版一致性门禁通过。
+
 ## 3.10.25 · 2026-12-21
 
 ### 用量面板

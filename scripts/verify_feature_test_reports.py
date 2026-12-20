@@ -43,6 +43,7 @@ REQUIRED_SUITES = {
     "BrowserLiveFramePumpTest",
     "AgentChatRenderProjectionsTest",
     "ChatUsageEstimateTest",
+    "ForegroundStateTest",
     "StepUsageRowsCacheTest",
     "EtaSettingsGlassTest", "EtaSettingsControlsTest", "OnboardingRetirementTest",
     "ConnectorCatalogTest", "ConnectorEndpointValidatorTest", "PluginCatalogTest",
