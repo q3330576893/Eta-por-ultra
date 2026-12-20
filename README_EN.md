@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.21** The context usage panel now reports cache hits: prompt cache is summed across every step of the session and shown as a hit rate plus hit/prompt token counts. Both provider conventions work - OpenAI/DeepSeek prompt_tokens already include cache reads while Anthropic input_tokens count only the uncached part - decided by whether the input is at least the cached size, so the rate never exceeds 100% or doubles. The row stays hidden when nothing was cached.
+
 **3.10.20** New conversations name themselves: after the first reply the same model distils the question and the answer into a 4-16 character title (2-7 words in English). Conversations you renamed, later turns, failed runs and a disabled switch are left untouched; a failed, timed-out (15 s) or tool-calling title attempt silently keeps the old title and never interrupts the chat. Title requests use a slim channel (no system prompt, no web search, no tools, no sampling overrides), which saves time and cost and avoids gateways that answer with a tool call whenever they see tool declarations. The context-usage panel also drops its stale cache when you toggle reasoning display.
 
 **3.10.19** Context compaction no longer over-folds: the split point now keeps the most recent ~15% of the context window (capped at 20k tokens and 40% of foldable content) verbatim, so files just read and commands just run do not collapse into a single summary line; only an unanswered active user request is preserved separately, while a settled final turn is folded with the summary.

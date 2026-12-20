@@ -16,7 +16,7 @@ REQUIRED_SUITES = {
     "AgentLocalToolsPermissionTest", "AgentSensitiveTranscriptTest", "MarkdownInlineTest",
     "ViewHierarchyParserTest", "RuntimeInspectionEngineTest", "AppRuntimeInspectToolCatalogTest",
     "StepUsageLedgerTest", "TerminalScrollbackWindowTest",
-    "ConversationTitleGeneratorTest",
+    "ConversationTitleGeneratorTest", "SessionCacheEfficiencyTest",
     "ModelOutputLimitsTest", "TerminalLineAccumulatorTest", "CompactionHandoffTest",
     # 3.10.18：瞬时错误重试与上下文超限互斥是用户可见的失败判定，必须有独立用例守卫。
     "AgentModelTransientRetryClassificationTest",

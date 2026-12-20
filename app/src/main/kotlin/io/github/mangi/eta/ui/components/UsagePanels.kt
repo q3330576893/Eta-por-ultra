@@ -31,6 +31,7 @@ import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.StepUsageRow
 import io.github.mangi.eta.ui.model.compactStepTokens
 import io.github.mangi.eta.ui.model.recentStepRows
+import io.github.mangi.eta.ui.model.sessionCacheEfficiency
 import io.github.mangi.eta.ui.model.stepUsageTotals
 import java.util.Locale
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
@@ -160,6 +161,27 @@ internal fun ContextUsagePanelContent(
                     style = MiuixTheme.textStyles.footnote1,
                     color = MiuixTheme.colorScheme.onSurface,
                 )
+            }
+            val cache = sessionCacheEfficiency(steps)
+            if (cache != null && cache.hasCacheReads) {
+                Spacer(Modifier.height(6.dp))
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.step_usage_cache_hit, cache.hitPercent),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = stringResource(
+                            R.string.step_usage_cache_hit_detail,
+                            compactStepTokens(cache.cacheReadTokens),
+                            compactStepTokens(cache.promptTokens),
+                        ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                }
             }
             if (steps.size > visible.size) {
                 Spacer(Modifier.height(6.dp))

@@ -72,6 +72,47 @@ internal fun recentStepRows(rows: List<StepUsageRow>, limit: Int = DEFAULT_VISIB
 internal const val DEFAULT_VISIBLE_STEPS = 8
 
 /**
+ * 整段会话的提示缓存效率。
+ *
+ * [promptTokens] 按供应商口径归一：OpenAI 的 `prompt_tokens` 已含缓存命中（输入 ≥ 缓存时
+ * 视为包含口径，分母就是输入），Anthropic 的 `input_tokens` 只算未缓存部分（输入 < 缓存时
+ * 视为不包含口径，分母是两者之和）；两种口径都成立，也都不会算出超过 100% 的命中率。
+ */
+@androidx.compose.runtime.Immutable
+internal data class SessionCacheEfficiency(
+    val promptTokens: Long,
+    val cacheReadTokens: Long,
+) {
+    val uncachedTokens: Long get() = (promptTokens - cacheReadTokens).coerceAtLeast(0)
+
+    /** 0–100；没有输入时返回 0，避免除零。 */
+    val hitPercent: Int
+        get() = if (promptTokens <= 0L) 0
+        else ((cacheReadTokens * 100L) / promptTokens).toInt().coerceIn(0, 100)
+
+    val hasCacheReads: Boolean get() = cacheReadTokens > 0L
+}
+
+/** 汇总缓存效率；一行输入都没有（例如全是本地工具步）时返回 null，面板不显示这一行。 */
+internal fun sessionCacheEfficiency(rows: List<StepUsageRow>): SessionCacheEfficiency? {
+    var prompt = 0L
+    var cached = 0L
+    for (row in rows) {
+        val rowInput = row.inputTokens.coerceAtLeast(0)
+        val rowCached = row.cachedInputTokens.coerceAtLeast(0)
+        val rowPrompt = when {
+            rowInput >= rowCached && rowInput > 0L -> rowInput
+            rowInput > 0L && rowCached > 0L -> rowInput + rowCached
+            else -> maxOf(rowInput, rowCached)
+        }
+        prompt = saturatingAdd(prompt, rowPrompt)
+        cached = saturatingAdd(cached, rowCached)
+    }
+    if (prompt <= 0L) return null
+    return SessionCacheEfficiency(promptTokens = prompt, cacheReadTokens = cached.coerceAtMost(prompt))
+}
+
+/**
  * 与输入框旁 Token chip 同一套紧凑写法（3.6K / 102K / 1M），这里按 [Long] 口径。
  */
 internal fun compactStepTokens(value: Long): String {
