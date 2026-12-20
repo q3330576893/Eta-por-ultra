@@ -576,9 +576,9 @@ class AgentChatRenderProjectionsTest {
             selectedModel = null,
             previous = null,
         )
-        // 口径与回答下方那行小字一致：4 字 ≈ 1 token，向上取整（10 字 ⇒ 3）。
-        assertEquals(estimatedStreamingTokens(10), projection.estimatedOutputTokens ?: -1)
-        assertEquals(3, projection.estimatedOutputTokens ?: -1)
+        // 口径与回答下方那行小字一致：中文一字 ≈ 1 token（10 字 ⇒ 10）。
+        assertEquals(estimatedStreamingTokens("字".repeat(10)), projection.estimatedOutputTokens ?: -1)
+        assertEquals(10, projection.estimatedOutputTokens ?: -1)
     }
 
     @Test
@@ -609,7 +609,7 @@ class AgentChatRenderProjectionsTest {
             val projection = projectContextUsage(base + streaming, null, previous)
             val estimate = projection.estimatedOutputTokens ?: -1
             // 每来一个字都按同一口径重算；正文还空着时是 0，不显示估算。
-            assertEquals("step=$step", estimatedStreamingTokens(step), estimate)
+            assertEquals("step=$step", estimatedStreamingTokens("字".repeat(step)), estimate)
             assertTrue("step=$step", estimate >= lastEstimate)
             lastEstimate = estimate
             // 估算变化只换投影里的字段：chip 依赖的 usage 仍是同一实例，不触发重组。
@@ -624,7 +624,7 @@ class AgentChatRenderProjectionsTest {
         val user = UserMessageUi(id = "u1", content = "问")
         val streaming = AgentMessageUi(id = "a1", content = "字".repeat(20), isStreaming = true)
         val live = projectContextUsage(listOf(user, streaming), null, null)
-        assertEquals(5, live.estimatedOutputTokens ?: -1)
+        assertEquals(20, live.estimatedOutputTokens ?: -1)
         val settled = projectContextUsage(listOf(user, streaming.copy(isStreaming = false)), null, live)
         // 回合结束：估算退场，chip 回到「上轮实测用量」口径。
         assertNull(settled.estimatedOutputTokens)
@@ -673,7 +673,8 @@ class AgentChatRenderProjectionsTest {
         val user = UserMessageUi(id = "u1", content = "问")
         val streaming = AgentMessageUi(id = "a1", content = "字".repeat(12), isStreaming = true)
         projectContextUsage(listOf(user, streaming), null, null)
-        assertEquals(3, StreamingContextUsageEstimate.outputTokens ?: -1)
+        // 12 个汉字按「一字一 token」估算。
+        assertEquals(12, StreamingContextUsageEstimate.outputTokens ?: -1)
         // 回合结束后再投影一次，chip 侧的快照必须跟着回落。
         projectContextUsage(listOf(user, streaming.copy(isStreaming = false)), null, null)
         assertNull(StreamingContextUsageEstimate.outputTokens)

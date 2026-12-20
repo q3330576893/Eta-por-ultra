@@ -1,5 +1,15 @@
 # 变更记录
 
+## 3.10.22 · 2026-12-21
+
+### 优化
+
+- 流式 token 估算按内容分口径：中日韩字符、全角标点与 emoji 一个字符约当一个 token，其余字符维持 4 字符/token。此前只按字符数除以 4，中文回答的 `≈N tok` 会被低估到四分之一，长回答长期停在个位数；现在回答下方小字与输入框旁的 chip 两处同步使用新口径，数值随生成逐字上行。
+
+### 验证
+
+- `ChatUsageEstimateTest` 新增纯 ASCII、中文、中英混排、emoji 代理对四组用例；`AgentChatRenderProjectionsTest` 的估算基准改为按内容计算，与 `SessionCacheEfficiencyTest` 及全量 `:app:testDebugUnitTest` 一起通过。
+
 ## 3.10.21 · 2026-12-21
 
 ### 新功能

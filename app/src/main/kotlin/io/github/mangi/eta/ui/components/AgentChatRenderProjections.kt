@@ -398,7 +398,7 @@ private fun streamingOutputEstimate(messages: List<AgentChatMessageUi>): Int? {
         if (!message.isStreaming || message.usage?.outputTokens != null) return null
         // 正文还是空的（刚起本轮）时返回 0：chip 据此保持「暂无实测用量」的原样。
         if (message.content.isBlank()) return 0
-        return estimatedStreamingTokens(message.content.length)
+        return estimatedStreamingTokens(message.content)
     }
     return null
 }

@@ -1174,7 +1174,7 @@ private fun AgentMessageBlock(
         AgentUsageBadge(
             usage = message.usage,
             visible = message.content.isNotBlank(),
-            streamingContentChars = message.content.length.takeIf { message.isStreaming },
+            streamingContent = message.content.takeIf { message.isStreaming },
         )
         }
     }
@@ -1191,10 +1191,10 @@ private fun AgentMessageBlock(
 private fun AgentUsageBadge(
     usage: TokenUsageUi?,
     visible: Boolean,
-    streamingContentChars: Int? = null,
+    streamingContent: String? = null,
 ) {
     if (!visible) return
-    val estimate = streamingContentChars?.takeIf { it > 0 && usage?.outputTokens == null }
+    val estimate = streamingContent?.takeIf { it.isNotEmpty() && usage?.outputTokens == null }
         ?.let(::estimatedStreamingTokens)
     if (usage == null && estimate == null) return
     val tps = usage?.generationTokensPerSecond ?: usage?.averageTokensPerSecond
@@ -1232,9 +1232,48 @@ private const val GreetingMessagePrefix = "greeting-"
  */
 private const val LiveCharsPerToken = 4
 
-/** 流式回答还没有服务商用量时，按已流出字符向上取整估算输出 token。 */
+/** 流式回答还没有服务商用量时，按已流出字符向上取整估算输出 token（纯 ASCII 口径）。 */
 internal fun estimatedStreamingTokens(charCount: Int): Int =
     if (charCount <= 0) 0 else (charCount + LiveCharsPerToken - 1) / LiveCharsPerToken
+
+/**
+ * 同上，但按内容估算：中日韩、全角符号与 emoji 一个字符约占一个 token，
+ * 其余字符维持 4 字符/token。
+ *
+ * 只按字符数除以 4 会把中文答案低估到四分之一——中文用户看到的 `≈N tok`
+ * 会长时间停在个位数，而实际输出已经几百 token。
+ */
+internal fun estimatedStreamingTokens(text: CharSequence?): Int {
+    if (text.isNullOrEmpty()) return 0
+    var wide = 0
+    var narrow = 0
+    var index = 0
+    while (index < text.length) {
+        val code = text[index].code
+        when {
+            Character.isHighSurrogate(text[index]) && index + 1 < text.length -> {
+                // 代理对（emoji 等）整体按一个宽字符计，避免劈成两半后算成半 token。
+                wide++
+                index += 2
+                continue
+            }
+            code in 0x1100..0x11FF || // 谚文字母
+                code in 0x2E80..0x303F || // 中日韩部首与标点
+                code in 0x3040..0x30FF || // 平假名 / 片假名
+                code in 0x3400..0x4DBF || // 扩展 A
+                code in 0x4E00..0x9FFF || // 基本汉字
+                code in 0xA000..0xA4CF || // 彝文
+                code in 0xAC00..0xD7AF || // 谚文音节
+                code in 0xF900..0xFAFF || // 兼容汉字
+                code in 0xFE30..0xFE4F || // 兼容标点
+                code in 0xFF00..0xFF60 || // 全角
+                code in 0xFFE0..0xFFE6 -> wide++
+            else -> narrow++
+        }
+        index++
+    }
+    return wide + (narrow + LiveCharsPerToken - 1) / LiveCharsPerToken
+}
 
 /**
  * 角色回复的署名行：小头像加角色名，开场白额外标注“故事开始”。
