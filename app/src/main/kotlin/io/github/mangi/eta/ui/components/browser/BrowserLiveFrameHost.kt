@@ -6,8 +6,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserLiveEvent
 import io.github.mangi.eta.agent.browser.BrowserLiveFramePump
@@ -64,6 +68,9 @@ internal fun rememberBrowserLiveFrame(
         )
     }
     var snapshot by remember { mutableStateOf(BrowserLiveFrame()) }
+    // 只在界面前台取帧：面板留在组合里但用户切走时，别让 WebView 继续画图、编码、跨线程解码。
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    val foreground by rememberUpdatedState(lifecycleState.isAtLeast(Lifecycle.State.RESUMED))
 
     LaunchedEffect(active) {
         if (active) pump.resume() else pump.pause()
@@ -91,7 +98,7 @@ internal fun rememberBrowserLiveFrame(
         // 让第一帧等到本帧绘制完再抓，避免进入页面时的空帧。
         withFrameNanos { }
         while (isActive) {
-            val event = withContext(Dispatchers.IO) { pump.tick() }
+            val event = if (foreground) withContext(Dispatchers.IO) { pump.tick() } else null
             if (event != null) {
                 val dataUrl = pump.lastDataUrl
                 val bitmap = if (event is BrowserLiveEvent.FrameCaptured && dataUrl != null) {

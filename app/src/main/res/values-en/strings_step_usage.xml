@@ -7,8 +7,9 @@
     <string name="step_usage_cached">cached %1$s</string>
     <string name="step_usage_output">out %1$s</string>
     <string name="step_usage_total_label">Total</string>
-    <string name="step_usage_more">%1$d more step(s) hidden</string>
     <!-- Prompt cache efficiency for the whole session: hit rate + hit/prompt tokens -->
     <string name="step_usage_cache_hit">Cache hit %1$d%%</string>
     <string name="step_usage_cache_hit_detail">hit %1$s · prompt %2$s</string>
+    <string name="step_usage_show_all">Show all %1$d steps</string>
+    <string name="step_usage_collapse">Collapse</string>
 </resources>

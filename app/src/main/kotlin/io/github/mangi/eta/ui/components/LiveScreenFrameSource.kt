@@ -7,7 +7,11 @@ import android.util.Base64
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import io.github.mangi.eta.agent.display.VirtualScreenSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -83,6 +87,13 @@ internal fun rememberLiveScreenFrame(
     intervalMs: Long = DEFAULT_FRAME_INTERVAL_MS,
 ): Bitmap? {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
+    // 只在界面前台时取帧：接管面板留在组合里但用户切走（或被弹窗压住）时，
+    // 继续按 700ms 让灵屏进程出帧、主线程解码，纯属烧电和抢带宽。
+    val foreground by rememberUpdatedState(
+        lifecycleState.isAtLeast(Lifecycle.State.RESUMED),
+    )
     val frame by produceState<Bitmap?>(initialValue = null, active) {
         if (!active) {
             value = null
@@ -90,11 +101,13 @@ internal fun rememberLiveScreenFrame(
         }
         var lastFrameId = 0L
         while (true) {
-            val envelope = withContext(Dispatchers.IO) { readFrame(context, lastFrameId) }
-            if (envelope != null) {
-                lastFrameId = LiveScreenFrameDecoder.frameId(envelope).takeIf { it > 0 } ?: lastFrameId
-                LiveScreenFrameDecoder.decode(LiveScreenFrameDecoder.frameReference(envelope))?.let {
-                    value = it
+            if (foreground) {
+                val envelope = withContext(Dispatchers.IO) { readFrame(context, lastFrameId) }
+                if (envelope != null) {
+                    lastFrameId = LiveScreenFrameDecoder.frameId(envelope).takeIf { it > 0 } ?: lastFrameId
+                    LiveScreenFrameDecoder.decode(LiveScreenFrameDecoder.frameReference(envelope))?.let {
+                        value = it
+                    }
                 }
             }
             delay(intervalMs)

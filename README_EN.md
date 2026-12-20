@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.25** Per-step usage can now be expanded: the panel still lists the latest 8 steps by default and ends with a "Show all N steps" button; expanding puts the full list in its own scroll area (capped at 320dp, so the panel never grows off-screen) and "Collapse" returns to the default view, letting long tasks check every step's input/output. Live frames now only refresh while the UI is in the foreground: the live-screen takeover preview and the browser live view used to keep capturing, redrawing and decoding every 700 ms / 300 ms after the user switched away; they now skip capture, keep the last frame, and resume automatically on return.
+
 **3.10.24** The release pipeline no longer runs the same tests twice: the 37 --tests patterns in the uild-release job duplicated the verify job's full unit-test suite, and publishing already required both to pass. Removing that step saves several minutes per release and drops a known Robolectric flake -- both historical false-red runs came from it and cleared on rerun. Test gating stays with the verify job's full suite plus lint.
 
 **3.10.23** The step-usage table is now cached by usage reference: every streamed token swaps in a fresh message list, and the old code rebuilt the whole table each increment -- hundreds of allocations per frame in long chats. A zero-allocation reference comparison now reuses the previous result whenever usage is unchanged, keeping the usage panel and input-bar parameters stable. Numbers and behaviour are unchanged.

@@ -7,8 +7,9 @@
     <string name="step_usage_cached">缓存 %1$s</string>
     <string name="step_usage_output">输出 %1$s</string>
     <string name="step_usage_total_label">合计</string>
-    <string name="step_usage_more">另有 %1$d 步未显示</string>
     <!-- 整段会话的提示缓存效率：命中率 + 命中/输入 token -->
     <string name="step_usage_cache_hit">缓存命中 %1$d%%</string>
     <string name="step_usage_cache_hit_detail">命中 %1$s · 输入 %2$s</string>
+    <string name="step_usage_show_all">显示全部 %1$d 步</string>
+    <string name="step_usage_collapse">收起</string>
 </resources>

@@ -7,8 +7,9 @@
     <string name="step_usage_cached">快取 %1$s</string>
     <string name="step_usage_output">輸出 %1$s</string>
     <string name="step_usage_total_label">合計</string>
-    <string name="step_usage_more">另有 %1$d 步未顯示</string>
     <!-- 整段會話的提示快取效率：命中率 + 命中/輸入 token -->
     <string name="step_usage_cache_hit">快取命中 %1$d%%</string>
     <string name="step_usage_cache_hit_detail">命中 %1$s · 輸入 %2$s</string>
+    <string name="step_usage_show_all">顯示全部 %1$d 步</string>
+    <string name="step_usage_collapse">收合</string>
 </resources>

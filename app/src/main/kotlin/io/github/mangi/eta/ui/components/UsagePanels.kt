@@ -2,6 +2,8 @@ package io.github.mangi.eta.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,11 +11,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -122,29 +129,43 @@ internal fun ContextUsagePanelContent(
                 style = MiuixTheme.textStyles.body1,
                 color = MiuixTheme.colorScheme.onSurface,
             )
-            val visible = recentStepRows(steps)
-            visible.forEach { row ->
-                Spacer(Modifier.height(6.dp))
-                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.step_usage_step, row.index),
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = buildString {
-                            append(stringResource(R.string.step_usage_input, compactStepTokens(row.inputTokens)))
-                            if (row.cachedInputTokens > 0) {
+            // 长会话可能有几十步，默认只列最近几步；展开时给列表自己的滚动区，
+            // 免得把整个面板撑到屏幕外、把「压缩上下文」按钮挤出可视范围。
+            var showAllSteps by remember(steps.size) { mutableStateOf(false) }
+            val visible = if (showAllSteps) steps else recentStepRows(steps)
+            Column(
+                modifier = if (showAllSteps) {
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                } else {
+                    Modifier
+                },
+            ) {
+                visible.forEach { row ->
+                    Spacer(Modifier.height(6.dp))
+                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.step_usage_step, row.index),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = buildString {
+                                append(stringResource(R.string.step_usage_input, compactStepTokens(row.inputTokens)))
+                                if (row.cachedInputTokens > 0) {
+                                    append(" · ")
+                                    append(stringResource(R.string.step_usage_cached, compactStepTokens(row.cachedInputTokens)))
+                                }
                                 append(" · ")
-                                append(stringResource(R.string.step_usage_cached, compactStepTokens(row.cachedInputTokens)))
-                            }
-                            append(" · ")
-                            append(stringResource(R.string.step_usage_output, compactStepTokens(row.outputTokens)))
-                        },
-                        style = MiuixTheme.textStyles.footnote1,
-                        color = MiuixTheme.colorScheme.onSurface,
-                    )
+                                append(stringResource(R.string.step_usage_output, compactStepTokens(row.outputTokens)))
+                            },
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
             }
             val totals = stepUsageTotals(steps)
@@ -183,12 +204,20 @@ internal fun ContextUsagePanelContent(
                     )
                 }
             }
-            if (steps.size > visible.size) {
+            if (steps.size > recentStepRows(steps).size) {
                 Spacer(Modifier.height(6.dp))
-                Text(
-                    text = stringResource(R.string.step_usage_more, steps.size - visible.size),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                TextButton(
+                    text = stringResource(
+                        if (showAllSteps) R.string.step_usage_collapse else R.string.step_usage_show_all,
+                        steps.size,
+                    ),
+                    onClick = { showAllSteps = !showAllSteps },
+                    minWidth = 0.dp,
+                    minHeight = 30.dp,
+                    cornerRadius = 15.dp,
+                    colors = ButtonDefaults.textButtonColorsPrimary(),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    modifier = Modifier.align(Alignment.End),
                 )
             }
         }
