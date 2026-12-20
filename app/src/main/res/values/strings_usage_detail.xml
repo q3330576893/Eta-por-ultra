@@ -11,5 +11,6 @@
     <string name="usage_detail_first_token">首 token</string>
     <string name="usage_detail_tool_time">工具耗时</string>
     <string name="usage_detail_requests">请求次数</string>
+    <string name="usage_detail_cache_rate">缓存命中率</string>
     <string name="usage_detail_close">关闭</string>
 </resources>

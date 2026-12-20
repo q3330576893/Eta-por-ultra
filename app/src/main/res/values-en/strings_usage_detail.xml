@@ -11,5 +11,6 @@
     <string name="usage_detail_first_token">First token</string>
     <string name="usage_detail_tool_time">Tool time</string>
     <string name="usage_detail_requests">Requests</string>
+    <string name="usage_detail_cache_rate">Cache hit rate</string>
     <string name="usage_detail_close">Close</string>
 </resources>

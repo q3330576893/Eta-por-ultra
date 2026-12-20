@@ -1226,9 +1226,11 @@ private fun AgentUsageBadge(
             .padding(top = 2.dp, start = 2.dp)
             .clickable { showDetail = true },
     )
+    // 行只随用量变化重算：每条回答的徽标在流式期间会频繁重组，没必要每次都重建一份明细。
+    val detailRows = remember(usage, estimate) { usageDetailRows(usage, estimate) }
     MessageUsageDialog(
         show = showDetail,
-        rows = usageDetailRows(usage, estimate),
+        rows = detailRows,
         onDismiss = { showDetail = false },
     )
 }

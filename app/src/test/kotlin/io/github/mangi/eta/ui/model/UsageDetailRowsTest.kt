@@ -47,6 +47,7 @@ class UsageDetailRowsTest {
             listOf(
                 R.string.usage_detail_input,
                 R.string.usage_detail_cached,
+                R.string.usage_detail_cache_rate,
                 R.string.usage_detail_output,
                 R.string.usage_detail_reasoning,
                 R.string.usage_detail_context,
@@ -65,6 +66,8 @@ class UsageDetailRowsTest {
         val rows = usageDetailRows(fullUsage())
         assertEquals("12.3K tok", valueOf(rows, R.string.usage_detail_input))
         assertEquals("4.5K tok", valueOf(rows, R.string.usage_detail_cached))
+        // 4500 / 12345 ≈ 36%：分母取 max(input, cached)，两种供应商口径都成立。
+        assertEquals("36%", valueOf(rows, R.string.usage_detail_cache_rate))
         // 紧凑写法去掉尾随 .0：2000 → "2K"，与输入框 Token chip 保持一致。
         assertEquals("2K tok", valueOf(rows, R.string.usage_detail_output))
         assertEquals("900 tok", valueOf(rows, R.string.usage_detail_reasoning))
@@ -79,6 +82,13 @@ class UsageDetailRowsTest {
         assertEquals("1200ms", valueOf(rows, R.string.usage_detail_first_token))
         assertEquals("1.5s", valueOf(rows, R.string.usage_detail_tool_time))
         assertEquals("3", valueOf(rows, R.string.usage_detail_requests))
+    }
+
+    @Test
+    fun cacheRateHandlesAnthropicStyleUncachedInput() {
+        // Anthropic 口径：input=1000 只算未缓存部分，另有 4000 命中 → 4000 / 5000 = 80%。
+        val rows = usageDetailRows(TokenUsageUi(inputTokens = 1_000, cachedTokens = 4_000))
+        assertEquals("80%", valueOf(rows, R.string.usage_detail_cache_rate))
     }
 
     @Test
