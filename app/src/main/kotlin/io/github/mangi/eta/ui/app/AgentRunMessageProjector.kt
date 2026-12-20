@@ -756,6 +756,7 @@ internal fun AgentTokenUsage.toUi(): TokenUsageUi =
         outputTokens = outputTokens,
         reasoningTokens = reasoningTokens,
         cachedTokens = cachedTokens,
+        cacheWriteTokens = cacheWriteTokens,
         requestDurationMs = requestDurationMs,
         systemPromptTokens = systemPromptTokens,
         toolDefinitionTokens = toolDefinitionTokens,

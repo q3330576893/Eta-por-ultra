@@ -1094,6 +1094,7 @@ internal object AgentRuntimeWire {
         usage.outputTokens?.let { putInt("usage_output", it) }
         usage.reasoningTokens?.let { putInt("usage_reasoning", it) }
         usage.cachedTokens?.let { putInt("usage_cache", it) }
+        usage.cacheWriteTokens?.let { putInt("usage_cache_write", it) }
         usage.requestDurationMs?.let { putLong("usage_duration_ms", it) }
         usage.systemPromptTokens?.let { putInt("usage_system_prompt", it) }
         usage.toolDefinitionTokens?.let { putInt("usage_tool_defs", it) }
@@ -1110,7 +1111,8 @@ internal object AgentRuntimeWire {
             inputTokens = optionalInt("usage_input"),
             outputTokens = optionalInt("usage_output"),
             reasoningTokens = optionalInt("usage_reasoning"),
-            cachedTokens = optionalInt("usage_cache"),
+        cachedTokens = optionalInt("usage_cache"),
+        cacheWriteTokens = optionalInt("usage_cache_write"),
             requestDurationMs = (get("usage_duration_ms") as? Number)?.toLong()?.takeIf { it > 0 },
             systemPromptTokens = optionalInt("usage_system_prompt"),
             toolDefinitionTokens = optionalInt("usage_tool_defs"),

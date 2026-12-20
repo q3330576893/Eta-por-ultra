@@ -199,6 +199,8 @@ class AnthropicMessagesProviderTest {
             assertEquals(1_050, last.contextInputTokens)
             assertEquals(100, last.usage.inputTokens)
             assertEquals(900, last.usage.cachedTokens)
+            // 缓存写入是单独一项：命中是「省了钱」，写入是「这次多花、后面几次省」。
+            assertEquals(50, last.usage.cacheWriteTokens)
             assertEquals(42, last.usage.outputTokens)
         }
     }

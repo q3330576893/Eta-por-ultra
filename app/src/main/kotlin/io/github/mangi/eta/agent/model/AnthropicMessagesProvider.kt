@@ -589,7 +589,8 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             inputTokens = usage.firstInt("input_tokens"),
             outputTokens = usage.firstInt("output_tokens"),
             reasoningTokens = usage.firstInt("thinking_output_tokens"),
-            cachedTokens = usage.firstInt("cache_read_input_tokens")
+            cachedTokens = usage.firstInt("cache_read_input_tokens"),
+            cacheWriteTokens = usage.firstInt("cache_creation_input_tokens")
         ).takeUnless { it.isEmpty }
     }
 
@@ -603,6 +604,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         outputTokens = later.outputTokens ?: outputTokens,
         reasoningTokens = later.reasoningTokens ?: reasoningTokens,
         cachedTokens = later.cachedTokens ?: cachedTokens,
+        cacheWriteTokens = later.cacheWriteTokens ?: cacheWriteTokens,
     )
 
     private fun parseJsonObject(raw: String): JSONObject =

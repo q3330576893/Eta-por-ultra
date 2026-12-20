@@ -48,6 +48,7 @@ class UsageDetailRowsTest {
                 R.string.usage_detail_input,
                 R.string.usage_detail_cached,
                 R.string.usage_detail_cache_rate,
+                R.string.usage_detail_cache_write,
                 R.string.usage_detail_output,
                 R.string.usage_detail_reasoning,
                 R.string.usage_detail_context,
@@ -92,6 +93,16 @@ class UsageDetailRowsTest {
     }
 
     @Test
+    fun cacheWriteIsListedAndCountedInTheDenominator() {
+        // Anthropic 写入 2000、命中 4000、未缓存 1000 → 分母 7000，命中率 57%。
+        val rows = usageDetailRows(
+            TokenUsageUi(inputTokens = 1_000, cachedTokens = 4_000, cacheWriteTokens = 2_000),
+        )
+        assertEquals("2K tok", valueOf(rows, R.string.usage_detail_cache_write))
+        assertEquals("57%", valueOf(rows, R.string.usage_detail_cache_rate))
+    }
+
+    @Test
     fun estimateOnlyFillsMissingOutput() {
         val streaming = TokenUsageUi(inputTokens = 500, requestDurationMs = 1_200)
         val rows = usageDetailRows(streaming, estimateTokens = 220)
@@ -119,6 +130,7 @@ class UsageDetailRowsTest {
         outputTokens = 2_000,
         reasoningTokens = 900,
         cachedTokens = 4_500,
+        cacheWriteTokens = 2_000,
         requestDurationMs = 3_200,
         firstTokenMs = 1_200,
         toolDurationMs = 1_500,

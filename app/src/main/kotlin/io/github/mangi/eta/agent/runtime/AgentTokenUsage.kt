@@ -6,6 +6,13 @@ internal data class AgentTokenUsage(
     val outputTokens: Int? = null,
     val reasoningTokens: Int? = null,
     val cachedTokens: Int? = null,
+    /**
+     * 本次请求写进缓存的 token（Anthropic 的 `cache_creation_input_tokens`）。
+     *
+     * 与 [cachedTokens] 是两件事：读命中是「省了钱」，写入是「这次多花了钱但后面几次会省」。
+     * 供应商不报这个字段时保持 null，界面上不显示这一行。
+     */
+    val cacheWriteTokens: Int? = null,
     val requestDurationMs: Long? = null,
     /**
      * 上下文构成估算：本次请求里系统提示词、工具定义（schema）与对话消息各占多少 token。
@@ -24,15 +31,19 @@ internal data class AgentTokenUsage(
     val requestCount: Int? = null,
 ) {
     fun merge(other: AgentTokenUsage): AgentTokenUsage = AgentTokenUsage(
-        other.contextTokens ?: contextTokens, other.inputTokens ?: inputTokens,
-        other.outputTokens ?: outputTokens, other.reasoningTokens ?: reasoningTokens,
-        other.cachedTokens ?: cachedTokens, other.requestDurationMs ?: requestDurationMs,
-        other.systemPromptTokens ?: systemPromptTokens,
-        other.toolDefinitionTokens ?: toolDefinitionTokens,
-        other.conversationTokens ?: conversationTokens,
-        other.firstTokenMs ?: firstTokenMs,
-        other.toolDurationMs ?: toolDurationMs,
-        other.requestCount ?: requestCount,
+        contextTokens = other.contextTokens ?: contextTokens,
+        inputTokens = other.inputTokens ?: inputTokens,
+        outputTokens = other.outputTokens ?: outputTokens,
+        reasoningTokens = other.reasoningTokens ?: reasoningTokens,
+        cachedTokens = other.cachedTokens ?: cachedTokens,
+        cacheWriteTokens = other.cacheWriteTokens ?: cacheWriteTokens,
+        requestDurationMs = other.requestDurationMs ?: requestDurationMs,
+        systemPromptTokens = other.systemPromptTokens ?: systemPromptTokens,
+        toolDefinitionTokens = other.toolDefinitionTokens ?: toolDefinitionTokens,
+        conversationTokens = other.conversationTokens ?: conversationTokens,
+        firstTokenMs = other.firstTokenMs ?: firstTokenMs,
+        toolDurationMs = other.toolDurationMs ?: toolDurationMs,
+        requestCount = other.requestCount ?: requestCount,
     )
 
     val isEmpty: Boolean
@@ -40,7 +51,8 @@ internal data class AgentTokenUsage(
             inputTokens == null &&
             outputTokens == null &&
             reasoningTokens == null &&
-            cachedTokens == null
+            cachedTokens == null &&
+            cacheWriteTokens == null
 
     /** 三段构成是否至少拿到一段（拿到才画分段条与明细行）。 */
     val hasContextComposition: Boolean

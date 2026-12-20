@@ -34,12 +34,17 @@ internal fun usageDetailRows(
             rows += UsageDetailRow(R.string.usage_detail_cached, tokensLabel(it))
             // 命中率比绝对数更好判：同样的命中 token，长提示词里只省一点点，短提示词里几乎全省。
             usage.inputTokens?.takeIf { input -> input > 0 }?.let { input ->
+                val write = usage.cacheWriteTokens?.coerceAtLeast(0) ?: 0
                 // OpenAI 口径 input 含缓存命中（分母就是 input）；Anthropic 口径 input 只算未缓存
-                // （分母要加上命中数）。用「input 是否已经覆盖 cached」区分两种口径。
-                val denominator = if (input >= it) input else input + it
+                // （分母要加上命中与写入）。用「input 是否已经覆盖命中+写入」区分两种口径。
+                val nonMiss = it + write
+                val denominator = if (input >= nonMiss) input else input + nonMiss
                 val percent = (it * 100.0 / denominator).toInt().coerceIn(0, 100)
                 rows += UsageDetailRow(R.string.usage_detail_cache_rate, "$percent%")
             }
+        }
+        usage.cacheWriteTokens?.takeIf { it > 0 }?.let {
+            rows += UsageDetailRow(R.string.usage_detail_cache_write, tokensLabel(it))
         }
         usage.outputTokens?.takeIf { it > 0 }?.let {
             rows += UsageDetailRow(R.string.usage_detail_output, tokensLabel(it))

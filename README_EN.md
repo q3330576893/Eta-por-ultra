@@ -22,6 +22,8 @@ Requires Android 13+ / ARM64. Configure a model provider in the app first; enabl
 
 ## Capabilities
 
+**3.10.29** Cache writes now get their own row: Anthropic-style responses report how many tokens were written into the cache this turn. A hit saves money while a write costs more now and pays off later, and the number used to be folded into context usage; it is now shown per reply and counted in the hit-rate denominator, and stays hidden when a provider does not report it.
+
 **3.10.28** The usage breakdown now reports a cache hit rate: raw cached tokens cannot tell you how much you saved, so the rate picks its denominator per provider convention (OpenAI input already includes hits, Anthropic input covers only uncached tokens). Breakdown rows are also memoised per usage, so streaming recomposition no longer rebuilds them.
 
 **3.10.27** Tap the usage line under a reply to see its full breakdown: input, cached, output, reasoning, context, speed, request time, first token, tool time and request count. Only fields with real numbers appear, and while streaming the output row shows an ~N tok estimate that is replaced by the exact value once the provider reports usage.

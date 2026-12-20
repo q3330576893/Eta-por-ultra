@@ -228,6 +228,8 @@ data class TokenUsageUi(
     val outputTokens: Int? = null,
     val reasoningTokens: Int? = null,
     val cachedTokens: Int? = null,
+    /** 本次请求写入缓存的 token（Anthropic `cache_creation_input_tokens`），供应商不报时为空。 */
+    val cacheWriteTokens: Int? = null,
     val requestDurationMs: Long? = null,
     /** 上下文构成估算（系统提示词 / 工具定义 / 对话消息），只在运行期有意义。 */
     val systemPromptTokens: Int? = null,
@@ -282,7 +284,8 @@ data class TokenUsageUi(
             inputTokens == null &&
             outputTokens == null &&
             reasoningTokens == null &&
-            cachedTokens == null
+            cachedTokens == null &&
+            cacheWriteTokens == null
 }
 
 @Immutable
