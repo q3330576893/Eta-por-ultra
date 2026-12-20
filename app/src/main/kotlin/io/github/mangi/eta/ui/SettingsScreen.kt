@@ -710,6 +710,18 @@ private fun SettingsPageContent(
                             )
                         }
                         EtaPreferenceDivider()
+                        SettingsInlineTarget("prompts.conversation_title", browser.focusedSettingId) {
+                            SwitchPref(
+                                context = context,
+                                prefs = agentPrefs,
+                                title = stringResource(R.string.settings_auto_conversation_title),
+                                summary = stringResource(R.string.settings_auto_conversation_title_summary),
+                                key = Prefs.Keys.AGENT_AUTO_CONVERSATION_TITLE,
+                                icon = Icons.Rounded.EditNote,
+                                iconTint = EtaPreferenceColors.Green,
+                            )
+                        }
+                        EtaPreferenceDivider()
                         EtaArrowPreference(
                             title = stringResource(R.string.prompt_studio_title),
                             startAction = {

@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
   <string name="permission_local_network_title">區域網路存取</string>
   <string name="permission_local_network_summary">用於模型、MCP、內建瀏覽器和終端機存取區域網路，請按需授權；不授權仍可存取網際網路。</string>
@@ -998,6 +998,8 @@
   <string name="context_compaction_summary_title">本次壓縮摘要</string>
   <string name="context_compact_action">壓縮上下文</string>
   <string name="settings_auto_compaction">自動壓縮上下文</string>
+<string name="settings_auto_conversation_title">自動產生對話標題</string>
+<string name="settings_auto_conversation_title_summary">新對話首輪完成後用模型提煉短標題；已手動改名的對話不會被覆蓋</string>
   <string name="context_usage_description">上下文用量：%1$s</string>
   <string name="memory_budget_summary">每輪最多注入 %1$s 字元，詳細內容由模型按需讀取</string>
   <string name="memory_over_limit">已超過 1 MiB 上限，請刪減</string>

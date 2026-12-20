@@ -30,6 +30,7 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_THINKING_ENABLED to true,
                 Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED to true,
                 Prefs.Keys.AGENT_SUBAGENT_ENABLED to true,
+                Prefs.Keys.AGENT_AUTO_CONVERSATION_TITLE to true,
             ),
             Prefs.Keys.BOOLEAN_DEFAULTS,
         )

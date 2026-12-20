@@ -92,6 +92,8 @@ internal val SETTINGS_SEARCH_INDEX: List<SettingsSearchEntry> = listOf(
         "记忆 記憶 长期 長期 memory", AppRoute.Memory),
     inline("prompts.compaction", SettingsSection.PROMPTS_MEMORY, R.string.settings_auto_compaction,
         "上下文 自动压缩 自動壓縮 context auto compaction compression"),
+    inline("prompts.conversation_title", SettingsSection.PROMPTS_MEMORY, R.string.settings_auto_conversation_title,
+        "标题 標題 对话 對話 自动生成 title conversation auto naming"),
     page("prompts.studio", SettingsSection.PROMPTS_MEMORY, R.string.prompt_studio_title,
         "提示词 提示詞 工坊 系统 系統 人格 prompt studio version snapshot", AppRoute.PromptStudio),
     page("prompts.characters", SettingsSection.PROMPTS_MEMORY, R.string.sidebar_characters,

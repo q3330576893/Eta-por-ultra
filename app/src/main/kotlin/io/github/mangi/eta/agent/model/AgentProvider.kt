@@ -35,7 +35,7 @@ internal enum class EndpointKind {
 }
 
 internal enum class ProviderRequestPurpose {
-    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, COMPARISON;
+    CHAT, COMPACTION, REPLY_REWRITE, TRANSCRIPT_REFINE, COMPARISON, TITLE_GENERATION;
 
     val allowsTools: Boolean get() = this == CHAT
 }

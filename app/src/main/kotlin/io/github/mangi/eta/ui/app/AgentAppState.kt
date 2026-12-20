@@ -28,6 +28,7 @@ import io.github.mangi.eta.agent.model.AgentFileReferencePolicy
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
 import io.github.mangi.eta.agent.model.AgentModelClient
 import io.github.mangi.eta.agent.model.AgentTextCompleter
+import io.github.mangi.eta.agent.model.ConversationTitleGenerator
 import io.github.mangi.eta.agent.model.MAX_TRANSLATION_CHARS
 import io.github.mangi.eta.agent.model.translationSystemPrompt
 import io.github.mangi.eta.agent.tool.AgentVisionPreflight
@@ -4140,6 +4141,9 @@ internal class AgentAppState(
                 null
             }
         )
+        if (completedConversationId != null && result.contextSnapshotRef.isBlank()) {
+            maybeGenerateConversationTitle(completedConversationId, result)
+        }
         if (completedConversationId != null && currentRunId == null) {
             val finishedState = conversationsById[completedConversationId]
             if (finishedState != null && finishedState.queuedMessages.isNotEmpty()) {
@@ -4156,6 +4160,41 @@ internal class AgentAppState(
                     updateConversation(completedConversationId, afterPopState, updateTimestamp = false)
                 }
             }
+        }
+    }
+
+    /**
+     * 首轮结束后用模型提炼一次会话标题。
+     *
+     * 只在「仍是最初那条自动标题」时替换：用户改过名、已经不是首轮、运行失败或用户关掉开关时
+     * 一律跳过。生成纯属后台增强，失败静默保留原标题，不阻塞排队消息的派发。
+     */
+    private fun maybeGenerateConversationTitle(
+        conversationId: String,
+        result: AgentRuntimeWire.RunResult,
+    ) {
+        if (!result.ok || result.content.isBlank()) return
+        if (!runCatching { Prefs.isEnabled(Prefs.Keys.AGENT_AUTO_CONVERSATION_TITLE) }.getOrDefault(false)) {
+            return
+        }
+        val conversation = conversationsById[conversationId] ?: return
+        if (conversation.isCompacting || conversation.isStreaming) return
+        val userTurns = conversation.history.filter { it.role == "user" }
+        if (userTurns.size != 1) return
+        val firstUserContent = userTurns.first().content
+        val autoTitle = firstUserContent.defaultConversationTitleFromMessage()
+        val previousTitle = conversationTitles[conversationId]
+        if (!previousTitle.isNullOrBlank() && previousTitle != autoTitle) return
+        val modelId = conversation.modelId
+        scope.launch {
+            val generated = withContext(Dispatchers.IO) {
+                ConversationTitleGenerator().generate(firstUserContent, result.content, modelId)
+            } ?: return@launch
+            // 生成期间用户可能已经手动改名或换了模型：只有状态没变才写回。
+            if (conversationTitles[conversationId] != previousTitle) return@launch
+            if (conversationsById[conversationId]?.modelId != modelId) return@launch
+            renameConversation(conversationId, generated)
+            persistConversations()
         }
     }
 

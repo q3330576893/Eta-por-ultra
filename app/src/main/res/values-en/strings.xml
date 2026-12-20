@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8"?>
+<?xml version="1.0" encoding="UTF-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
   <string name="permission_local_network_title">Local network access</string>
   <string name="permission_local_network_summary">Allow models, MCP, the built-in browser, and the terminal to access your local network as needed. Internet access still works without this permission.</string>
@@ -1014,6 +1014,8 @@
   <string name="context_compaction_summary_title">Compaction summary</string>
   <string name="context_compact_action">Compact context</string>
   <string name="settings_auto_compaction">Automatically compact context</string>
+<string name="settings_auto_conversation_title">Generate conversation titles automatically</string>
+<string name="settings_auto_conversation_title_summary">After the first reply, ask the model for a short title. Conversations you renamed stay as they are.</string>
   <string name="context_usage_description">Context usage: %1$s</string>
   <string name="memory_budget_summary">Inject up to %1$s characters per turn; the model reads details as needed</string>
   <string name="memory_over_limit">Exceeds the 1 MiB limit. Please shorten the content.</string>

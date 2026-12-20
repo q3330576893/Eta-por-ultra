@@ -343,7 +343,9 @@ internal fun AgentChatBody(
     val displayedMessages = remember(messages, showReasoning) {
         if (showReasoning) messages else messages.filterNot { it is ThinkingMessageUi }
     }
-    val contextUsage = remember(messages, modelPickerState.selectedModel) {
+    // key 必须是 displayedMessages 而不是 messages：后者在「显示思考过程」切换时不变，
+    // 用它会命中旧缓存，把上一份（含/不含思考）的消息表算出的用量继续显示下去。
+    val contextUsage = remember(displayedMessages, modelPickerState.selectedModel) {
         projectContextUsage(
             messages = displayedMessages,
             selectedModel = modelPickerState.selectedModel,
@@ -358,7 +360,7 @@ internal fun AgentChatBody(
     // 省掉的开销：无编辑目标时不再每个增量都做一次 O(n) 的 filterNot 全表拷贝；
     // 没有空白正文消息时直接返回上游 messages 本身，下游 remember 的 key 因此保持稳定。
     val visibleProjection = remember { arrayOfNulls<VisibleMessagesProjection>(1) }
-    val visibleMessages = remember(messages, messageEdit?.targetMessageId, messageEdit?.preserveFollowingMessages) {
+    val visibleMessages = remember(displayedMessages, messageEdit?.targetMessageId, messageEdit?.preserveFollowingMessages) {
         projectVisibleMessages(
             messages = displayedMessages,
             targetMessageId = messageEdit?.takeUnless { it.preserveFollowingMessages }?.targetMessageId,

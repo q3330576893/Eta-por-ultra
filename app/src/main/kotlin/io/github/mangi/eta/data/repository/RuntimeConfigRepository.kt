@@ -170,6 +170,32 @@ internal object RuntimeConfigRepository {
         return currentRuntimeConfig()
     }
 
+    /**
+     * 对话标题生成用的运行配置：跟随会话模型，但剥掉一切工具、联网与采样覆盖。
+     *
+     * 标题请求只发一条系统指令和一段对话摘要，任何工具声明都会让部分网关回工具调用而不是
+     * 纯文本，所以这里显式清零；强制思考的模型保留思考，其余一律关掉以省时省费。
+     */
+    suspend fun titleGeneratorConfig(modelId: String? = null): AgentModelClient.ModelConfig? {
+        val base = runtimeConfigFor(modelId) ?: return null
+        val mandatoryThinking = base.reasoningCapabilities?.mandatory == true
+        return base.copy(
+            systemPrompt = "",
+            hostedWebSearchEnabled = false,
+            supportsSearchSuggestions = false,
+            terminalTools = false,
+            browserTools = false,
+            deviceDirectTools = false,
+            deviceSensitiveReadTools = false,
+            deviceSensitiveActionTools = false,
+            appRuntimeInspectDeep = false,
+            subagentTools = false,
+            sessionSamplingOverride = null,
+            thinkingEnabled = mandatoryThinking,
+            reasoningEffort = if (mandatoryThinking) base.effectiveReasoningEffort else ReasoningEffort.OFF,
+        )
+    }
+
     suspend fun oauthRuntimeConfigFor(
         providerId: String,
         authMode: String,
